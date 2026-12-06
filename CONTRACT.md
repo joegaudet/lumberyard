@@ -28,7 +28,6 @@ server/            Node 22 (type stripping), Hono and @dovetail-ts/server. `node
 app/               Ember app (Vite, Embroider, TypeScript, .gts). QUnit in headless Chrome.
 e2e/               smoke.cjs: two people in two browsers, on the real server and the built app.
 docs/              The PRD and the ADRs (Skillsaw pages).
-upstream/          Patch series for other Workbench repos.
 ```
 
 The server serves the app, the API and the Dovetail routes from one origin. Dovetail's server
