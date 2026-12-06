@@ -503,7 +503,7 @@ export class FakeBackend {
       }
       const author = relId(old, 'author')
       if (resolved && attrs(old)['state'] !== 'resolved' && author && author !== user.id) {
-        void this.#notify(author, user, 'resolved', { type: 'comment-thread', id: old.id })
+        void this.#notify(author, user, 'resolved', { type: 'comment-thread', id: old.id }, this.#pageAttributes(page))
       }
       return { ok: true, document: this.#save(next, [room, 'kb']) }
     }
@@ -576,10 +576,11 @@ export class FakeBackend {
       const owner = this.index.pages.find(p => p.id === attrs(thread)['page'])?.owner ?? ''
       const login = PEOPLE[owner]
       const to = this.users.find(u => u.login === login)
-      if (to && to.id !== user.id) void this.#notify(to.id, user, 'commented', target)
+      if (to && to.id !== user.id) void this.#notify(to.id, user, 'commented', target, this.#pageAttributes(String(attrs(thread)['page']), body))
     } else {
       const authors = new Set(earlier.map(c => relId(c, 'author')).filter(id => id && id !== user.id))
-      for (const id of authors) if (id) void this.#notify(id, user, 'replied', target)
+      const attributes = this.#pageAttributes(String(attrs(thread)['page']), body)
+      for (const id of authors) if (id) void this.#notify(id, user, 'replied', target, attributes)
     }
     return { ok: true, document }
   }
@@ -644,12 +645,26 @@ export class FakeBackend {
       if (typeof author === 'string') to.add(author)
     }
     to.delete(user.id)
-    for (const id of to) void this.#notify(id, user, kind, { type: 'document', id: documentId })
+    const attributes: JsonObject = {
+      title: String(attrs(note)['title'] ?? ''),
+      threadId: String(attrs(data)['threadId'] ?? ''),
+      commentId: String(attrs(data)['commentId'] ?? ''),
+    }
+    for (const id of to) void this.#notify(id, user, kind, { type: 'document', id: documentId }, attributes)
     return { ok: true, document: { data: next } }
   }
 
-  #notify(to: string, actor: KbUser, verb: string, target: ResourceIdentifier) {
-    return this.live.server.notify(to, { verb, actor: { type: 'user', id: actor.id }, target })
+  /** A notification, with the attributes that the server gives (server/src/writes.ts). */
+  #notify(to: string, actor: KbUser, verb: string, target: ResourceIdentifier, attributes: JsonObject = {}) {
+    return this.live.server.notify(to, { verb, actor: { type: 'user', id: actor.id }, target, attributes })
+  }
+
+  /** The attributes of a notification on a thread: the page, its title, and the comment. */
+  #pageAttributes(pageId: string, body?: string): JsonObject {
+    const title = this.index.pages.find(p => p.id === pageId)?.title ?? pageId
+    const attributes: JsonObject = { page: pageId, title }
+    if (body !== undefined) attributes['excerpt'] = body.length > 140 ? `${body.slice(0, 139)}…` : body
+    return attributes
   }
 
   // ---------- publish ----------

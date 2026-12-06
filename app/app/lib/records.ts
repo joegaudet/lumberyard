@@ -3,6 +3,7 @@
 // author and the times. The ops below carry the author too, so the optimistic record shows it
 // at once; the server sets it again.
 import type { Store } from '@warp-drive/core'
+import type { StoreSink } from '@dovetail-ts/core'
 import type { JsonApiDocument, Resource, StoreOp } from '@dovetail-ts/protocol'
 import type { Comment, CommentThread, Document, User } from 'kb/generated/schemas'
 import type { Anchor } from './anchor.ts'
@@ -108,6 +109,26 @@ export function withLinkage(document: JsonApiDocument): JsonApiDocument {
     }
   }
   return stubs.length ? { ...document, included: [...(document.included ?? []), ...stubs] } : document
+}
+
+/**
+ * A sink that does not give the store the records of `types`. The notifications are records of
+ * the inbox of Dovetail (its sink keeps them); the store has no schema for them, and the read
+ * marks of the inbox go through the ledger to the store sink too.
+ */
+export function skipTypes(sink: StoreSink, types: readonly string[]): StoreSink {
+  const skipped = (op: StoreOp) => {
+    if (op.op === 'delete') return types.includes(op.ref.type)
+    const data = op.document.data
+    const records = Array.isArray(data) ? data : data ? [data] : []
+    return records.length > 0 && records.every(record => types.includes(record.type))
+  }
+  return {
+    apply: op => {
+      if (!skipped(op)) sink.apply(op)
+    },
+    peek: ref => (types.includes(ref.type) ? undefined : sink.peek?.(ref)),
+  }
 }
 
 /** The name of a user record, for the screen. */

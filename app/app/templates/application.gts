@@ -1,5 +1,6 @@
 import { AppShell } from '@ember-joinery/ember'
 import AppHeader from 'kb/components/app-header'
+import AppToasts from 'kb/components/app-toasts'
 
 <template>
   <AppShell @name="kb" @fullscreen={{true}} @skipLinkLabel="Skip to the content" as |shell|>
@@ -10,4 +11,5 @@ import AppHeader from 'kb/components/app-header'
       {{outlet}}
     </shell.Main>
   </AppShell>
+  <AppToasts />
 </template>

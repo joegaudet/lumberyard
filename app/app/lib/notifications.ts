@@ -16,14 +16,17 @@ const VERBS: Record<string, string> = {
 /** `Ana replied on Codegen from one contract`. */
 export function describeNotification(item: NotificationItem, store: Store, kb: Titles): string {
   const actor = store.peekRecord<User>({ type: 'user', id: item.actor.id })
-  const who = actor?.name || actor?.login || item.actor.id
+  // The notification names the actor by id only: the name comes from the store.
+  const who = actor?.name || actor?.login || 'Someone'
   const verb = VERBS[item.verb] ?? item.verb
   const { type, id } = item.target
-  let what = `${type} ${id}`
-  if (type === 'comment-thread') {
+  // The server gives the title of the page or of the note (`attributes.title`).
+  const title = item.resource.attributes?.['title']
+  let what = typeof title === 'string' && title ? title : `${type} ${id}`
+  if (type === 'comment-thread' && what === `${type} ${id}`) {
     const thread = store.peekRecord<CommentThread>({ type: 'comment-thread', id })
-    what = thread ? kb.pageTitle(thread.page) : 'a page'
-  } else if (type === 'document') {
+    what = thread?.page ? kb.pageTitle(thread.page) : 'a page'
+  } else if (type === 'document' && what === `${type} ${id}`) {
     const note = store.peekRecord<Document>({ type: 'document', id })
     what = note?.title ?? 'a note'
   }
@@ -35,8 +38,10 @@ export function notificationUrl(item: NotificationItem, store: Store): string | 
   const { type, id } = item.target
   if (type === 'document') return `/notes/${encodeURIComponent(id)}`
   if (type === 'comment-thread') {
+    const page = item.resource.attributes?.['page']
     const thread = store.peekRecord<CommentThread>({ type: 'comment-thread', id })
-    return thread ? `/p/${thread.page}?thread=${encodeURIComponent(id)}` : null
+    const pageId = typeof page === 'string' ? page : thread?.page
+    return pageId ? `/p/${pageId}?thread=${encodeURIComponent(id)}` : null
   }
   return null
 }

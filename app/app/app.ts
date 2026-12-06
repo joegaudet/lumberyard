@@ -11,6 +11,7 @@ import '@ember-joinery/ember/tokens.css'
 import '@ember-joinery/ember/themes/zinc.css'
 import '@ember-joinery/ember/joinery.css'
 import '@ember-formwright/ember/theme.css'
+import '@ember-lattice/theme/lattice.css'
 import './styles/app.css'
 import './styles/comments.css'
 
