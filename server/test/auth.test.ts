@@ -247,6 +247,28 @@ describe('Auth', () => {
     assert.equal(back.headers.get('location'), '/')
   })
 
+  it('gives the user and the token of a GitHub sign-in to onSignIn, for the roles', async () => {
+    const seen: [string, string][] = []
+    const { app } = server({ onSignIn: async (user, token) => void seen.push([user.login, token]) })
+    const { session } = await githubSignIn(app)
+    assert.ok(session)
+    assert.deepEqual(seen, [['Ana', 'gho_user_token']])
+  })
+
+  it('signs in when onSignIn fails, and gives the error to onError', async () => {
+    const errors: unknown[] = []
+    const { app } = server({
+      onSignIn: async () => {
+        throw new Error('GitHub is down')
+      },
+      onError: error => void errors.push(error),
+    })
+    const { back, session } = await githubSignIn(app)
+    assert.equal(back.headers.get('location'), '/notes/x')
+    assert.ok(session)
+    assert.equal((errors[0] as Error).message, 'GitHub is down')
+  })
+
   it('refuses a callback with a wrong state, no state cookie, an old state cookie, or a bad code', async () => {
     const { app } = server()
     const failed = async (path: string, cookie?: string) => {

@@ -212,6 +212,7 @@ describe('the user routes', () => {
         tenants: [
           { org: 'ember-workbench', name: 'Ember Workbench', role: 'editor', kind: 'configured' },
         ],
+        install: null,
       },
     })
     assert.equal(
@@ -438,13 +439,13 @@ describe('GET /api/flags', () => {
 describe('the built app', () => {
   it('serves the files, and index.html for each app route', async () => {
     const { kb } = await testKb(db)
-    const root = await call(kb, '/')
+    const root = await call(kb, '/ember-workbench')
     assert.equal(root.status, 200)
     assert.equal(await root.text(), APP_HTML)
     assert.equal(root.headers.get('content-type'), 'text/html; charset=utf-8')
     assert.equal(root.headers.get('cache-control'), 'no-cache')
 
-    const route = await call(kb, '/notes/0b9f2c1e/edit')
+    const route = await call(kb, '/ember-workbench/notes/0b9f2c1e/edit')
     assert.equal(await route.text(), APP_HTML)
 
     const asset = await call(kb, '/assets/app-1a2b3c.js')
@@ -481,7 +482,7 @@ describe('the built app', () => {
   it('says that the app is not built when the folder is missing', async () => {
     const { kb, config } = await testKb(db)
     await rm(config.appDist, { recursive: true })
-    const response = await call(kb, '/notes')
+    const response = await call(kb, '/ember-workbench/notes')
     assert.equal(response.status, 404)
     assert.match(await response.text(), /The app is not built/)
   })
@@ -507,7 +508,7 @@ describe('readConfig', () => {
     assert.equal(config.devLogin, false)
     assert.deepEqual(
       warnings.map(w => w.split(' ')[0]),
-      ['KB_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_TOKEN'],
+      ['KB_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_APP_ID', 'GITHUB_TOKEN'],
     )
   })
 

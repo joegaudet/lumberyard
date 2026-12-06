@@ -29,6 +29,8 @@ export interface Config {
   githubToken: string | null
   /** `GITHUB_APP_WEBHOOK_SECRET`: the secret of the webhook of the Lumberyard GitHub App. */
   githubAppWebhookSecret: string | null
+  /** The Lumberyard GitHub App, for the roles and the install tokens. Null: not set up. */
+  githubApp: { appId: string; privateKey: string; slug: string | null } | null
   workbenchRepo: string
   workbenchDir: string
   flags: string | null
@@ -127,6 +129,16 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     throw new Error('Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET together.')
   if (github.clientId === null && !devLogin)
     warn('GITHUB_CLIENT_ID is not set: nobody can sign in.')
+  const appId = text(env['GITHUB_APP_ID'])
+  const privateKey = text(env['GITHUB_APP_PRIVATE_KEY'])
+  if ((appId === null) !== (privateKey === null))
+    throw new Error('Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY together.')
+  if (appId !== null && !/^\d+$/.test(appId)) throw new Error('GITHUB_APP_ID must be a number.')
+  const githubApp =
+    appId !== null && privateKey !== null
+      ? { appId, privateKey, slug: text(env['GITHUB_APP_SLUG']) }
+      : null
+  if (githubApp === null) warn('GITHUB_APP_ID is not set: the roles come from the database only.')
   const githubToken = text(env['GITHUB_TOKEN'])
   if (githubToken === null) warn('GITHUB_TOKEN is not set: a publish answers 503.')
 
@@ -148,6 +160,7 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     github,
     githubToken,
     githubAppWebhookSecret: text(env['GITHUB_APP_WEBHOOK_SECRET']),
+    githubApp,
     workbenchRepo,
     workbenchDir,
     flags: text(env['KB_FLAGS']),

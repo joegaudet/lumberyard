@@ -12,7 +12,7 @@ import type {
 import { fromBase64, toBase64 } from '@dovetail-ts/protocol'
 import * as Y from 'yjs'
 import { authorizeRoom, isKbRoom } from './access.ts'
-import type { Access, Grant } from './access.ts'
+import type { Access, Grant, Role } from './access.ts'
 import { tenantDb } from './db.ts'
 import type { Db } from './db.ts'
 import type { Feed } from './feed.ts'
@@ -75,6 +75,8 @@ export interface TenantHubOptions {
   configured: ConfiguredTenant
   /** The index of an installed tenant. Default: an empty index. */
   indexFor?: (tenant: Tenant) => Promise<IndexSource>
+  /** The role of a user in an installed tenant. Default: the memberships table. */
+  roleOf?: (tenant: Tenant, user: KbUser) => Promise<Role | null>
   /** The GitHub of an installed tenant, for its publish. Default: none. */
   githubFor?: (tenant: Tenant) => Promise<GitHub | null>
   onError: (error: unknown) => void
@@ -168,12 +170,15 @@ export class TenantHub {
       onError,
     })
     const store = this.store
+    const roleOf =
+      this.#o.roleOf ??
+      (async (t: Tenant, u: KbUser) => (await store.membership(t.id, u.id))?.role ?? null)
     const grant = async (user: KbUser | null): Promise<Grant> => {
       if (configured) return configured.access.grant(user)
-      const membership = user ? await store.membership(tenant.id, user.id) : null
+      const role = user ? await roleOf(tenant, user) : null
       const repoList = await store.repos(tenant.id)
       const publicRead = tenant.publicRead && repoList.length > 0 && repoList.every(r => !r.private)
-      return { role: membership?.role ?? null, publicRead, publicComments: false }
+      return { role, publicRead, publicComments: false }
     }
     return { tenant, db, repos, index, docs, feed, reanchor, writes, publisher, people, grant }
   }

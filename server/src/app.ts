@@ -33,6 +33,8 @@ import { CONFIGURED_TENANT, TenantHub, splitRoom } from './tenant-hub.ts'
 import type { TenantContext } from './tenant-hub.ts'
 import { TenantStore } from './tenants.ts'
 import { GitHubWebhook, PURGE_DAYS } from './webhook.ts'
+import { GitHubApp } from './github-app.ts'
+import { Memberships } from './memberships.ts'
 import { THREAD_STATES } from './types.ts'
 import type { KbUser, ThreadState } from './types.ts'
 
@@ -71,6 +73,8 @@ export interface Kb {
 }
 
 const PREFIXES = ['/api/', '/auth/', '/dovetail/']
+/** The links of the app from before the tenants (`/`, `/p/…`, `/comments`, `/notes…`). */
+const LEGACY = /^\/(?:p\/.+|comments|notes(?:\/.*)?)?$/
 /** The route of the files of the local pages. */
 const FILES = '/api/files/'
 
@@ -100,7 +104,12 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   const store = new TenantStore(db)
   await store.ensureConfigured(CONFIGURED_TENANT, config.tenant, config.tenant)
   const access = new Access({ editors: config.editors, publicComments: config.publicComments })
+  const githubApp = config.githubApp
+    ? new GitHubApp({ ...config.githubApp, fetch: options.fetch, api: options.githubApi })
+    : null
+  const memberships = new Memberships({ store, app: githubApp, onError })
   const hub = new TenantHub({
+    roleOf: (tenant, user) => memberships.role(tenant, user),
     db,
     store,
     configured: {
@@ -140,6 +149,8 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   const meta = async (user: KbUser) => ({
     editor: access.isEditor(user),
     tenants: await tenantsOf(user),
+    // The link that installs the Lumberyard GitHub App on a new account.
+    install: githubApp?.installUrl ?? null,
   })
 
   const auth = new Auth({
@@ -150,6 +161,8 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     github: config.github,
     devLogin: config.devLogin,
     apiTokens: config.apiTokens,
+    onSignIn: (user, token) => memberships.signIn(user, token),
+    onError,
     fetch: options.fetch,
   })
 
@@ -263,6 +276,11 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   app.all('*', async c => {
     const path = new URL(c.req.url).pathname
     if (PREFIXES.some(prefix => path.startsWith(prefix))) return fail(c, 404, 'Not found')
+    // Each route of the app starts with the org: a link of today goes to the configured tenant.
+    if (c.req.method === 'GET' && LEGACY.test(path)) {
+      const search = new URL(c.req.url).search
+      return c.redirect(`/${config.tenant}${path === '/' ? '' : path}${search}`, 302)
+    }
     return (await serveApp(config.appDist, c.req.raw)) ?? fail(c, 404, 'Not found')
   })
 

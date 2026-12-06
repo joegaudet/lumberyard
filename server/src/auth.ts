@@ -74,6 +74,10 @@ export interface AuthOptions {
   github: { clientId: string | null; clientSecret: string | null }
   /** `KB_DEV_LOGIN=1`. */
   devLogin: boolean
+  /** After a GitHub sign-in, with the token of the user: the roles of the user (WI-3). */
+  onSignIn?: (user: KbUser, token: string) => Promise<void>
+  /** An error of `onSignIn`. The sign-in goes on. */
+  onError?: (error: unknown) => void
   /** `KB_API_TOKENS`: the read-only tokens of the agents. */
   apiTokens?: readonly ApiToken[]
   fetch?: typeof fetch
@@ -214,7 +218,13 @@ export class Auth {
       const code = c.req.query('code')
       if (!code) return c.redirect('/?signin=failed', 302)
       try {
-        const user = await this.#o.repos.upsertUser(await this.#githubUser(code, this.#origin(c)))
+        const { user: given, token } = await this.#githubUser(code, this.#origin(c))
+        const user = await this.#o.repos.upsertUser(given)
+        try {
+          await this.#o.onSignIn?.(user, token)
+        } catch (error) {
+          this.#o.onError?.(error)
+        }
         this.#signIn(c, user)
         return c.redirect(back, 302)
       } catch {
@@ -255,7 +265,7 @@ export class Auth {
   }
 
   /** Changes an OAuth code into the GitHub user. */
-  async #githubUser(code: string, origin: string): Promise<KbUser> {
+  async #githubUser(code: string, origin: string): Promise<{ user: KbUser; token: string }> {
     const { clientId, clientSecret } = this.#o.github
     if (!clientId || !clientSecret) throw new Error('GitHub sign-in is not set up.')
     const tokenResponse = await this.#fetch('https://github.com/login/oauth/access_token', {
@@ -293,10 +303,13 @@ export class Auth {
     const name = field('name')
     const avatar = field('avatar_url')
     return {
-      id: `gh:${id}`,
-      login,
-      name: typeof name === 'string' && name ? name : login,
-      avatarUrl: typeof avatar === 'string' ? avatar : '',
+      token: accessToken,
+      user: {
+        id: `gh:${id}`,
+        login,
+        name: typeof name === 'string' && name ? name : login,
+        avatarUrl: typeof avatar === 'string' ? avatar : '',
+      },
     }
   }
 }
