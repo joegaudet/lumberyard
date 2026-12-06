@@ -12,6 +12,7 @@ import '@ember-joinery/ember/themes/zinc.css'
 import '@ember-joinery/ember/joinery.css'
 import '@ember-formwright/ember/theme.css'
 import './styles/app.css'
+import './styles/comments.css'
 
 export default class App extends Application {
   modulePrefix = config.modulePrefix

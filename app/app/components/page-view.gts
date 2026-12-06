@@ -1,14 +1,13 @@
-// A page of the index: its head (title, kind, status, owner), the page in a frame, and the
-// comment margin when the `kb.comments` flag is on.
+// A page of the index: its head (title, kind, status, owner), then the page in a frame with its
+// comments (`PageReader`).
 import Component from '@glimmer/component'
-import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { LinkTo } from '@ember/routing'
 import { Badge, Empty } from '@ember-joinery/ember'
 import { DocumentKind } from 'kb/lib/enums'
 import type { IndexPage } from 'kb/lib/kb-index'
 import type KbService from 'kb/services/kb'
-import PageFrame from './page-frame.gts'
+import PageReader from './page-reader.gts'
 
 const kindLabel = (kind: string) => DocumentKind.valueFor(kind)?.label ?? kind
 
@@ -29,23 +28,11 @@ export interface PageViewSignature {
 export default class PageView extends Component<PageViewSignature> {
   @service declare kb: KbService
 
-  /** The document of the page in the frame, once it has loaded. */
-  @tracked doc: Document | null = null
-  /** The section that the reader sees now. */
-  @tracked at: string | null = null
-
   get projectName(): string {
     const page = this.args.page
     return page ? (this.kb.project(page.project)?.name ?? page.project) : ''
   }
 
-  setDocument = (doc: Document | null): void => {
-    this.doc = doc
-  }
-
-  setAt = (section: string): void => {
-    this.at = section
-  }
 
   <template>
     {{#if @page}}
@@ -75,17 +62,15 @@ export default class PageView extends Component<PageViewSignature> {
             {{/if}}
           </p>
         </header>
-        <div class="kb-reader-body">
-          {{#each (keyed @page) key="id" as |page|}}
-            <PageFrame
-              @page={{page}}
-              @section={{@section}}
-              @onSection={{@onSection}}
-              @onDocument={{this.setDocument}}
-              @onAt={{this.setAt}}
-            />
-          {{/each}}
-        </div>
+        {{#each (keyed @page) key="id" as |page|}}
+          <PageReader
+            @page={{page}}
+            @section={{@section}}
+            @thread={{@thread}}
+            @onSection={{@onSection}}
+            @onThread={{@onThread}}
+          />
+        {{/each}}
       </article>
     {{else}}
       <div class="kb-page">

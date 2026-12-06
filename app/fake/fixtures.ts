@@ -16,7 +16,10 @@ export const CODEGEN = 'millwork/prd/2026-11-20-codegen'
 export const ONE_CONTRACT = 'millwork/adr/0001-one-contract'
 export const OFFLINE = 'dovetail/prd/2026-10-01-offline-sync'
 
-/** The paragraphs of each section of each page. A paragraph that starts with `html:` is HTML. */
+/**
+ * The paragraphs of each section of each page. A paragraph that starts with `html:` is HTML; one
+ * that starts with `diagram:` is a Mermaid diagram (a `pre.mermaid` that the page draws again).
+ */
 export const PAGE_TEXT: Record<string, Record<string, string[]>> = {
   [CODEGEN]: {
     summary: [
@@ -30,6 +33,7 @@ export const PAGE_TEXT: Record<string, Record<string, string[]>> = {
     design: [
       'The codegen walks the components of the contract and writes one file for each kind of output.',
       'A value object, such as an anchor, is a Millwork value: it has no id of its own.',
+      'diagram:flowchart LR\n  contract[OpenAPI contract] --> files[Generated files]',
     ],
   },
   [ONE_CONTRACT]: {
@@ -150,6 +154,10 @@ const escape = (text: string) =>
 // links, and `theme` and `go` from the app. The page keeps what it got in the attributes of an
 // empty, hidden `[data-test-frame-state]`, so a test can read it (it has no text, so the
 // anchors do not see it).
+//
+// After `ready`, the script changes the page as the Skillsaw runtime and Mermaid do: a "Share"
+// button in each section heading, and each `pre.mermaid` drawn as a diagram with other text. So
+// the text of the page in the frame is not the text of its HTML.
 const EMBED_SCRIPT = `
 (function () {
   var opaque = location.origin === 'null';
@@ -182,6 +190,21 @@ const EMBED_SCRIPT = `
     return { id: h.parentElement.id, text: h.textContent.trim() };
   });
   tell({ type: 'ready', path: location.pathname, part: '', title: document.title, sections: sections });
+  [].forEach.call(document.querySelectorAll('main section[id] > h2'), function (h) {
+    var share = document.createElement('button');
+    share.type = 'button';
+    share.className = 'share';
+    share.textContent = 'Share';
+    h.append(' ', share);
+  });
+  [].forEach.call(document.querySelectorAll('pre.mermaid'), function (pre) {
+    var labels = (pre.textContent.match(/\\[[^\\]]*\\]/g) || []).map(function (l) { return l.slice(1, -1); });
+    var drawn = document.createElement('div');
+    drawn.className = 'diagram';
+    drawn.setAttribute('data-test-frame-diagram', '');
+    drawn.textContent = labels.join(' \u2192 ');
+    pre.replaceWith(drawn);
+  });
 })();
 `
 
@@ -191,7 +214,11 @@ export function pageHtml(entry: IndexPage, text: Record<string, string[]> = {}):
     .map(section => {
       const paragraphs = (text[section.id] ?? [])
         .map(paragraph =>
-          paragraph.startsWith('html:') ? `<p>${paragraph.slice(5)}</p>` : `<p>${escape(paragraph)}</p>`,
+          paragraph.startsWith('html:')
+            ? `<p>${paragraph.slice(5)}</p>`
+            : paragraph.startsWith('diagram:')
+              ? `<pre class="mermaid">${escape(paragraph.slice(8))}</pre>`
+              : `<p>${escape(paragraph)}</p>`,
         )
         .join('\n')
       return `<section id="${escape(section.id)}">\n<h2>${escape(section.title)}</h2>\n${paragraphs}\n</section>`
@@ -207,6 +234,8 @@ export function pageHtml(entry: IndexPage, text: Record<string, string[]> = {}):
   main.sheet { max-width: 44rem; margin: 0 auto; padding: 1.5rem 2rem 40vh; }
   section { margin-top: 2rem; }
   [data-test-frame-state] { display: none; }
+  .share { margin-left: 0.5rem; font-size: 0.75rem; }
+  .diagram { padding: 1rem; border: 1px solid #d4d4d8; border-radius: 6px; text-align: center; }
 </style>
 </head>
 <body>

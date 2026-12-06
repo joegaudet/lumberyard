@@ -1,137 +1,168 @@
-// The anchor of a comment thread (CONTRACT.md, "comment-thread"). The server has the same rule
-// in server/src/anchor.ts, so an anchor that the app makes is found again by the server.
+// The anchor of a comment thread (CONTRACT.md, "comment-thread").
 //
-// - The text of a section is its `textContent`, with each run of white space changed to one
-//   space, and trimmed. The text of the whole page is the same for `main`.
-// - `exact` is the selected text (at most 1000 characters). `prefix` and `suffix` are the 32
-//   characters before and after it, in the text of the section.
-// - To find an anchor: `prefix + exact + suffix` first, then `exact` alone. When `exact` is there
-//   more than once, the occurrence whose prefix and suffix match the most characters wins.
+// An anchor is made and found in the text of the page as its HTML file has it: the HTML that
+// `GET /api/pages/<id>` sends, before a script of the page changes it. The server re-anchors
+// the threads on that same text (server/src/anchor.ts and server/src/page-text.ts). The page in
+// the frame is not that text: the Skillsaw runtime adds buttons, a nav and tabs, and Mermaid
+// changes a diagram into an SVG. So the app works in two steps:
 //
-// The string functions are pure. The DOM functions read a document and never change it.
+// 1. A selection in the frame gives a text. The app finds that text in the HTML text of the
+//    same section, and takes `exact`, `prefix` and `suffix` from the HTML text.
+// 2. To show a thread, the app finds its anchor in the HTML text (with the rule of the server),
+//    then finds that text in the frame, for the highlight.
+//
+// The first part of this file is server/src/anchor.ts, as it is. Keep the two the same.
+
+// ---------- server/src/anchor.ts ----------
+
+/** The anchor of a thread, as the contract gives it. */
+export type Anchor = {
+  /** The id of the `main section[id]` of the selection, or null for the whole page. */
+  section: string | null
+  exact: string
+  prefix: string
+  suffix: string
+  /** The sha256 of the page in the index when the thread was made. */
+  pageHash: string
+}
 
 /** The longest `exact`. */
 export const MAX_EXACT = 1000
 /** The length of `prefix` and of `suffix`. */
 export const CONTEXT = 32
 
-/** The anchor of a thread, as the wire has it. */
-export interface AnchorData {
-  section: string | null
-  exact: string
-  prefix: string
-  suffix: string
-  pageHash: string
-}
-
-/** A span of the normalised text: `start` is the first character, `end` is after the last. */
-export interface Span {
+/** A place in a text: `text.slice(start, end)` is the `exact` of the anchor. */
+export interface TextRange {
   start: number
   end: number
 }
 
-/** Each run of white space as one space, and no white space at the ends. */
-export function normalize(text: string): string {
+/** Changes each run of whitespace to one space, and trims the text. */
+export function normalizeText(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
 /**
- * The quote of the span `[start, end)` of a normalised text: `exact`, and the `prefix` and the
- * `suffix` around it. White space at the ends of the span is not in `exact`. A span longer than
- * `MAX_EXACT` keeps its first `MAX_EXACT` characters. Null when the span has no text.
+ * Makes the text parts of an anchor for `text.slice(start, end)`. `text` must be a normalized
+ * text (`normalizeText`). Throws when the range is empty, out of the text or longer than
+ * `MAX_EXACT`.
  */
-export function quote(
+export function quoteOf(
   text: string,
-  start: number,
-  end: number,
-): { exact: string; prefix: string; suffix: string; span: Span } | null {
-  let from = Math.max(0, Math.min(start, text.length))
-  let to = Math.max(from, Math.min(end, text.length))
-  while (from < to && text[from] === ' ') from++
-  while (to > from && text[to - 1] === ' ') to--
-  if (to - from > MAX_EXACT) to = from + MAX_EXACT
-  // A cut can end on a space: the exact text never ends with one.
-  while (to > from && text[to - 1] === ' ') to--
-  if (from === to) return null
+  range: TextRange,
+): Pick<Anchor, 'exact' | 'prefix' | 'suffix'> {
+  const { start, end } = range
+  if (!(start >= 0 && end <= text.length && start < end)) throw new RangeError('no text in the range')
+  if (end - start > MAX_EXACT) throw new RangeError(`the selection is longer than ${MAX_EXACT}`)
   return {
-    exact: text.slice(from, to),
-    prefix: text.slice(Math.max(0, from - CONTEXT), from),
-    suffix: text.slice(to, to + CONTEXT),
-    span: { start: from, end: to },
+    exact: text.slice(start, end),
+    prefix: text.slice(Math.max(0, start - CONTEXT), start),
+    suffix: text.slice(end, end + CONTEXT),
   }
 }
 
-/** Each index where `needle` starts in `text`, overlaps included. */
-function occurrences(text: string, needle: string): number[] {
-  const found: number[] = []
-  if (!needle) return found
-  for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + 1)) found.push(at)
-  return found
-}
-
-/** How many characters of `prefix` match the text just before `at`, counted back from `at`. */
-function prefixScore(text: string, at: number, prefix: string): number {
+/** The count of characters that `a` and `b` have the same at their ends. */
+export function sameAtEnd(a: string, b: string): number {
   let n = 0
-  while (n < prefix.length && at - 1 - n >= 0) {
-    if (text[at - 1 - n] !== prefix[prefix.length - 1 - n]) break
-    n++
-  }
+  while (n < a.length && n < b.length && a[a.length - 1 - n] === b[b.length - 1 - n]) n++
   return n
 }
 
-/** How many characters of `suffix` match the text just after `at`, counted on from `at`. */
-function suffixScore(text: string, at: number, suffix: string): number {
+/** The count of characters that `a` and `b` have the same at their starts. */
+export function sameAtStart(a: string, b: string): number {
   let n = 0
-  while (n < suffix.length && at + n < text.length) {
-    if (text[at + n] !== suffix[n]) break
-    n++
-  }
+  while (n < a.length && n < b.length && a[n] === b[n]) n++
   return n
 }
 
 /**
- * Finds `exact` of an anchor in a normalised text, with the rule of the contract. Null when the
- * text does not have `exact`. Of equal occurrences, the first one wins.
+ * Finds the anchor in a normalized text. Gives the range of `exact`, or null when `exact` is
+ * not in the text (or is empty).
  */
-export function find(
+export function findAnchor(
   text: string,
-  anchor: Pick<AnchorData, 'exact' | 'prefix' | 'suffix'>,
-): Span | null {
+  anchor: Pick<Anchor, 'exact' | 'prefix' | 'suffix'>,
+): TextRange | null {
   const { exact, prefix, suffix } = anchor
-  if (!exact) return null
+  if (exact === '') return null
   const whole = text.indexOf(prefix + exact + suffix)
   if (whole !== -1) return { start: whole + prefix.length, end: whole + prefix.length + exact.length }
-  const candidates = occurrences(text, exact)
-  let best: number | undefined
+  let best: number | null = null
   let bestScore = -1
-  for (const at of candidates) {
-    const score = prefixScore(text, at, prefix) + suffixScore(text, at + exact.length, suffix)
+  for (let at = text.indexOf(exact); at !== -1; at = text.indexOf(exact, at + 1)) {
+    const before = text.slice(Math.max(0, at - prefix.length), at)
+    const after = text.slice(at + exact.length, at + exact.length + suffix.length)
+    const score = sameAtEnd(before, prefix) + sameAtStart(after, suffix)
     if (score > bestScore) {
       best = at
       bestScore = score
     }
   }
-  return best === undefined ? null : { start: best, end: best + exact.length }
+  return best === null ? null : { start: best, end: best + exact.length }
 }
 
-// ---------- the DOM side ----------
+/** The normalized text of a page: of `main`, and of each `main section[id]`. */
+export interface PageText {
+  main: string
+  sections: ReadonlyMap<string, string>
+}
 
-/** One character of a normalised text, and where it is in the DOM. */
+/**
+ * The text where an anchor lives: its section, or `main` for a null section. An empty string
+ * when the page has no such section any more.
+ */
+export function anchorText(page: PageText, section: string | null): string {
+  return section === null ? page.main : (page.sections.get(section) ?? '')
+}
+
+/** True when `exact` is not in the section of the anchor any more: the thread is outdated. */
+export function isLost(page: PageText, anchor: Anchor): boolean {
+  return findAnchor(anchorText(page, anchor.section), anchor) === null
+}
+
+// ---------- the HTML text of a page (server/src/page-text.ts, with DOMParser) ----------
+
+/**
+ * The text of `main` and of each `section[id]` in it, from the HTML of a page. The first section
+ * with an id wins, as with `getElementById`. A page with no `main` uses `body`. The parser of the
+ * browser runs no script, so this is the text of the file. `textContent` has the text of a
+ * script, and not the text of a comment or of a template.
+ */
+export function pageText(html: string): PageText {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const main = doc.querySelector('main') ?? doc.body
+  const sections = new Map<string, string>()
+  if (main) {
+    for (const section of main.querySelectorAll('section[id]')) {
+      if (section.id !== '' && !sections.has(section.id)) {
+        sections.set(section.id, normalizeText(section.textContent ?? ''))
+      }
+    }
+  }
+  return { main: main ? normalizeText(main.textContent ?? '') : '', sections }
+}
+
+// ---------- the page in the frame ----------
+
+/** One character of a normalized text, and where it is in the DOM. */
 interface Position {
   node: Text
   offset: number
 }
 
-/** The normalised text of an element, with the DOM position of each character. */
+/** The normalized text of an element, with the DOM position of each character. */
 export interface TextMap {
   element: Element
   text: string
   positions: Position[]
 }
 
-const WHITE_SPACE = /\s/
+const WHITESPACE = /\s/
 
-/** The normalised text of `element` (its `textContent`), and the DOM position of each character. */
+/**
+ * The normalized `textContent` of `element` (the text is `normalizeText(element.textContent)`),
+ * and the DOM position of each of its characters.
+ */
 export function textMap(element: Element): TextMap {
   const doc = element.ownerDocument
   // 4 is NodeFilter.SHOW_TEXT. The global NodeFilter can be of another window (a frame).
@@ -143,8 +174,8 @@ export function textMap(element: Element): TextMap {
     const textNode = node as Text
     const data = textNode.data
     for (let offset = 0; offset < data.length; offset++) {
-      if (WHITE_SPACE.test(data.charAt(offset))) {
-        // A space shows only between two words: not at the start, and not at the end.
+      if (WHITESPACE.test(data.charAt(offset))) {
+        // A space counts only between two other characters: not at the start or the end.
         if (text.length > 0 && !space) space = { node: textNode, offset }
         continue
       }
@@ -160,18 +191,18 @@ export function textMap(element: Element): TextMap {
   return { element, text, positions }
 }
 
-/** A DOM range of the span `[start, end)` of a text map. Null for an empty or bad span. */
-export function rangeOf(map: TextMap, span: Span): Range | null {
-  const first = map.positions[span.start]
-  const last = map.positions[span.end - 1]
-  if (span.end <= span.start || !first || !last) return null
-  const range = map.element.ownerDocument.createRange()
-  range.setStart(first.node, first.offset)
-  range.setEnd(last.node, last.offset + 1)
-  return range
+/** A DOM range of `text.slice(start, end)` of a text map. Null for an empty or bad range. */
+export function rangeOf(map: TextMap, range: TextRange): Range | null {
+  const first = map.positions[range.start]
+  const last = map.positions[range.end - 1]
+  if (range.end <= range.start || !first || !last) return null
+  const dom = map.element.ownerDocument.createRange()
+  dom.setStart(first.node, first.offset)
+  dom.setEnd(last.node, last.offset + 1)
+  return dom
 }
 
-/** The index in the normalised text of `element` of a DOM boundary point inside it. */
+/** The index in the normalized text of `element` of a DOM boundary point inside it. */
 function indexOf(element: Element, container: Node, offset: number, length: number): number {
   const before = element.ownerDocument.createRange()
   before.setStart(element, 0)
@@ -180,17 +211,23 @@ function indexOf(element: Element, container: Node, offset: number, length: numb
   return Math.min(raw.length, length)
 }
 
-/** The span of a DOM range in the text map of an element. The parts outside it are cut off. */
-export function spanOf(map: TextMap, range: Range): Span {
+/**
+ * The text range of a DOM range in the text map of an element. The parts outside the element are
+ * cut off, and so is whitespace at the two ends.
+ */
+export function spanOf(map: TextMap, range: Range): TextRange {
   const { element, text } = map
   const inside = (node: Node) => element === node || element.contains(node)
-  const start = inside(range.startContainer)
+  let start = inside(range.startContainer)
     ? indexOf(element, range.startContainer, range.startOffset, text.length)
     : 0
-  const end = inside(range.endContainer)
+  let end = inside(range.endContainer)
     ? indexOf(element, range.endContainer, range.endOffset, text.length)
     : text.length
-  return { start, end: Math.max(start, end) }
+  end = Math.max(start, end)
+  while (start < end && text[start] === ' ') start++
+  while (end > start && text[end - 1] === ' ') end--
+  return { start, end }
 }
 
 /** The `main` of a page document, or null. */
@@ -202,10 +239,10 @@ export function mainOf(doc: Document): Element | null {
 export function sectionOf(node: Node): Element | null {
   const element = node.nodeType === 1 ? (node as Element) : node.parentElement
   const section = element?.closest('section[id]') ?? null
-  return section?.closest('main') ? section : null
+  return section && section.id !== '' && section.closest('main') ? section : null
 }
 
-/** The element of an anchor: its section, or `main` when the section is null. */
+/** The element of an anchor in a page: its section, or `main` when the section is null. */
 export function anchorElement(doc: Document, section: string | null): Element | null {
   const main = mainOf(doc)
   if (!main) return null
@@ -216,31 +253,75 @@ export function anchorElement(doc: Document, section: string | null): Element | 
   return null
 }
 
+// ---------- the two together ----------
+
+/** The answer for a selection that cannot be an anchor: a short text for the reader. */
+export const NOT_IN_PAGE = 'Select text in the page, not in a diagram.'
+export const TOO_LONG = `Select at most ${MAX_EXACT} characters.`
+
+/** The anchor of a selection, or the reason why it has none. */
+export type SelectionAnchor = { anchor: Anchor; problem: null } | { anchor: null; problem: string }
+
 /**
- * The anchor of a selection in a page: the range must start in a `main section[id]`. The part
- * of the range after the end of the section is cut off. Null when the range has no text.
+ * The anchor of a selection in the page of the frame. `page` is the HTML text of the page.
+ *
+ * The selection is in the `main section[id]` where it starts (or in `main`, when it starts in no
+ * section). Its normalized text is looked for in the HTML text of that section; the text around
+ * the selection in the frame only picks the best occurrence. `prefix` and `suffix` come from the
+ * HTML text. Null when the selection has no text or is not in `main`.
  */
-export function anchorFromRange(range: Range, pageHash: string): AnchorData | null {
-  const section = sectionOf(range.startContainer)
-  if (!section) return null
-  const map = textMap(section)
-  const span = spanOf(map, range)
-  const quoted = quote(map.text, span.start, span.end)
-  if (!quoted) return null
-  return {
-    section: section.id,
-    exact: quoted.exact,
-    prefix: quoted.prefix,
-    suffix: quoted.suffix,
-    pageHash,
-  }
+export function anchorOfSelection(range: Range, page: PageText, pageHash: string): SelectionAnchor | null {
+  const doc = range.startContainer.ownerDocument
+  const main = doc ? mainOf(doc) : null
+  if (!main?.contains(range.startContainer)) return null
+  const element = sectionOf(range.startContainer) ?? main
+  const section = element === main ? null : element.id
+  const live = textMap(element)
+  const selected = spanOf(live, range)
+  if (selected.start >= selected.end) return null
+  if (selected.end - selected.start > MAX_EXACT) return { anchor: null, problem: TOO_LONG }
+  const text = anchorText(page, section)
+  const found = findAnchor(text, {
+    exact: live.text.slice(selected.start, selected.end),
+    prefix: live.text.slice(Math.max(0, selected.start - CONTEXT), selected.start),
+    suffix: live.text.slice(selected.end, selected.end + CONTEXT),
+  })
+  if (!found) return { anchor: null, problem: NOT_IN_PAGE }
+  return { anchor: { section, ...quoteOf(text, found), pageHash }, problem: null }
 }
 
-/** Where an anchor is in a page now: the DOM range, or null when the text is not there. */
-export function locate(doc: Document, anchor: AnchorData): Range | null {
-  const element = anchorElement(doc, anchor.section)
-  if (!element) return null
-  const map = textMap(element)
-  const span = find(map.text, anchor)
-  return span ? rangeOf(map, span) : null
+/** Where the text of an anchor is: in the HTML text of the page, and in the page of the frame. */
+export interface AnchorPlace {
+  /** True when the HTML text of the page does not have `exact` in the section any more. */
+  lost: boolean
+  /** The start of the text in the HTML text of its section, for the order of the threads. */
+  start: number | null
+  /** The text in the frame, for the highlight. Null when the frame does not show it. */
+  range: Range | null
+}
+
+/**
+ * Finds an anchor. With the HTML text of the page, the rule of the server says if the text is
+ * there; the occurrence that it finds (with the text around it in the HTML) is then looked for in
+ * the frame. With no HTML text yet, the anchor is only looked for in the frame.
+ */
+export function placeAnchor(anchor: Anchor, page: PageText | null, doc: Document | null): AnchorPlace {
+  let context: Pick<Anchor, 'exact' | 'prefix' | 'suffix'> = anchor
+  let start: number | null = null
+  if (page) {
+    const text = anchorText(page, anchor.section)
+    const found = findAnchor(text, anchor)
+    if (!found) return { lost: true, start: null, range: null }
+    start = found.start
+    context = {
+      exact: anchor.exact,
+      prefix: text.slice(Math.max(0, found.start - CONTEXT), found.start),
+      suffix: text.slice(found.end, found.end + CONTEXT),
+    }
+  }
+  const element = doc ? anchorElement(doc, anchor.section) : null
+  if (!element) return { lost: false, start, range: null }
+  const live = textMap(element)
+  const found = findAnchor(live.text, context)
+  return { lost: false, start: start ?? found?.start ?? null, range: found ? rangeOf(live, found) : null }
 }

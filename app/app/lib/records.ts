@@ -3,9 +3,9 @@
 // author and the times. The ops below carry the author too, so the optimistic record shows it
 // at once; the server sets it again.
 import type { Store } from '@warp-drive/core'
-import type { StoreOp } from '@dovetail-ts/protocol'
+import type { JsonApiDocument, Resource, StoreOp } from '@dovetail-ts/protocol'
 import type { Comment, CommentThread, Document, User } from 'kb/generated/schemas'
-import type { AnchorData } from './anchor.ts'
+import type { Anchor } from './anchor.ts'
 import type { KbUser } from 'kb/services/session'
 
 export type { Comment, CommentThread, Document, User }
@@ -24,8 +24,14 @@ export const uuid = (): string => globalThis.crypto.randomUUID()
 
 const user = (id: string) => ({ data: { type: 'user', id } })
 
+/**
+ * The user resource of the signed-in user, for the `included` of an op. The relationships of the
+ * records are in links mode: the store takes a record only with the users that it names.
+ */
+const included = (me: KbUser) => [userDocument(me).data]
+
 /** A JSON:API attribute value of an anchor. */
-function anchorJson(anchor: AnchorData) {
+function anchorJson(anchor: Anchor) {
   return {
     section: anchor.section,
     exact: anchor.exact,
@@ -36,7 +42,7 @@ function anchorJson(anchor: AnchorData) {
 }
 
 /** The op that makes a thread. Write its first comment after it. */
-export function createThreadOp(id: string, pageId: string, anchor: AnchorData, me: KbUser): StoreOp {
+export function createThreadOp(id: string, pageId: string, anchor: Anchor, me: KbUser): StoreOp {
   return {
     op: 'upsert',
     document: {
@@ -46,33 +52,67 @@ export function createThreadOp(id: string, pageId: string, anchor: AnchorData, m
         attributes: { page: pageId, anchor: anchorJson(anchor), state: 'open' },
         relationships: { author: user(me.id) },
       },
+      included: included(me),
     },
+  }
+}
+
+/** The anchor of a thread record, as the wire has it (the record has no section as undefined). */
+export function anchorOf(thread: Pick<CommentThread, 'anchor'>): Anchor {
+  const anchor = thread.anchor
+  return {
+    section: anchor?.section ?? null,
+    exact: anchor?.exact ?? '',
+    prefix: anchor?.prefix ?? '',
+    suffix: anchor?.suffix ?? '',
+    pageHash: anchor?.pageHash ?? '',
   }
 }
 
 /** The op that resolves or reopens a thread. The page and the anchor do not change. */
 export function threadStateOp(thread: CommentThread, state: 'open' | 'resolved'): StoreOp {
-  const anchor = thread.anchor
   return {
     op: 'upsert',
     document: {
       data: {
         type: 'comment-thread',
         id: thread.id,
-        attributes: {
-          page: thread.page,
-          anchor: anchorJson({
-            section: anchor.section ?? null,
-            exact: anchor.exact,
-            prefix: anchor.prefix,
-            suffix: anchor.suffix,
-            pageHash: anchor.pageHash,
-          }),
-          state,
-        },
+        attributes: { page: thread.page, anchor: anchorJson(anchorOf(thread)), state },
       },
     },
   }
+}
+
+/**
+ * A document with a stub (type and id, no fields) in `included` for each record that its records
+ * name and that it does not have. The relationships of the records are in links mode (Millwork),
+ * and in a dev build the store takes a record only when each record that it names is in the
+ * same document. The server sends a comment with no thread in `included`, and the optimistic
+ * ledger of Dovetail puts each record alone (`{ data }`). A stub changes no field of the store.
+ * This is the codec of the Dovetail store sink.
+ */
+export function withLinkage(document: JsonApiDocument): JsonApiDocument {
+  const data = document.data
+  const records = Array.isArray(data) ? data : data ? [data] : []
+  const has = new Set((document.included ?? []).map(r => `${r.type}:${r.id}`))
+  const stubs: Resource[] = []
+  for (const record of records) {
+    for (const relationship of Object.values(record.relationships ?? {})) {
+      const named = Array.isArray(relationship.data) ? relationship.data : relationship.data ? [relationship.data] : []
+      for (const ref of named) {
+        const key = `${ref.type}:${ref.id}`
+        if (has.has(key)) continue
+        has.add(key)
+        stubs.push({ type: ref.type, id: ref.id })
+      }
+    }
+  }
+  return stubs.length ? { ...document, included: [...(document.included ?? []), ...stubs] } : document
+}
+
+/** The name of a user record, for the screen. */
+export function nameOf(user: User | null | undefined): string {
+  return user?.name || user?.login || 'Someone'
 }
 
 /** The op that writes a comment: a new one, an edit (same id) or a soft delete. */
@@ -95,6 +135,7 @@ export function commentOp(
           author: user(me.id),
         },
       },
+      included: included(me),
     },
   }
 }
@@ -137,6 +178,7 @@ export function documentOp(id: string, fields: NoteFields, me: KbUser): StoreOp 
         },
         relationships: { owner: user(me.id) },
       },
+      included: included(me),
     },
   }
 }

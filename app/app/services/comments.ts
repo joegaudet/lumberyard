@@ -3,7 +3,7 @@
 // and puts it in its queue (IndexedDB), so it works offline and goes out when online.
 import Service, { service } from '@ember/service'
 import type { DovetailService } from '@dovetail-ts/ember'
-import type { AnchorData } from 'kb/lib/anchor'
+import type { Anchor } from 'kb/lib/anchor'
 import {
   commentOp,
   commentsOf,
@@ -63,7 +63,7 @@ export default class CommentsService extends Service {
   }
 
   /** Starts a thread: the thread, then its first comment (two writes). Gives the thread id. */
-  async createThread(pageId: string, anchor: AnchorData, body: string): Promise<string> {
+  async createThread(pageId: string, anchor: Anchor, body: string): Promise<string> {
     const me = this.#me()
     const id = uuid()
     const room = pageRoom(pageId)

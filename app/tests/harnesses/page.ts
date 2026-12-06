@@ -1,6 +1,7 @@
 // A page of the index: the head, the frame, and the page inside the frame.
 import { ComponentHarness, testId, text } from '@harnessed-ts/core'
 import { host } from './host.ts'
+import { MarginHarness } from './comments.ts'
 
 /**
  * The page in the frame (the fake server's page: `fake/fixtures.ts`). It shows the embed
@@ -49,6 +50,31 @@ export class PageViewHarness extends ComponentHarness {
   /** The page inside the frame. */
   get frame(): FramePageHarness {
     return this.childHarness(FramePageHarness, { frame: testId('page-frame') })
+  }
+
+  /** The comment margin. */
+  get margin(): MarginHarness {
+    return this.childHarness(MarginHarness)
+  }
+
+  /** True when the "Add comment" button shows (on a selection in the page). */
+  async canAddComment(): Promise<boolean> {
+    return (await this.elementBy(testId('add-comment')).count()) > 0
+  }
+
+  /** The note over a selection that cannot get a comment (in a diagram), or ''. */
+  async selectionNote(): Promise<string> {
+    const note = this.elementBy(testId('selection-note'))
+    return (await note.count()) ? (await note.text()).replace(/\s+/g, ' ').trim() : ''
+  }
+
+  async addComment(): Promise<void> {
+    await this.elementBy(testId('add-comment')).click()
+  }
+
+  /** True when the page has a comment margin (the `kb.comments` flag). */
+  async hasMargin(): Promise<boolean> {
+    return (await this.elementBy(testId('margin')).count()) > 0
   }
 }
 host(PageViewHarness, testId('page-view'))

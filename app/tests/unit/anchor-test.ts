@@ -1,21 +1,198 @@
-// The anchor rule of the contract (CONTRACT.md, "comment-thread"): the pure string functions,
-// and the DOM side on a detached page document.
+// The anchor rule of the contract (CONTRACT.md, "comment-thread"). The first modules are the tests
+// of server/src/anchor.ts and server/src/page-text.ts (server/test/anchor.test.ts), ported as they
+// are: the app and the server must agree. The last modules test the app side: a selection in the
+// page of the frame, and a highlight in it, when the frame text is not the HTML text.
 import { module, test } from 'qunit'
 import {
   CONTEXT,
   MAX_EXACT,
+  NOT_IN_PAGE,
+  TOO_LONG,
   anchorElement,
-  anchorFromRange,
-  find,
-  locate,
-  normalize,
-  quote,
+  anchorOfSelection,
+  anchorText,
+  findAnchor,
+  isLost,
+  normalizeText,
+  pageText,
+  placeAnchor,
+  quoteOf,
+  sameAtEnd,
+  sameAtStart,
+  spanOf,
   textMap,
 } from 'kb/lib/anchor'
+import type { Anchor } from 'kb/lib/anchor'
+
+const anchor = (exact: string, prefix = '', suffix = '', section: string | null = null): Anchor => ({
+  section,
+  exact,
+  prefix,
+  suffix,
+  pageHash: 'h',
+})
+
+module('Unit | anchor | normalizeText', function () {
+  test('changes each run of whitespace to one space and trims', function (assert) {
+    assert.strictEqual(normalizeText('  a\n\n  b\t c  '), 'a b c')
+  })
+
+  test('counts the no-break space and other Unicode spaces as whitespace, as \\s does', function (assert) {
+    assert.strictEqual(normalizeText('a  b c'), 'a b c')
+  })
+
+  test('gives an empty string for whitespace only', function (assert) {
+    assert.strictEqual(normalizeText(' \n\t '), '')
+  })
+})
+
+module('Unit | anchor | quoteOf', function () {
+  const text = 'The quick brown fox jumps over the lazy dog, and the dog does not move at all.'
+
+  test('takes the exact text and the 32 characters on each side', function (assert) {
+    const start = text.indexOf('lazy dog')
+    const q = quoteOf(text, { start, end: start + 'lazy dog'.length })
+    assert.strictEqual(q.exact, 'lazy dog')
+    assert.strictEqual(q.prefix, text.slice(start - CONTEXT, start))
+    assert.strictEqual(q.prefix.length, CONTEXT)
+    assert.strictEqual(q.suffix, text.slice(start + 8, start + 8 + CONTEXT))
+  })
+
+  test('takes fewer characters at the start and at the end of the text', function (assert) {
+    const q = quoteOf('abc def', { start: 0, end: 3 })
+    assert.deepEqual(q, { exact: 'abc', prefix: '', suffix: ' def' })
+    const r = quoteOf('abc def', { start: 4, end: 7 })
+    assert.deepEqual(r, { exact: 'def', prefix: 'abc ', suffix: '' })
+  })
+
+  test('refuses an empty range, a range out of the text and a selection that is too long', function (assert) {
+    assert.throws(() => quoteOf('abc', { start: 1, end: 1 }), RangeError)
+    assert.throws(() => quoteOf('abc', { start: 2, end: 9 }), RangeError)
+    const long = 'x'.repeat(MAX_EXACT + 1)
+    assert.throws(() => quoteOf(long, { start: 0, end: long.length }), RangeError)
+    assert.strictEqual(quoteOf(long, { start: 1, end: long.length }).exact.length, MAX_EXACT)
+  })
+})
+
+module('Unit | anchor | sameAtEnd and sameAtStart', function () {
+  test('count the same characters from the end and from the start', function (assert) {
+    assert.strictEqual(sameAtEnd('hello world', 'big world'), 6)
+    assert.strictEqual(sameAtEnd('abc', 'xyz'), 0)
+    assert.strictEqual(sameAtStart('world peace', 'world war'), 6)
+    assert.strictEqual(sameAtStart('', 'abc'), 0)
+  })
+})
+
+module('Unit | anchor | findAnchor', function () {
+  test('finds prefix + exact + suffix', function (assert) {
+    const text = 'one two three two four'
+    assert.deepEqual(findAnchor(text, anchor('two', 'three ', ' four')), { start: 14, end: 17 })
+  })
+
+  test('finds exact alone when the context changed', function (assert) {
+    const text = 'Alpha beta gamma.'
+    assert.deepEqual(findAnchor(text, anchor('beta', 'NEW CONTEXT ', ' OTHER')), { start: 6, end: 10 })
+  })
+
+  test('takes the occurrence whose prefix and suffix match the most characters', function (assert) {
+    const text = 'see the cat. A big cat sat. The small cat ran.'
+    // The prefix matches "small " at the third cat, the suffix " ran" too.
+    const found = findAnchor(text, anchor('cat', 'The tiny small ', ' ran away'))
+    assert.deepEqual(found, { start: text.lastIndexOf('cat'), end: text.lastIndexOf('cat') + 3 })
+    // Only the suffix tells the second cat.
+    const second = findAnchor(text, anchor('cat', 'zzz', ' sat'))
+    assert.deepEqual(second, { start: text.indexOf('cat sat'), end: text.indexOf('cat sat') + 3 })
+  })
+
+  test('takes the first occurrence on a tie', function (assert) {
+    const text = 'x a y a z'
+    assert.deepEqual(findAnchor(text, anchor('a', 'q', 'q')), { start: 2, end: 3 })
+  })
+
+  test('finds an overlapping occurrence', function (assert) {
+    const text = 'aaa b'
+    assert.deepEqual(findAnchor(text, anchor('aa', '', ' b')), { start: 1, end: 3 })
+  })
+
+  test('gives null when exact is not in the text, or is empty', function (assert) {
+    assert.strictEqual(findAnchor('abc', anchor('zzz')), null)
+    assert.strictEqual(findAnchor('abc', anchor('')), null)
+  })
+
+  test('finds again an anchor that quoteOf made, for each occurrence', function (assert) {
+    const text = normalizeText('The plan. The plan is good. The plan is late. The plan.')
+    for (let at = text.indexOf('The plan'); at !== -1; at = text.indexOf('The plan', at + 1)) {
+      const range = { start: at, end: at + 'The plan'.length }
+      assert.deepEqual(findAnchor(text, quoteOf(text, range)), range)
+    }
+  })
+})
+
+module('Unit | anchor | anchorText and isLost', function () {
+  const page = { main: 'All the text. Summary text here.', sections: new Map([['summary', 'Summary text here.']]) }
+
+  test('gives the section text, main for null, and an empty text for a section that is gone', function (assert) {
+    assert.strictEqual(anchorText(page, 'summary'), 'Summary text here.')
+    assert.strictEqual(anchorText(page, null), page.main)
+    assert.strictEqual(anchorText(page, 'gone'), '')
+  })
+
+  test('is lost only when exact is not in its section', function (assert) {
+    assert.false(isLost(page, anchor('text here', 'x', 'y', 'summary')))
+    assert.true(isLost(page, anchor('All the text', '', '', 'summary')))
+    assert.false(isLost(page, anchor('All the text', '', '', null)))
+    assert.true(isLost(page, anchor('text', '', '', 'gone')))
+  })
+})
+
+module('Unit | anchor | pageText', function () {
+  const html = `<!doctype html><title>T</title>
+  <nav>Not in main</nav>
+  <main class="sheet">
+    <header><h1>Title &amp; more</h1></header>
+    <section id="summary">
+      <h2>Summary</h2>
+      <p>The   first
+         line.<!-- a comment --></p>
+      <script type="text/x-mermaid">flowchart LR
+        A --> B</script>
+      <template><p>Not text</p></template>
+    </section>
+    <section id="summary"><h2>Second with the same id</h2></section>
+    <section><h2>No id</h2></section>
+    <section id="outer"><h2>Outer</h2><section id="inner"><h2>Inner</h2><p>deep</p></section></section>
+  </main>`
+
+  test('gives the normalized textContent of main and of each section with an id', function (assert) {
+    const text = pageText(html)
+    assert.strictEqual(
+      text.sections.get('summary'),
+      'Summary The first line. flowchart LR A --> B',
+      'script text is in textContent, comments and templates are not',
+    )
+    // As in the browser: no space comes between two tags with no whitespace between them.
+    assert.strictEqual(text.sections.get('outer'), 'OuterInnerdeep')
+    assert.strictEqual(text.sections.get('inner'), 'Innerdeep')
+    assert.true(text.main.startsWith('Title & more Summary The first line.'))
+    assert.false(text.main.includes('Not in main'))
+    assert.strictEqual(text.sections.size, 3)
+  })
+
+  test('uses body when the page has no main', function (assert) {
+    assert.strictEqual(pageText('<p>Only  <b>body</b></p>').main, 'Only body')
+  })
+})
+
+// ---------- the app side ----------
 
 /** A page document with `main` and its sections, from HTML. */
 function page(html: string): Document {
   return new DOMParser().parseFromString(`<!doctype html><body><main>${html}</main></body>`, 'text/html')
+}
+
+/** The HTML text of a page, as `pageText` gives it for the same HTML. */
+function text(html: string): ReturnType<typeof pageText> {
+  return pageText(`<!doctype html><body><main>${html}</main></body>`)
 }
 
 /** A range over the `n`th occurrence (from 0) of `needle` in the text nodes of `element`. */
@@ -37,195 +214,194 @@ function rangeOver(element: Element, needle: string, n = 0): Range {
   throw new Error(`No occurrence ${n} of ${needle}.`)
 }
 
-module('Unit | anchor | strings', function () {
-  test('normalize changes each run of white space to one space and trims', function (assert) {
-    assert.strictEqual(normalize('  One\n\n  two\tthree  '), 'One two three')
-    assert.strictEqual(normalize('\n \t'), '')
-  })
+function sectionIn(doc: Document, id: string): Element {
+  const section = anchorElement(doc, id)
+  if (!section) throw new Error(`No section ${id}.`)
+  return section
+}
 
-  test('quote gives the exact text with 32 characters of context', function (assert) {
-    const text = 'a'.repeat(40) + 'THE QUOTE' + 'b'.repeat(40)
-    const quoted = quote(text, 40, 49)
-    assert.strictEqual(quoted?.exact, 'THE QUOTE')
-    assert.strictEqual(quoted?.prefix, 'a'.repeat(CONTEXT))
-    assert.strictEqual(quoted?.suffix, 'b'.repeat(CONTEXT))
-    assert.deepEqual(quoted?.span, { start: 40, end: 49 })
-  })
-
-  test('quote keeps the context short at the ends of the text', function (assert) {
-    const quoted = quote('Short text here', 6, 10)
-    assert.strictEqual(quoted?.exact, 'text')
-    assert.strictEqual(quoted?.prefix, 'Short ')
-    assert.strictEqual(quoted?.suffix, ' here')
-  })
-
-  test('quote drops the spaces at the ends of the selection', function (assert) {
-    const quoted = quote('one two three', 3, 8)
-    assert.strictEqual(quoted?.exact, 'two')
-    assert.strictEqual(quoted?.prefix, 'one ')
-    assert.strictEqual(quoted?.suffix, ' three')
-  })
-
-  test('quote cuts the exact text at 1000 characters', function (assert) {
-    const text = 'word '.repeat(400)
-    const quoted = quote(text, 0, text.length)
-    assert.ok(quoted)
-    assert.ok((quoted?.exact.length ?? 0) <= MAX_EXACT, 'at most 1000 characters')
-    assert.false(quoted?.exact.endsWith(' '), 'no space at the end')
-    assert.strictEqual(quoted?.suffix.length, CONTEXT)
-  })
-
-  test('quote gives null for a selection of white space only', function (assert) {
-    assert.strictEqual(quote('one two', 3, 4), null)
-    assert.strictEqual(quote('one two', 2, 2), null)
-  })
-
-  test('find takes prefix + exact + suffix first', function (assert) {
-    const text = 'the cat sat. the cat ran. the cat sat.'
-    // The second "the cat sat" ends the text; the context picks the occurrence after "ran. ".
-    const span = find(text, { exact: 'the cat', prefix: 'ran. ', suffix: ' sat.' })
-    assert.deepEqual(span, { start: 26, end: 33 })
-  })
-
-  test('find takes the occurrence whose context matches the most characters', function (assert) {
-    const text = 'Alpha beta gamma. Delta beta epsilon. Zeta beta eta.'
-    // The page changed: no occurrence has the whole context, but one has most of it.
-    const span = find(text, { exact: 'beta', prefix: 'XXX Delta ', suffix: ' epsilon!!!' })
-    assert.deepEqual(span, { start: 24, end: 28 })
-  })
-
-  test('find takes the first occurrence when the context matches none', function (assert) {
-    const text = 'beta one beta two'
-    assert.deepEqual(find(text, { exact: 'beta', prefix: 'zzz', suffix: 'qqq' }), { start: 0, end: 4 })
-  })
-
-  test('find gives null when the exact text is not there, or empty', function (assert) {
-    assert.strictEqual(find('one two three', { exact: 'four', prefix: '', suffix: '' }), null)
-    assert.strictEqual(find('one two three', { exact: '', prefix: 'one', suffix: '' }), null)
-  })
-
-  test('find works with repeated text that overlaps', function (assert) {
-    const text = 'aaaa'
-    assert.deepEqual(find(text, { exact: 'aa', prefix: 'aa', suffix: '' }), { start: 2, end: 4 })
-  })
-})
-
-module('Unit | anchor | DOM', function () {
-  test('the text map of a section is its normalised textContent', function (assert) {
+module('Unit | anchor | the page in the frame', function () {
+  test('the text map of an element is its normalized textContent', function (assert) {
     const doc = page(`
       <section id="s">
         <h2>Title</h2>
         <p>One   <em>two</em>
            three</p>
         <p>four</p>
+        <script>var x = 1</script>
       </section>`)
-    const section = anchorElement(doc, 's')
-    assert.ok(section)
-    if (!section) return
+    const section = sectionIn(doc, 's')
     const map = textMap(section)
-    assert.strictEqual(map.text, normalize(section.textContent ?? ''))
-    assert.strictEqual(map.text, 'Title One two three four')
-    // The contract rule is textContent: two blocks with no white space between them join.
-    const joined = page('<section id="j"><h2>A</h2><p>b</p></section>')
-    const j = anchorElement(joined, 'j')
-    assert.strictEqual(j ? textMap(j).text : null, 'Ab')
+    assert.strictEqual(map.text, normalizeText(section.textContent ?? ''))
+    assert.strictEqual(map.text, 'Title One two three four var x = 1')
     assert.strictEqual(map.positions.length, map.text.length)
+    // Two blocks with no whitespace between them join, as in textContent.
+    const joined = page('<section id="j"><h2>A</h2><p>b</p></section>')
+    assert.strictEqual(textMap(sectionIn(joined, 'j')).text, 'Ab')
   })
 
-  test('an anchor from a selection is found again, on the same occurrence', function (assert) {
+  test('the span of a selection has no whitespace at its ends, and stops at the element', function (assert) {
     const doc = page(`
-      <section id="summary">
-        <h2>Summary</h2>
-        <p>The queue keeps each write. The queue sends each write.</p>
-      </section>
-      <section id="other">
-        <h2>Other</h2>
-        <p>The queue is here too.</p>
-      </section>`)
-    const section = anchorElement(doc, 'summary')
-    if (!section) throw new Error('No section.')
-    const anchor = anchorFromRange(rangeOver(section, 'The queue', 1), 'hash-1')
-    assert.deepEqual(anchor, {
-      section: 'summary',
-      exact: 'The queue',
-      prefix: 'Summary The queue keeps each write. '.slice(-CONTEXT),
-      suffix: ' sends each write.',
-      pageHash: 'hash-1',
-    })
-    if (!anchor) return
-    const range = locate(doc, anchor)
-    assert.strictEqual(range?.toString(), 'The queue')
-    assert.strictEqual(range?.startContainer.textContent?.indexOf('The queue sends'), range?.startOffset)
+      <section id="a"> <h2>A</h2> <p>End of the first section. </p> </section>
+      <section id="b"> <h2>B</h2> <p>Start of the second.</p> </section>`)
+    const first = sectionIn(doc, 'a')
+    const map = textMap(first)
+    const range = doc.createRange()
+    const from = rangeOver(first, 'first section')
+    const to = rangeOver(sectionIn(doc, 'b'), 'Start')
+    range.setStart(from.startContainer, from.startOffset - 1)
+    range.setEnd(to.endContainer, to.endOffset)
+    const span = spanOf(map, range)
+    assert.strictEqual(map.text.slice(span.start, span.end), 'first section.')
   })
+})
 
-  test('an anchor is found again when the white space of the page changed', function (assert) {
-    const before = page('<section id="s"> <h2>S</h2> <p>Keep each write in the queue until the server answers.</p> </section>')
-    const section = anchorElement(before, 's')
-    if (!section) throw new Error('No section.')
-    const anchor = anchorFromRange(rangeOver(section, 'in the queue'), 'h')
-    if (!anchor) throw new Error('No anchor.')
-    const after = page(`<section id="s">
-      <h2>S</h2>
-      <p>Keep each   write
-         in   the
-         queue until the server answers.</p></section>`)
-    const range = locate(after, anchor)
-    assert.ok(range, 'found')
-    assert.strictEqual(normalize(range?.toString() ?? ''), 'in the queue')
+module('Unit | anchor | a selection gets its anchor from the HTML text', function () {
+  const html = `
+    <section id="summary">
+      <h2>Summary</h2>
+      <p>The queue keeps each write. The queue sends each write.</p>
+      <pre class="mermaid">flowchart LR
+        q[Write queue] --> s[Sync server]</pre>
+    </section>
+    <section id="other"> <h2>Other</h2> <p>The queue is here too.</p> </section>`
+
+  /** The same page, as its scripts changed it: a button in each heading, a diagram drawn. */
+  function live(): Document {
+    const doc = page(html)
+    for (const h2 of doc.querySelectorAll('section > h2')) h2.append(' Share')
+    const pre = doc.querySelector('pre.mermaid')
+    const drawn = doc.createElement('div')
+    drawn.textContent = 'Write queue → Sync server'
+    pre?.replaceWith(drawn)
+    return doc
+  }
+
+  test('prefix and suffix come from the HTML text, and the selection picks the occurrence', function (assert) {
+    const doc = live()
+    const summary = sectionIn(doc, 'summary')
+    const raw = text(html)
+    const second = anchorOfSelection(rangeOver(summary, 'The queue', 1), raw, 'hash-1')
+    assert.deepEqual(second, {
+      anchor: {
+        section: 'summary',
+        exact: 'The queue',
+        prefix: 'Summary The queue keeps each write. '.slice(-CONTEXT),
+        suffix: ' sends each write. flowchart LR ',
+        pageHash: 'hash-1',
+      },
+      problem: null,
+    })
+    // In the frame, the text before the first occurrence is "Summary Share ".
+    const first = anchorOfSelection(rangeOver(summary, 'The queue', 0), raw, 'hash-1')
+    assert.strictEqual(first?.anchor?.prefix, 'Summary ')
+    assert.strictEqual(first?.anchor?.suffix, ' keeps each write. The queue sen')
   })
 
   test('a selection across elements and line breaks gives one exact text', function (assert) {
-    const doc = page(`<section id="s">
+    const source = `<section id="s">
       <h2>S</h2>
       <p>First <strong>bold
       part</strong> and</p>
       <p>next paragraph</p>
-    </section>`)
-    const section = anchorElement(doc, 's')
-    if (!section) throw new Error('No section.')
+    </section>`
+    const doc = page(source)
+    const section = sectionIn(doc, 's')
     const range = doc.createRange()
     range.setStart(rangeOver(section, 'bold').startContainer, 0)
     range.setEnd(rangeOver(section, 'next').startContainer, 4)
-    const anchor = anchorFromRange(range, 'h')
-    assert.strictEqual(anchor?.exact, 'bold part and next')
-    assert.strictEqual(anchor?.prefix, 'S First ')
-    assert.strictEqual(anchor?.suffix, ' paragraph')
+    const found = anchorOfSelection(range, text(source), 'h')
+    assert.strictEqual(found?.anchor?.exact, 'bold part and next')
+    assert.strictEqual(found?.anchor?.prefix, 'S First ')
+    assert.strictEqual(found?.anchor?.suffix, ' paragraph')
   })
 
-  test('the part of a selection after its section is cut off', function (assert) {
-    const doc = page(`
-      <section id="a"> <h2>A</h2> <p>End of the first section.</p> </section>
-      <section id="b"> <h2>B</h2> <p>Start of the second.</p> </section>`)
-    const first = anchorElement(doc, 'a')
-    const second = anchorElement(doc, 'b')
-    if (!first || !second) throw new Error('No sections.')
-    const range = doc.createRange()
-    const from = rangeOver(first, 'first section')
-    const to = rangeOver(second, 'Start')
-    range.setStart(from.startContainer, from.startOffset)
-    range.setEnd(to.endContainer, to.endOffset)
-    const anchor = anchorFromRange(range, 'h')
-    assert.strictEqual(anchor?.section, 'a')
-    assert.strictEqual(anchor?.exact, 'first section.')
+  test('text that is not in the HTML (a drawn diagram, a button) gets no anchor', function (assert) {
+    const doc = live()
+    const summary = sectionIn(doc, 'summary')
+    const raw = text(html)
+    assert.deepEqual(anchorOfSelection(rangeOver(summary, 'queue → Sync'), raw, 'h'), {
+      anchor: null,
+      problem: NOT_IN_PAGE,
+    })
+    assert.strictEqual(anchorOfSelection(rangeOver(summary, 'Share'), raw, 'h')?.problem, NOT_IN_PAGE)
   })
 
-  test('a selection outside a section gives no anchor', function (assert) {
-    const doc = page('<h1>Title</h1> <section id="s"> <h2>S</h2> <p>Text.</p> </section>')
+  test('a selection outside the sections is anchored in main, and one outside main has none', function (assert) {
+    const source = '<h1>Title words</h1> <section id="s"> <h2>S</h2> <p>Body.</p> </section>'
+    const doc = page(source)
     const main = doc.querySelector('main')
     if (!main) throw new Error('No main.')
-    assert.strictEqual(anchorFromRange(rangeOver(main, 'Title'), 'h'), null)
+    const found = anchorOfSelection(rangeOver(main, 'Title'), text(source), 'h')
+    assert.deepEqual(found?.anchor, { section: null, exact: 'Title', prefix: '', suffix: ' words S Body.', pageHash: 'h' })
+    const outside = doc.createElement('p')
+    outside.textContent = 'Footer'
+    doc.body.append(outside)
+    assert.strictEqual(anchorOfSelection(rangeOver(doc.body, 'Footer'), text(source), 'h'), null)
   })
 
-  test('a missing text, or a missing section, is not found', function (assert) {
-    const doc = page('<section id="s"> <h2>S</h2> <p>The text is new now.</p> </section>')
-    const gone = { section: 's', exact: 'old words', prefix: '', suffix: '', pageHash: 'h' }
-    assert.strictEqual(locate(doc, gone), null)
-    assert.strictEqual(locate(doc, { ...gone, section: 'nope', exact: 'text' }), null)
+  test('a selection of more than 1000 characters gets no anchor', function (assert) {
+    const long = 'word '.repeat(250)
+    const source = `<section id="s"><p>${long}</p></section>`
+    const doc = page(source)
+    const p = doc.querySelector('p')
+    if (!p) throw new Error('No p.')
+    const range = doc.createRange()
+    range.selectNodeContents(p)
+    assert.strictEqual(anchorOfSelection(range, text(source), 'h')?.problem, TOO_LONG)
+  })
+})
+
+module('Unit | anchor | a thread is placed with the HTML text, then in the frame', function () {
+  const html = `
+    <section id="s">
+      <h2>Plan</h2>
+      <p>The plan is good. The plan is late.</p>
+      <pre class="mermaid">The plan</pre>
+    </section>`
+
+  test('the occurrence of the HTML text is the one that is painted', function (assert) {
+    // In the frame, a drawn diagram has "The plan" before the text, and the heading a button.
+    const doc = page(html)
+    const section = sectionIn(doc, 's')
+    section.querySelector('h2')?.append(' Share The plan')
+    const raw = text(html)
+    const late = { ...anchor('The plan', 'Plan The plan is good. ', ' is late. The plan', 's') }
+    const place = placeAnchor(late, raw, doc)
+    assert.false(place.lost)
+    assert.strictEqual(place.start, raw.sections.get('s')?.indexOf('The plan is late'))
+    const range = place.range
+    assert.strictEqual(range?.toString(), 'The plan')
+    assert.strictEqual(range?.startContainer.textContent?.indexOf('The plan is late'), range?.startOffset)
   })
 
-  test('an anchor with no section is found in main', function (assert) {
-    const doc = page('<h1>Title words</h1> <section id="s"> <h2>S</h2> <p>Body.</p> </section>')
-    const range = locate(doc, { section: null, exact: 'Title words', prefix: '', suffix: ' S', pageHash: 'h' })
-    assert.strictEqual(range?.toString(), 'Title words')
+  test('a text that is not in the HTML is lost, even when the frame shows it', function (assert) {
+    const doc = page(html)
+    sectionIn(doc, 's').append('A drawn label')
+    const place = placeAnchor(anchor('A drawn label', '', '', 's'), text(html), doc)
+    assert.deepEqual(place, { lost: true, start: null, range: null })
+  })
+
+  test('with no HTML text yet, the anchor is looked for in the frame only', function (assert) {
+    const doc = page(html)
+    const place = placeAnchor(anchor('is late', '', '', 's'), null, doc)
+    assert.false(place.lost)
+    assert.strictEqual(place.range?.toString(), 'is late')
+    assert.deepEqual(placeAnchor(anchor('is late', '', '', 's'), text(html), null).range, null)
+  })
+
+  test('an anchor is found again when the whitespace of the page changed', function (assert) {
+    const before = '<section id="s"> <h2>S</h2> <p>Keep each write in the queue until the server answers.</p> </section>'
+    const doc = page(before)
+    const found = anchorOfSelection(rangeOver(sectionIn(doc, 's'), 'in the queue'), text(before), 'h')
+    const made = found?.anchor
+    if (!made) throw new Error('No anchor.')
+    const after = `<section id="s">
+      <h2>S</h2>
+      <p>Keep each   write
+         in   the
+         queue until the server answers.</p></section>`
+    const place = placeAnchor(made, text(after), page(after))
+    assert.strictEqual(normalizeText(place.range?.toString() ?? ''), 'in the queue')
   })
 })

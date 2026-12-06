@@ -42,7 +42,7 @@ export interface PageFrameSignature {
     page: IndexPage
     /** The section to show. A change scrolls the page to it. */
     section?: string | null
-    /** Gets the document of the page when the frame has loaded it, and null when it goes. */
+    /** Gets the document of the page each time the frame has loaded it. */
     onDocument?: (doc: Document | null) => void
     /** A link of the page to one of its own sections. */
     onSection?: (section: string | null) => void
@@ -87,7 +87,6 @@ export default class PageFrame extends Component<PageFrameSignature> {
       window.removeEventListener('message', onMessage)
       iframe.removeEventListener('load', onLoad)
       this.#frame = null
-      this.args.onDocument?.(null)
     }
   })
 

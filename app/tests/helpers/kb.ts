@@ -42,3 +42,21 @@ export function setupKb(
     },
   }
 }
+
+/**
+ * Reads `read` until `check` holds, or the time runs out, and gives the last value: for the
+ * values that no harness has (the server records, the client of another user, the highlights).
+ * Assert on the value after it.
+ */
+export async function eventually<T>(
+  read: () => T | Promise<T>,
+  check: (value: T) => boolean,
+  timeout = 4000,
+): Promise<T> {
+  const end = Date.now() + timeout
+  for (;;) {
+    const value = await read()
+    if (check(value) || Date.now() > end) return value
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+}

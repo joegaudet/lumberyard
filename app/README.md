@@ -13,8 +13,8 @@ This is the Ember app of the live Workbench knowledge base. It shows the pages o
 The app and the server have one origin. In development, Vite serves the app and sends
 `/api`, `/auth` and `/dovetail` (with the web socket) to the server.
 
-1. Start the server (see `../server`). It listens on `http://localhost:4300`. For a local run,
-   start it with `KB_DEV_LOGIN=1`, so the app can sign you in without GitHub.
+1. Start the server: `npm run dev` in `../server`. It listens on `http://127.0.0.1:8787`, with
+   the dev sign-in on and the editors `ana` and `bo`.
 2. In this folder:
 
    ```sh
@@ -23,7 +23,7 @@ The app and the server have one origin. In development, Vite serves the app and 
    ```
 
 3. Open the URL that Vite prints. Use **Dev sign-in** in the top bar to sign in as a login
-   that is in `KB_EDITORS`.
+   that is in `KB_EDITORS` (for example `ana`).
 
 Another server address: `KB_SERVER=http://localhost:5000 npm start`.
 
@@ -34,7 +34,7 @@ For production, `npm run build` writes the app to `dist/`. The server serves `di
 
 | Script | What it does |
 |---|---|
-| `npm start` | The app in development, on the server of `KB_SERVER` (default `http://localhost:4300`). |
+| `npm start` | The app in development, on the server of `KB_SERVER` (default `http://127.0.0.1:8787`). |
 | `npm run build` | The production app, in `dist/`. |
 | `npm test` | Builds the tests (in `dist-test/`) and runs them in headless Chrome. |
 | `npm run typecheck` | Glint and TypeScript (`ember-tsc`), for the `.ts` and `.gts` files. |

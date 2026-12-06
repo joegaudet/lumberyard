@@ -19,7 +19,7 @@ import type FlagsService from './flags.ts'
 import type KbService from './kb.ts'
 import type { StoreService } from 'kb/lib/records'
 import { describeNotification } from 'kb/lib/notifications'
-import { userDocument } from 'kb/lib/records'
+import { userDocument, withLinkage } from 'kb/lib/records'
 
 /** A user of the server: `gh:<numeric GitHub id>`, with `login`, `name` and `avatarUrl`. */
 export interface KbUser {
@@ -167,7 +167,7 @@ export default class SessionService extends Service {
       transport: () => this.api.transport(),
       getToken: this.getToken,
       user: presenceUser(user),
-      sink: inbox.sink(storeSink(this.store)),
+      sink: inbox.sink(storeSink(this.store, { codec: withLinkage })),
       ...this.api.dovetailOptions(),
     })
     const sync = this.dovetail.sync

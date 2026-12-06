@@ -70,6 +70,18 @@ export default class ApiService extends Service {
     return `/api/pages/${pagePath(pageId)}?kb=1`
   }
 
+  /**
+   * The HTML of a page, as the server sends it (the URL of the frame). The anchors of the threads
+   * are made and found in its text, not in the page that the scripts of the page changed.
+   */
+  async pageHtml(pageId: string): Promise<string> {
+    const response = await this.fetch(`/api/pages/${pagePath(pageId)}?kb=1`, {
+      headers: { accept: 'text/html' },
+    })
+    if (!response.ok) throw new ApiError(response.status, null, `The page did not load (${response.status}).`)
+    return response.text()
+  }
+
   /** A new Dovetail transport, for each attempt of the connection. */
   transport(): ClientTransport {
     const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'

@@ -16,7 +16,7 @@ import { yjsEngine } from '@dovetail-ts/crdt-yjs'
 import type { Resource, StoreOp } from '@dovetail-ts/protocol'
 import { commentOp, createThreadOp, threadStateOp, uuid } from 'kb/lib/records'
 import type { CommentThread } from 'kb/lib/records'
-import type { AnchorData } from 'kb/lib/anchor'
+import type { Anchor } from 'kb/lib/anchor'
 import { presenceUser } from 'kb/services/session'
 import type { KbUser } from 'kb/services/session'
 import { NetworkSwitch } from './backend.ts'
@@ -99,7 +99,7 @@ export class FakeClient {
   }
 
   /** Starts a thread on a page: the thread, then its first comment. Gives the thread id. */
-  async startThread(pageId: string, anchor: AnchorData, body: string): Promise<string> {
+  async startThread(pageId: string, anchor: Anchor, body: string): Promise<string> {
     const id = uuid()
     await this.write(`page:${pageId}`, createThreadOp(id, pageId, anchor, this.user))
     await this.write(`page:${pageId}`, commentOp(uuid(), id, body, this.user))

@@ -5,7 +5,7 @@ import { jig } from '@jig-ts/vite'
 
 // The knowledge base server (`_kb/server`). In development, Vite sends the API, the sign-in and
 // the Dovetail routes to it, so the app and the server have one origin. `KB_SERVER` changes it.
-const server = process.env.KB_SERVER ?? 'http://localhost:4300'
+const server = process.env.KB_SERVER ?? 'http://127.0.0.1:8787'
 
 export default defineConfig({
   plugins: [
@@ -15,6 +15,11 @@ export default defineConfig({
     ember(),
     babel({ babelHelpers: 'runtime', extensions }),
   ],
+  resolve: {
+    // One copy of Harnessed in the tests: the Dovetail and Formwright test-support packages
+    // bring an older one, whose harnesses would not find the Ember driver of this one.
+    dedupe: ['@harnessed-ts/core', '@harnessed-ts/should'],
+  },
   server: {
     proxy: {
       '/api': { target: server, changeOrigin: false },

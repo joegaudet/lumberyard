@@ -23,6 +23,8 @@ import type {
   WriteContext,
   WriteResult,
 } from '@dovetail-ts/server/browser'
+import { CONTEXT, MAX_EXACT, isLost, pageText } from 'kb/lib/anchor'
+import type { Anchor } from 'kb/lib/anchor'
 import type { KbIndex } from 'kb/lib/kb-index'
 import type { KbUser } from 'kb/services/session'
 import { ANA, PAGE_TEXT, PEOPLE, USERS, fixtureIndex, pageHtml } from './fixtures.ts'
@@ -69,6 +71,7 @@ const key = (ref: ResourceIdentifier) => `${ref.type}:${ref.id}`
 const MAX_BODY = 10000
 const MAX_TITLE = 200
 const STATUSES = ['draft', 'in-review', 'current', 'superseded']
+const THREAD_STATES = ['open', 'resolved', 'outdated']
 
 let runs = 0
 
@@ -119,6 +122,8 @@ export class FakeBackend {
   /** The publish of a note does not end by itself: `finishPublish` ends it. */
   readonly records = new Map<string, Resource>()
   #texts = new Map<string, PageText>()
+  /** `anchorLost` of each thread: the server keeps it, and does not send it. */
+  #lost = new Map<string, boolean>()
   #urls = new Map<string, string>()
   #time = Date.parse('2026-12-06T09:00:00Z')
   #databases = new Set<string>()
@@ -142,21 +147,35 @@ export class FakeBackend {
 
   // ---------- the app side ----------
 
+  /** The HTML of a page of the index, as `GET /api/pages/<id>` sends it. Null for no page. */
+  html(pageId: string): string | null {
+    const entry = this.index.pages.find(page => page.id === pageId)
+    return entry ? pageHtml(entry, this.#texts.get(pageId)) : null
+  }
+
   /** The URL of a page for the frame: a blob URL of its HTML. */
   frameUrl(pageId: string): string {
     let url = this.#urls.get(pageId)
     if (!url) {
-      const entry = this.index.pages.find(page => page.id === pageId)
-      const html = entry
-        ? pageHtml(entry, this.#texts.get(pageId))
-        : '<!doctype html><title>Not found</title><p>The server has no such page.</p>'
+      const html =
+        this.html(pageId) ?? '<!doctype html><title>Not found</title><p>The server has no such page.</p>'
       url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
       this.#urls.set(pageId, url)
     }
     return url
   }
 
-  /** Changes the text of a page and its hash in the index (a new version of the page in git). */
+  /** True when the text of the anchor is not in the HTML of the page (server/src/anchor.ts). */
+  isLost(pageId: string, anchor: Anchor): boolean {
+    const html = this.html(pageId)
+    return html === null || isLost(pageText(html), anchor)
+  }
+
+  /**
+   * Changes the text of a page and its hash in the index (a new version of the page in git). As
+   * the server does on a new index, it checks the anchors of the threads of the page: a thread
+   * whose text is gone is `outdated`, and an outdated thread whose text is back is `open`.
+   */
   changePage(pageId: string, text: PageText, sha256: string): void {
     this.#texts.set(pageId, text)
     const entry = this.index.pages.find(page => page.id === pageId)
@@ -170,6 +189,14 @@ export class FakeBackend {
     const url = this.#urls.get(pageId)
     if (url) URL.revokeObjectURL(url)
     this.#urls.delete(pageId)
+    for (const thread of this.all('comment-thread')) {
+      if (attrs(thread)['page'] !== pageId) continue
+      const lost = this.isLost(pageId, attrs(thread)['anchor'] as unknown as Anchor)
+      this.#lost.set(thread.id, lost)
+      const old = attrs(thread)['state']
+      const state = old === 'resolved' ? 'resolved' : lost ? 'outdated' : 'open'
+      if (state !== old) this.#save({ ...thread, attributes: { ...attrs(thread), state } }, [`page:${pageId}`, 'kb'])
+    }
   }
 
   /** A new transport to the in-page Dovetail server, for the app. */
@@ -212,6 +239,11 @@ export class FakeBackend {
     const path = url.pathname
     const me = this.me
     if (method === 'GET' && path === '/api/index') return json(this.index)
+    if (method === 'GET' && path.startsWith('/api/pages/')) {
+      const html = this.html(decodeURIComponent(path.slice('/api/pages/'.length)))
+      if (html === null) return error(404, 'Not found.')
+      return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+    }
     if (method === 'GET' && path === '/api/me') {
       return me ? json({ data: this.userResource(me) }) : error(401, 'Sign in.')
     }
@@ -230,6 +262,12 @@ export class FakeBackend {
       if (!me) return error(401, 'Sign in.')
       return json(this.documentsDocument())
     }
+    const one = /^\/api\/documents\/([^/]+)$/.exec(path)
+    if (method === 'GET' && one?.[1]) {
+      if (!me) return error(401, 'Sign in.')
+      const note = this.get('document', decodeURIComponent(one[1]))
+      return note ? json({ data: note, included: this.#usersOf([note]) }) : error(404, 'Not found.')
+    }
     const publish = /^\/api\/documents\/([^/]+)\/publish$/.exec(path)
     if (method === 'POST' && publish?.[1]) return this.#publish(decodeURIComponent(publish[1]))
     if (method === 'POST' && path === '/auth/dev') {
@@ -238,7 +276,7 @@ export class FakeBackend {
       const login = body.login ?? ''
       let user = this.users.find(u => u.login === login)
       if (!user) {
-        user = { id: `gh:${900 + this.users.length}`, login, name: login, avatarUrl: '' }
+        user = { id: `gh:dev-${login}`, login, name: login, avatarUrl: '' }
         this.users.push(user)
       }
       this.me = user
@@ -340,19 +378,22 @@ export class FakeBackend {
   }): string {
     const id = crypto.randomUUID()
     const entry = this.index.pages.find(p => p.id === options.page)
+    const anchor: Anchor = {
+      section: options.anchor.section,
+      exact: options.anchor.exact,
+      prefix: options.anchor.prefix ?? '',
+      suffix: options.anchor.suffix ?? '',
+      pageHash: options.anchor.pageHash ?? entry?.sha256 ?? '',
+    }
+    const lost = this.isLost(options.page, anchor)
+    this.#lost.set(id, lost)
     const thread: Resource = {
       type: 'comment-thread',
       id,
       attributes: {
         page: options.page,
-        anchor: {
-          section: options.anchor.section,
-          exact: options.anchor.exact,
-          prefix: options.anchor.prefix ?? '',
-          suffix: options.anchor.suffix ?? '',
-          pageHash: options.anchor.pageHash ?? entry?.sha256 ?? '',
-        },
-        state: options.state ?? 'open',
+        anchor,
+        state: options.state ?? (lost ? 'outdated' : 'open'),
         createdAt: this.now(),
         resolvedAt: null,
       },
@@ -441,11 +482,20 @@ export class FakeBackend {
     const state = attrs(data)['state']
     if (old) {
       if (attrs(old)['page'] !== page) return reject(422, 'The thread is on another page.')
-      if (state !== 'open' && state !== 'resolved') return reject(422, 'A thread is open or resolved.')
+      const same: WriteResult = { ok: true, document: { data: old, included: this.#usersOf([old]) } }
+      if (state === undefined) return same
+      if (typeof state !== 'string' || !THREAD_STATES.includes(state)) return reject(422, 'The state is not known.')
       const resolved = state === 'resolved'
+      // Only a resolve or a reopen changes the state. A reopen of a thread whose text is gone
+      // gives `outdated`: only the server sets it.
+      if (resolved === (attrs(old)['state'] === 'resolved')) return same
       const next: Resource = {
         ...old,
-        attributes: { ...attrs(old), state, resolvedAt: resolved ? this.now() : null },
+        attributes: {
+          ...attrs(old),
+          state: resolved ? 'resolved' : this.#lost.get(old.id) ? 'outdated' : 'open',
+          resolvedAt: resolved ? this.now() : null,
+        },
         relationships: {
           ...old.relationships,
           resolvedBy: resolved ? userRef(user.id) : { data: null },
@@ -459,13 +509,28 @@ export class FakeBackend {
     }
     if (attrs(data)['page'] !== page) return reject(422, 'The page of a thread is the page of its room.')
     const anchor = attrs(data)['anchor']
-    if (!anchor || typeof anchor !== 'object' || Array.isArray(anchor) || typeof anchor['exact'] !== 'string') {
-      return reject(422, 'A thread needs an anchor.')
+    if (!anchor || typeof anchor !== 'object' || Array.isArray(anchor)) return reject(422, 'A thread needs its anchor.')
+    // The checks of the server (server/src/writes.ts, `checkAnchor`).
+    const { section, exact, prefix, suffix, pageHash } = anchor
+    if (section !== null && (typeof section !== 'string' || section === '' || section.length > 256)) {
+      return reject(422, 'The section is the id of a section of the page, or null.')
     }
+    if (typeof exact !== 'string' || exact === '' || exact.length > MAX_EXACT) {
+      return reject(422, `The exact text has 1 to ${MAX_EXACT} characters.`)
+    }
+    for (const part of [prefix, suffix]) {
+      if (typeof part !== 'string' || part.length > CONTEXT) return reject(422, `The prefix and the suffix have at most ${CONTEXT} characters.`)
+    }
+    if (typeof pageHash !== 'string' || pageHash.length > 128) return reject(422, 'The pageHash is the sha256 of the page.')
+    const entry = this.index.pages.find(p => p.id === page)
+    if (!entry) return reject(422, `No page ${page} in the index.`)
+    // The client made the anchor on another version of the page: the server checks it.
+    const lost = anchor['pageHash'] !== entry.sha256 && this.isLost(page, anchor as unknown as Anchor)
+    this.#lost.set(data.id, lost)
     const next: Resource = {
       type: 'comment-thread',
       id: data.id,
-      attributes: { page, anchor, state: 'open', createdAt: this.now(), resolvedAt: null },
+      attributes: { page, anchor, state: lost ? 'outdated' : 'open', createdAt: this.now(), resolvedAt: null },
       relationships: { author: userRef(user.id), resolvedBy: { data: null } },
     }
     return { ok: true, document: this.#save(next, [room, 'kb']) }
