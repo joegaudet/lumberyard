@@ -1,0 +1,128 @@
+// The settings of the server, from the environment. README.md has the table of the variables.
+import { randomBytes } from 'node:crypto'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export interface Config {
+  port: number
+  host: string
+  /** The origin of the app, for the OAuth callback and the origin check. Null: the Host header. */
+  publicUrl: string | null
+  secret: string
+  /** `KB_INDEX`: a path or a URL of `index.json`. */
+  index: string
+  /** The folder that each local page must be in. Null: the folder of `index.json`. */
+  pagesRoot: string | null
+  people: string | null
+  editors: Set<string>
+  publicComments: boolean
+  devLogin: boolean
+  databaseUrl: string | null
+  dataDir: string | null
+  github: { clientId: string | null; clientSecret: string | null }
+  githubToken: string | null
+  workbenchRepo: string
+  workbenchDir: string
+  flags: string | null
+  /** The built app (`app/dist`). */
+  appDist: string
+  /** Seconds between two loads of the index. 0: only at the start and on SIGHUP. */
+  indexReloadSeconds: number
+  /** Seconds between two checks of the open pull requests. 0: no check. */
+  prCheckSeconds: number
+}
+
+export type Env = Record<string, string | undefined>
+
+const SERVER_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+export const DEFAULT_APP_DIST = resolve(SERVER_DIR, '../app/dist')
+export const DEFAULT_WORKBENCH_REPO = 'joegaudet/joegaudet.github.io'
+
+const text = (value: string | undefined): string | null => {
+  const trimmed = value?.trim()
+  return trimmed ? trimmed : null
+}
+
+const flag = (value: string | undefined): boolean => ['1', 'true', 'yes'].includes(value?.trim().toLowerCase() ?? '')
+
+function whole(name: string, value: string | undefined, fallback: number, max: number): number {
+  const given = text(value)
+  if (given === null) return fallback
+  const n = Number(given)
+  if (!Number.isInteger(n) || n < 0 || n > max) throw new Error(`${name} must be a whole number from 0 to ${max}.`)
+  return n
+}
+
+function origin(value: string | undefined): string | null {
+  const given = text(value)
+  if (given === null) return null
+  if (!URL.canParse(given)) throw new Error('KB_PUBLIC_URL is not a URL.')
+  const url = new URL(given)
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('KB_PUBLIC_URL must be http or https.')
+  return url.origin
+}
+
+/**
+ * The config of the environment. Throws when a value is wrong. `warn` gets each warning: a
+ * secret made at the start, for example.
+ */
+export function readConfig(env: Env, warn: (message: string) => void = () => {}): Config {
+  const production = env['NODE_ENV'] === 'production'
+  const devLogin = flag(env['KB_DEV_LOGIN'])
+  if (devLogin && production) throw new Error('KB_DEV_LOGIN must not be set when NODE_ENV=production.')
+
+  let secret = text(env['KB_SECRET'])
+  if (secret === null) {
+    if (production) throw new Error('Set KB_SECRET (at least 32 characters) when NODE_ENV=production.')
+    secret = randomBytes(32).toString('base64url')
+    warn('KB_SECRET is not set: the server made one. Each restart signs out each user.')
+  }
+  if (secret.length < 32) throw new Error('KB_SECRET must have at least 32 characters.')
+
+  const index = text(env['KB_INDEX'])
+  if (index === null) throw new Error('Set KB_INDEX: the path or the URL of index.json.')
+
+  const workbenchRepo = text(env['KB_WORKBENCH_REPO']) ?? DEFAULT_WORKBENCH_REPO
+  if (!/^[\w.-]+\/[\w.-]+$/.test(workbenchRepo)) throw new Error('KB_WORKBENCH_REPO must be owner/name.')
+  const workbenchDir = (text(env['KB_WORKBENCH_DIR']) ?? '').replace(/^\/+|\/+$/g, '')
+  if (workbenchDir.split('/').some(part => part === '..' || part === '.'))
+    throw new Error('KB_WORKBENCH_DIR must be a folder of the repo, with no . or .. in it.')
+
+  const editors = new Set(
+    (env['KB_EDITORS'] ?? '')
+      .split(',')
+      .map(login => login.trim().toLowerCase())
+      .filter(Boolean),
+  )
+  if (editors.size === 0) warn('KB_EDITORS is empty: nobody can write.')
+
+  const github = { clientId: text(env['GITHUB_CLIENT_ID']), clientSecret: text(env['GITHUB_CLIENT_SECRET']) }
+  if ((github.clientId === null) !== (github.clientSecret === null))
+    throw new Error('Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET together.')
+  if (github.clientId === null && !devLogin) warn('GITHUB_CLIENT_ID is not set: nobody can sign in.')
+  const githubToken = text(env['GITHUB_TOKEN'])
+  if (githubToken === null) warn('GITHUB_TOKEN is not set: a publish answers 503.')
+
+  return {
+    port: whole('PORT', env['PORT'], 8787, 65535),
+    host: text(env['HOST']) ?? '0.0.0.0',
+    publicUrl: origin(env['KB_PUBLIC_URL']),
+    secret,
+    index,
+    pagesRoot: text(env['KB_PAGES_ROOT']),
+    people: text(env['KB_PEOPLE']),
+    editors,
+    publicComments: flag(env['KB_PUBLIC_COMMENTS']),
+    devLogin,
+    databaseUrl: text(env['DATABASE_URL']),
+    dataDir: text(env['KB_DATA_DIR']),
+    github,
+    githubToken,
+    workbenchRepo,
+    workbenchDir,
+    flags: text(env['KB_FLAGS']),
+    appDist: text(env['KB_APP_DIST']) ?? DEFAULT_APP_DIST,
+    indexReloadSeconds: whole('KB_INDEX_RELOAD_SECONDS', env['KB_INDEX_RELOAD_SECONDS'], 300, 86400),
+    prCheckSeconds: whole('KB_PR_CHECK_SECONDS', env['KB_PR_CHECK_SECONDS'], 300, 86400),
+  }
+}
