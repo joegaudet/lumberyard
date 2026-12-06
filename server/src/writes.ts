@@ -153,6 +153,10 @@ export class Writes {
       return { ok: true, document: await this.#apply(context) }
     } catch (error) {
       if (error instanceof Refusal) return { ok: false, status: error.status, errors: error.errors }
+      // The ids are unique in all tenants. A new record with the id of a record of another tenant
+      // (which this tenant cannot see) breaks the primary key: refuse it, and do not say more.
+      if (isUniqueViolation(error))
+        return { ok: false, status: 409, errors: [apiError(409, 'Conflict', 'The id is taken.', '/data/id')] }
       throw error
     }
   }
@@ -485,4 +489,9 @@ export class Writes {
       }
     }
   }
+}
+
+/** A unique violation of Postgres (23505). */
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505'
 }

@@ -127,7 +127,7 @@ describe('Auth', () => {
     const auth = new Auth({
       signer: new Signer(SECRET),
       repos,
-      access: new Access({ editors: new Set(['ana']), publicComments: false }),
+      meta: async user => ({ editor: new Access({ editors: new Set(['ana']), publicComments: false }).isEditor(user) }),
       publicUrl: 'https://kb.example',
       github: { clientId: 'client-1', clientSecret: 'secret-1' },
       devLogin: false,

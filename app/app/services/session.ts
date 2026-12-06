@@ -19,7 +19,7 @@ import type FlagsService from './flags.ts'
 import type KbService from './kb.ts'
 import type { StoreService } from 'kb/lib/records'
 import { describeNotification } from 'kb/lib/notifications'
-import { skipTypes, userDocument, withLinkage } from 'kb/lib/records'
+import { setOrg, skipTypes, userDocument, withLinkage } from 'kb/lib/records'
 
 /** A user of the server: `gh:<numeric GitHub id>`, with `login`, `name` and `avatarUrl`. */
 export interface KbUser {
@@ -31,6 +31,7 @@ export interface KbUser {
 
 interface UserDocument {
   data: { id: string; attributes: { login: string; name: string; avatarUrl: string } }
+  meta?: { tenants?: { org: string; kind: string }[] }
 }
 
 interface TokenAnswer {
@@ -95,6 +96,8 @@ export default class SessionService extends Service {
     try {
       const answer = await this.api.json<UserDocument>('/api/me')
       const { id, attributes } = answer.data
+      const configured = answer.meta?.tenants?.find(t => t.kind === 'configured')
+      if (configured) setOrg(configured.org)
       this.user = { id, ...attributes }
       this.state = 'signed-in'
       await this.#start()

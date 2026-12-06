@@ -57,6 +57,36 @@ export async function pgliteDb(dataDir?: string): Promise<Db> {
   return wrap(lite)
 }
 
+/** The role that row-level security applies to (migration 2). */
+export const APP_ROLE = 'lumberyard_app'
+
+const SCOPE = `select set_config('role', '${APP_ROLE}', true), set_config('app.tenant_id', $1, true)`
+
+/**
+ * The database as one tenant sees it (ADR-0001). Each query runs in a transaction that takes the
+ * role `lumberyard_app` and sets `app.tenant_id`, so row-level security gives only the rows of
+ * the tenant, and a new row gets the tenant. `transaction` sets them once for all its queries.
+ * The plain Db is the system: it is the owner of the tables and skips the policies.
+ */
+export function tenantDb(db: Db, tenantId: string): Db {
+  if (!tenantId) throw new Error('A tenant database needs a tenant id.')
+  const scoped = <T>(work: (tx: Db) => Promise<T>) =>
+    db.transaction(async tx => {
+      await tx.query(SCOPE, [tenantId])
+      const inner: Db = {
+        query: (sql, params) => tx.query(sql, params),
+        transaction: nested => nested(inner),
+        close: async () => {},
+      }
+      return work(inner)
+    })
+  return {
+    query: <R extends object>(sql: string, params?: unknown[]) => scoped(tx => tx.query<R>(sql, params)),
+    transaction: scoped,
+    close: async () => {},
+  }
+}
+
 /** Opens the database of the config and brings its tables up to date. */
 export async function openDb(options: { databaseUrl: string | null; dataDir: string | null }): Promise<Db> {
   const db = options.databaseUrl

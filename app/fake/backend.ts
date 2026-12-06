@@ -26,6 +26,7 @@ import type {
 import { CONTEXT, MAX_EXACT, isLost, pageText } from 'kb/lib/anchor'
 import type { Anchor } from 'kb/lib/anchor'
 import type { KbIndex } from 'kb/lib/kb-index'
+import { docRoom, innerRoom, kbRoom, pageRoom } from 'kb/lib/records'
 import type { KbUser } from 'kb/services/session'
 import { ANA, PAGE_TEXT, PEOPLE, USERS, fixtureIndex, pageHtml } from './fixtures.ts'
 
@@ -201,7 +202,7 @@ export class FakeBackend {
       this.#lost.set(thread.id, lost)
       const old = attrs(thread)['state']
       const state = old === 'resolved' ? 'resolved' : lost ? 'outdated' : 'open'
-      if (state !== old) this.#save({ ...thread, attributes: { ...attrs(thread), state } }, [`page:${pageId}`, 'kb'])
+      if (state !== old) this.#save({ ...thread, attributes: { ...attrs(thread), state } }, [pageRoom(pageId), kbRoom()])
     }
   }
 
@@ -251,7 +252,12 @@ export class FakeBackend {
       return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
     }
     if (method === 'GET' && path === '/api/me') {
-      return me ? json({ data: this.userResource(me) }) : error(401, 'Sign in.')
+      if (!me) return error(401, 'Sign in.')
+      const role = this.editors.has(me.login) ? 'editor' : null
+      return json({
+        data: this.userResource(me),
+        meta: { editor: role !== null, tenants: [{ org: 'ember-workbench', name: 'Ember Workbench', role, kind: 'configured' }] },
+      })
     }
     if (method === 'GET' && path === '/api/token') {
       if (!me) return error(401, 'Sign in.')
@@ -405,7 +411,7 @@ export class FakeBackend {
       },
       relationships: { author: userRef(options.author.id), resolvedBy: { data: null } },
     }
-    this.#save(thread, [`page:${options.page}`, 'kb'])
+    this.#save(thread, [pageRoom(options.page), kbRoom()])
     for (const comment of options.comments) {
       this.#save(
         {
@@ -417,7 +423,7 @@ export class FakeBackend {
             author: userRef(comment.author.id),
           },
         },
-        [`page:${options.page}`],
+        [pageRoom(options.page)],
       )
     }
     return id
@@ -444,7 +450,7 @@ export class FakeBackend {
         },
         relationships: { owner: userRef(fields.owner.id) },
       },
-      [`doc:${id}`, 'kb'],
+      [docRoom(id), kbRoom()],
     )
     return id
   }
@@ -459,7 +465,7 @@ export class FakeBackend {
   #authorize(user: KbUser | null, room: string, _action: RoomAction): boolean {
     if (!user) return false
     if (room.startsWith('user:')) return room === `user:${user.id}`
-    return this.editors.has(user.login)
+    return innerRoom(room) !== null && this.editors.has(user.login)
   }
 
   #write({ user, room, op }: WriteContext<KbUser>): WriteResult {
@@ -482,7 +488,8 @@ export class FakeBackend {
   }
 
   #writeThread(user: KbUser, room: string, data: Resource): WriteResult {
-    const page = room.startsWith('page:') ? room.slice(5) : null
+    const inner = innerRoom(room) ?? ''
+    const page = inner.startsWith('page:') ? inner.slice(5) : null
     if (!page) return reject(422, 'A thread goes to the room of its page.')
     const old = this.get('comment-thread', data.id)
     const state = attrs(data)['state']
@@ -511,7 +518,7 @@ export class FakeBackend {
       if (resolved && attrs(old)['state'] !== 'resolved' && author && author !== user.id) {
         void this.#notify(author, user, 'resolved', { type: 'comment-thread', id: old.id }, this.#pageAttributes(page))
       }
-      return { ok: true, document: this.#save(next, [room, 'kb']) }
+      return { ok: true, document: this.#save(next, [room, kbRoom()]) }
     }
     if (attrs(data)['page'] !== page) return reject(422, 'The page of a thread is the page of its room.')
     const anchor = attrs(data)['anchor']
@@ -539,14 +546,14 @@ export class FakeBackend {
       attributes: { page, anchor, state: lost ? 'outdated' : 'open', createdAt: this.now(), resolvedAt: null },
       relationships: { author: userRef(user.id), resolvedBy: { data: null } },
     }
-    return { ok: true, document: this.#save(next, [room, 'kb']) }
+    return { ok: true, document: this.#save(next, [room, kbRoom()]) }
   }
 
   #writeComment(user: KbUser, room: string, data: Resource): WriteResult {
     const threadId = relId(data, 'thread')
     const thread = threadId ? this.get('comment-thread', threadId) : undefined
     if (!thread) return reject(422, 'The thread of the comment is not there.')
-    if (room !== `page:${String(attrs(thread)['page'])}`) return reject(422, 'The thread is on another page.')
+    if (room !== pageRoom(String(attrs(thread)['page']))) return reject(422, 'The thread is on another page.')
     const old = this.get('comment', data.id)
     const body = attrs(data)['body']
     if (old) {
@@ -592,7 +599,7 @@ export class FakeBackend {
   }
 
   #writeDocument(user: KbUser, room: string, data: Resource): WriteResult {
-    if (room !== `doc:${data.id}`) return reject(422, 'A note goes to its own room.')
+    if (room !== docRoom(data.id)) return reject(422, 'A note goes to its own room.')
     const fields = attrs(data)
     const title = fields['title']
     if (typeof title !== 'string' || !title.trim() || title.length > MAX_TITLE) {
@@ -620,13 +627,13 @@ export class FakeBackend {
       },
       relationships: { owner: old?.relationships?.['owner'] ?? userRef(user.id) },
     }
-    return { ok: true, document: this.#save(next, [room, 'kb']) }
+    return { ok: true, document: this.#save(next, [room, kbRoom()]) }
   }
 
   #writeEvent(user: KbUser, room: string, data: Resource): WriteResult {
     const documentId = attrs(data)['document']
     const kind = attrs(data)['kind']
-    if (typeof documentId !== 'string' || room !== `doc:${documentId}`) {
+    if (typeof documentId !== 'string' || room !== docRoom(documentId)) {
       return reject(422, 'A comment event goes to the room of its note.')
     }
     if (kind !== 'commented' && kind !== 'replied' && kind !== 'resolved') {
@@ -709,7 +716,7 @@ export class FakeBackend {
       ...note,
       attributes: { ...attrs(note), publish: { prUrl: null, key: null, hash: null, error: null, ...publish } },
     }
-    this.#save(next, [`doc:${id}`, 'kb'])
+    this.#save(next, [docRoom(id), kbRoom()])
     return next
   }
 

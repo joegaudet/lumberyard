@@ -9,7 +9,9 @@ import type { NotificationResource } from '@dovetail-ts/protocol'
 import { MemoryDocPersistence, MemoryNotificationStore, TooLargeError } from '@dovetail-ts/server'
 import type { DocPersistence, NotificationStore } from '@dovetail-ts/server'
 import type { Db } from '../src/db.ts'
-import { migrate } from '../src/db.ts'
+import { migrate, tenantDb } from '../src/db.ts'
+import { MIGRATIONS } from '../src/migrations.ts'
+import { CONFIGURED_TENANT } from '../src/tenant-hub.ts'
 import { SqlDocPersistence, SqlNotificationStore } from '../src/stores.ts'
 import { testDb } from './helpers.ts'
 
@@ -127,7 +129,7 @@ for (const [name, open] of notificationStores) {
 
 const docStores: [string, (maxDocBytes?: number) => Promise<DocPersistence>][] = [
   ['MemoryDocPersistence', async maxDocBytes => new MemoryDocPersistence({ maxDocBytes })],
-  ['SqlDocPersistence', async maxDocBytes => new SqlDocPersistence(await fresh(), { maxDocBytes })],
+  ['SqlDocPersistence', async maxDocBytes => new SqlDocPersistence(tenantDb(await fresh(), CONFIGURED_TENANT), { maxDocBytes })],
 ]
 
 for (const [name, open] of docStores) {
@@ -165,7 +167,7 @@ describe('MemoryNotificationStore reads', () => {
 describe('SqlDocPersistence compaction', () => {
   it('merges the updates of a document into one, and keeps the content', async () => {
     const merge = (updates: string[]) => toBase64(Y.mergeUpdates(updates.map(fromBase64)))
-    const docs = new SqlDocPersistence(await fresh(), { merge, compactAfter: 3 })
+    const docs = new SqlDocPersistence(tenantDb(await fresh(), CONFIGURED_TENANT), { merge, compactAfter: 3 })
     const doc = new Y.Doc()
     doc.on('update', (update: Uint8Array) => void docs.append('doc:1', 'body', toBase64(update)))
     const text = doc.getText('t')
@@ -186,6 +188,6 @@ describe('migrate', () => {
   it('applies each migration once', async () => {
     assert.deepEqual(await migrate(db), [])
     const { rows } = await db.query<{ n: number }>('select count(*)::int as n from kb_migrations')
-    assert.equal(rows[0]?.n, 1)
+    assert.equal(rows[0]?.n, MIGRATIONS.length)
   })
 })

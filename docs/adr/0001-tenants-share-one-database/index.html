@@ -519,6 +519,8 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
     <li data-kind="bad">Each request runs in a transaction that sets <code>app.tenant_id</code>. The Dovetail writes and the reanchor job do the same.</li>
     <li data-kind="bad">The install webhook and the metrics run with a second role that skips the policies. That role is a risk, and only two classes use it.</li>
     <li data-kind="neutral">The users table stays global, because one person can be a member of many tenants.</li>
+    <li data-kind="neutral">The notifications table has a tenant column and no policy. The inbox of a user shows the notifications of each tenant of the user.</li>
+    <li data-kind="neutral">The owner of the tables is the role that skips the policies, so the tables do not force row-level security. The app role <code>lumberyard_app</code> gets the policies.</li>
     <li data-kind="neutral">To go back to OPT-2, drop the policies. The tenant columns stay.</li>
   </ul>
 </section>
@@ -527,7 +529,7 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
   <h2>Confirmation</h2>
   <ul>
     <li>The two-tenant test suite of WI-1 reads and writes each table as tenant A, and finds no row of tenant B. It runs on PGlite and on Postgres in CI.</li>
-    <li>A test lists each table with a <code>tenant_id</code> column and fails when <code>relrowsecurity</code> or <code>relforcerowsecurity</code> is false for it.</li>
+    <li>A test lists each table with a <code>tenant_id</code> column. It fails when <code>relrowsecurity</code> is false for a table, or when the table has no <code>tenant_isolation</code> policy.</li>
     <li>A test runs a query with no tenant filter as the app role, and gets 0 rows.</li>
   </ul>
 </section>
@@ -555,7 +557,8 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody><tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Proposed.</td></tr>
-      <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Accepted by Joe Gaudet.</td></tr></tbody>
+      <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Accepted by Joe Gaudet.</td></tr>
+      <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>WI-1: the owner skips the policies, so the confirmation checks <code>relrowsecurity</code> and the policy. Added the notifications table as a known case.</td></tr></tbody>
   </table></div>
 </section>
 

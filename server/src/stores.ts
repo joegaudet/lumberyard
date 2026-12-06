@@ -89,9 +89,12 @@ export class SqlNotificationStore implements NotificationStore {
 
   async add(userId: string, notification: NotificationResource): Promise<void> {
     const { readAt, archivedAt } = notification.attributes
+    // The tenant of the notification (tenant-hub.ts puts it in the attributes). The inbox of a
+    // user has the notifications of each tenant, so this table has no row-level security.
+    const tenant = (notification.attributes as { tenant?: unknown }).tenant
     await this.#db.query(
-      'insert into notifications (user_id, id, resource, read_at, archived_at) values ($1, $2, $3::jsonb, $4, $5)',
-      [userId, notification.id, JSON.stringify(notification), readAt ?? null, archivedAt ?? null],
+      'insert into notifications (user_id, id, resource, read_at, archived_at, tenant_id) values ($1, $2, $3::jsonb, $4, $5, $6)',
+      [userId, notification.id, JSON.stringify(notification), readAt ?? null, archivedAt ?? null, typeof tenant === 'string' ? tenant : null],
     )
   }
 

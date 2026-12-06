@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import type { JsonObject, Relationship, StoreOp } from '@dovetail-ts/protocol'
 import type { WriteResult } from '@dovetail-ts/server'
 import type { Anchor } from '../src/anchor.ts'
+import { tenantDb } from '../src/db.ts'
 import type { Db } from '../src/db.ts'
 import { RecordingFeed } from '../src/feed.ts'
 import { IndexSource } from '../src/index-source.ts'
@@ -13,6 +14,7 @@ import { loadPeople } from '../src/people.ts'
 import type { People } from '../src/people.ts'
 import { Reanchor } from '../src/reanchor.ts'
 import { Repos } from '../src/repos.ts'
+import { CONFIGURED_TENANT } from '../src/tenant-hub.ts'
 import type { KbUser } from '../src/types.ts'
 import { Writes } from '../src/writes.ts'
 import { stepClock } from './helpers.ts'
@@ -47,9 +49,11 @@ export interface World {
 
 /** Empties the tables, loads the index of `dir`, and adds Ana, Bo and Cy. */
 export async function world(db: Db, dir = FIXTURES): Promise<World> {
-  for (const table of ['notifications', 'doc_updates', 'comment_events', 'documents', 'comments', 'threads', 'users'])
+  // Each other tenant goes, with its data: a test starts with the configured tenant only.
+  await db.query('delete from tenants where id <> $1', [CONFIGURED_TENANT])
+  for (const table of ['webhook_deliveries', 'memberships', 'notifications', 'doc_updates', 'comment_events', 'documents', 'comments', 'threads', 'users'])
     await db.query(`delete from ${table}`)
-  const repos = new Repos(db)
+  const repos = new Repos(tenantDb(db, CONFIGURED_TENANT))
   for (const user of [ANA, BO, CY]) await repos.upsertUser(user)
   const index = new IndexSource({ location: join(dir, 'index.json') })
   await index.load()

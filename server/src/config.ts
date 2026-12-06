@@ -11,6 +11,8 @@ export interface Config {
   /** The origin of the app, for the OAuth callback and the origin check. Null: the Host header. */
   publicUrl: string | null
   secret: string
+  /** `KB_TENANT`: the slug of the configured tenant (the URL segment of KB_INDEX). */
+  tenant: string
   /** `KB_INDEX`: a path or a URL of `index.json`. */
   index: string
   /** The folder that each local page must be in. Null: the folder of `index.json`. */
@@ -55,6 +57,12 @@ function whole(name: string, value: string | undefined, fallback: number, max: n
   const n = Number(given)
   if (!Number.isInteger(n) || n < 0 || n > max) throw new Error(`${name} must be a whole number from 0 to ${max}.`)
   return n
+}
+
+function tenantSlug(value: string | undefined): string {
+  const given = text(value)?.toLowerCase() ?? 'ember-workbench'
+  if (!/^[a-z0-9][a-z0-9-]{0,38}$/.test(given)) throw new Error('KB_TENANT must be a GitHub login: letters, digits and -.')
+  return given
 }
 
 function origin(value: string | undefined): string | null {
@@ -112,6 +120,7 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     host: text(env['HOST']) ?? '0.0.0.0',
     publicUrl: origin(env['KB_PUBLIC_URL']),
     secret,
+    tenant: tenantSlug(env['KB_TENANT']),
     index,
     pagesRoot: text(env['KB_PAGES_ROOT']),
     people: text(env['KB_PEOPLE']),

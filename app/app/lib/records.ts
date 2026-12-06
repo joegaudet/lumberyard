@@ -14,12 +14,29 @@ export type { Comment, CommentThread, Document, User }
 /** The store service of the app (`useRecommendedStore`). */
 export type StoreService = Store
 
+// A room starts with the slug of its tenant (CONTRACT.md "Dovetail rooms"). The app shows the
+// configured tenant: `/api/me` names its slug. The routes of each org come with WI-3.
+let org = 'ember-workbench'
+
+/** The slug of the tenant of the rooms. */
+export const currentOrg = (): string => org
+
+/** Sets the slug of the tenant of the rooms. */
+export function setOrg(slug: string): void {
+  org = slug
+}
+
 /** The page room of a page: the threads, the comments and the users of the page. */
-export const pageRoom = (pageId: string) => `page:${pageId}`
+export const pageRoom = (pageId: string) => `${org}/page:${pageId}`
 /** The room of a note: the document, its comment events, and the Yjs body. */
-export const docRoom = (documentId: string) => `doc:${documentId}`
+export const docRoom = (documentId: string) => `${org}/doc:${documentId}`
 /** The room of the lists: each document and each thread. */
-export const KB_ROOM = 'kb'
+export const kbRoom = () => `${org}/kb`
+
+/** A room of the current tenant with no slug (`page:<id>`, `doc:<id>`, `kb`), or null. */
+export function innerRoom(room: string): string | null {
+  return room.startsWith(`${org}/`) ? room.slice(org.length + 1) : null
+}
 
 export const uuid = (): string => globalThis.crypto.randomUUID()
 

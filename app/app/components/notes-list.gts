@@ -14,7 +14,7 @@ import { LatticeBoard, LatticeGrid } from '@ember-lattice/ember'
 import type { GridRow } from '@ember-lattice/ember'
 import type { DovetailService } from '@dovetail-ts/ember'
 import { DocumentStatus, PublishState } from 'kb/lib/enums'
-import { KB_ROOM, nameOf, noteFields } from 'kb/lib/records'
+import { kbRoom, nameOf, noteFields } from 'kb/lib/records'
 import { timeAgo } from 'kb/lib/time'
 import type KbService from 'kb/services/kb'
 import type NotesService from 'kb/services/notes'
@@ -57,7 +57,7 @@ export default class NotesList extends Component {
 
   constructor(owner: Owner, args: object) {
     super(owner, args)
-    this.dovetail.subscribe(this, KB_ROOM)
+    this.dovetail.subscribe(this, kbRoom())
     void this.load()
   }
 

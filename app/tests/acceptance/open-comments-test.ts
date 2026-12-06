@@ -1,6 +1,7 @@
 // `/comments`: the threads of all the pages in a Lattice grid, with the state and text filters,
 // the sort of a column, the live changes of the `kb` room, and the link to a thread.
 import { module, test } from 'qunit'
+import { pageRoom } from 'kb/lib/records'
 import { setupApplicationTest } from 'ember-qunit'
 import { currentURL, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
@@ -83,7 +84,7 @@ module('Acceptance | open comments', function (hooks) {
   test('the list is live: a thread that another user resolves goes', async function () {
     const { open, outdated } = seed()
     const ben = await kb.client(BEN)
-    ben.subscribe(`page:${CODEGEN}`)
+    ben.subscribe(pageRoom(CODEGEN))
     const { list } = await openList()
     await list.threadIds.should.deep.equal([outdated, open])
     await ben.setState(open, 'resolved')

@@ -12,25 +12,28 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { WebSocketServer } from 'ws'
 import * as Y from 'yjs'
-import { Access, Auth, Signer, isUuid } from './auth.ts'
+import { Access, canRead, canReadPages, isEditor } from './access.ts'
+import type { Grant } from './access.ts'
+import { Auth, Signer, isUuid } from './auth.ts'
 import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { noteDocument, notesDocument, threadsDocument } from './documents.ts'
-import type { Feed } from './feed.ts'
 import { flagsFor, loadFlagSet } from './flags.ts'
 import { GitHub } from './github.ts'
 import { IndexSource, PageError } from './index-source.ts'
 import { JSON_API, apiError, isObject, userResource } from './jsonapi.ts'
 import { loadPeople } from './people.ts'
 import type { People } from './people.ts'
-import { PublishError, Publisher } from './publish.ts'
-import { Reanchor } from './reanchor.ts'
+import { PublishError } from './publish.ts'
+import type { Publisher } from './publish.ts'
 import { Repos } from './repos.ts'
 import { serveApp } from './static.ts'
-import { SqlDocPersistence, SqlNotificationStore } from './stores.ts'
+import { SqlNotificationStore } from './stores.ts'
+import { CONFIGURED_TENANT, TenantHub, splitRoom } from './tenant-hub.ts'
+import type { TenantContext } from './tenant-hub.ts'
+import { TenantStore } from './tenants.ts'
 import { THREAD_STATES } from './types.ts'
 import type { KbUser, ThreadState } from './types.ts'
-import { Writes } from './writes.ts'
 
 export interface KbOptions {
   config: Config
@@ -51,6 +54,9 @@ export interface Listening {
 export interface Kb {
   app: Hono
   dovetail: DovetailServer<KbUser>
+  /** The tenants of the process (ADR-0001). */
+  tenants: TenantHub
+  /** The repos, the index and the publish of the configured tenant (KB_TENANT). */
   repos: Repos
   index: IndexSource
   publisher: Publisher
@@ -75,17 +81,48 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   const { config, db } = options
   const log = options.log ?? (message => console.log(message))
   const onError = options.onError ?? (error => console.error(error))
-  const repos = new Repos(db)
   const index = new IndexSource({ location: config.index, pagesRoot: config.pagesRoot, fetch: options.fetch })
   await index.load()
   let people: People = await loadPeople(config.people)
   let flagSet: FlagSet = await loadFlagSet(config.flags)
 
+  // The users are global: one person can be in many tenants.
+  const users = new Repos(db)
+  const store = new TenantStore(db)
+  await store.ensureConfigured(CONFIGURED_TENANT, config.tenant, config.tenant)
   const access = new Access({ editors: config.editors, publicComments: config.publicComments })
+  const hub = new TenantHub({
+    db,
+    store,
+    configured: {
+      slug: config.tenant,
+      access,
+      index,
+      people: () => people,
+      github: config.githubToken ? new GitHub({ token: config.githubToken, fetch: options.fetch, api: options.githubApi }) : null,
+      workbenchRepo: config.workbenchRepo,
+      workbenchDir: config.workbenchDir,
+    },
+    onError,
+  })
+  const home = await hub.configured()
+
+  /** The tenants of a user, with the role in each, for `/api/me`. */
+  async function tenantsOf(user: KbUser): Promise<{ org: string; name: string; role: string | null; kind: string }[]> {
+    const configured = access.grant(user)
+    const list = [{ org: config.tenant, name: home.index.index.name, role: configured.role as string | null, kind: 'configured' }]
+    for (const m of await store.memberships(user.id)) {
+      if (m.tenant.kind === 'configured') continue
+      list.push({ org: m.tenant.slug, name: m.tenant.account, role: m.role, kind: 'installed' })
+    }
+    return list
+  }
+  const meta = async (user: KbUser) => ({ editor: access.isEditor(user), tenants: await tenantsOf(user) })
+
   const auth = new Auth({
     signer: new Signer(config.secret),
-    repos,
-    access,
+    repos: users,
+    meta,
     publicUrl: config.publicUrl,
     github: config.github,
     devLogin: config.devLogin,
@@ -93,22 +130,9 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     fetch: options.fetch,
   })
 
-  // The write rules send to the rooms through the Dovetail server, which needs the rules first.
-  let dovetail: DovetailServer<KbUser> | null = null
-  const feed: Feed = {
-    publish: (room, document) => void dovetail?.publish(room, document),
-    notify: async (userId, payload) => {
-      if (!dovetail) throw new Error('The Dovetail server is not ready.')
-      return dovetail.notify(userId, payload)
-    },
-  }
-  const reanchor = new Reanchor({ repos, index, feed, onError })
-  const writes = new Writes({ repos, index, feed, reanchor, people: () => people, onError })
-  const docs = new SqlDocPersistence(db, { merge: updates => toBase64(Y.mergeUpdates(updates.map(fromBase64))) })
-
   const server = createDovetailServer<KbUser>({
     authenticate: token => auth.authenticate(token),
-    authorize: (user, room, action) => access.authorize(user, room, action),
+    authorize: (user, room, action) => hub.authorize(user, room, action),
     // The presence shows the name of the signed-in user, not a name that the client sends.
     authorizeAwareness: (user, _room, state): JsonObject | false => {
       if (!user) return false
@@ -116,13 +140,14 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       if (!isObject(given)) return state
       return { ...state, user: { ...given, id: user.id, name: user.name, login: user.login, avatarUrl: user.avatarUrl } }
     },
-    handleWrite: write => writes.handle(write),
-    docs,
+    handleWrite: write => hub.handleWrite(write),
+    docs: hub.docs(),
     notifications: new SqlNotificationStore(db),
     mergeUpdates: updates => Y.mergeUpdates(updates),
-    // Only a note has a doc: `body` in `doc:<uuid>`. An update must be a Yjs update.
+    // Only a note has a doc: `body` in `<org>/doc:<uuid>`. An update must be a Yjs update.
     validateUpdate: (update, context) => {
-      if (!context.room.startsWith('doc:') || !isUuid(context.room.slice(4)) || context.doc !== 'body') return false
+      const split = splitRoom(context.room)
+      if (!split || !split.inner.startsWith('doc:') || !isUuid(split.inner.slice(4)) || context.doc !== 'body') return false
       try {
         Y.decodeUpdate(update)
         return true
@@ -132,25 +157,14 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     },
     onError,
   })
-  dovetail = server
-
-  const publisher = new Publisher({
-    repos,
-    docs,
-    index,
-    feed,
-    github: config.githubToken ? new GitHub({ token: config.githubToken, fetch: options.fetch, api: options.githubApi }) : null,
-    workbenchRepo: config.workbenchRepo,
-    workbenchDir: config.workbenchDir,
-    onError,
-  })
+  hub.attach(server)
 
   async function reload(): Promise<void> {
     const changed = await index.load()
     people = await loadPeople(config.people)
     flagSet = await loadFlagSet(config.flags)
     if (changed.length > 0) log(`The index changed: ${changed.length} page(s).`)
-    await reanchor.run()
+    for (const context of await hub.loaded()) await context.reanchor.run()
   }
 
   // ---- routes ----
@@ -168,70 +182,10 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   app.use('/api/*', auth.sameOrigin())
   app.use('/auth/*', auth.sameOrigin())
 
-  /**
-   * The reader of a read route: a user who can read, or an agent with an API token. Else an
-   * answer: 401 with no user, 403 when the user cannot read.
-   */
-  async function reader(c: Context): Promise<KbUser | Response> {
-    const user = await auth.user(c)
-    if (user) {
-      if (!access.canRead(user)) return fail(c, 403, 'Forbidden', 'Only an editor can read the comments and the notes.')
-      return user
-    }
-    return auth.agent(c) ?? fail(c, 401, 'Sign in first')
-  }
-
-  app.get('/api/index', c => {
-    c.header('cache-control', 'no-cache')
-    return c.json(index.index)
-  })
-
-  app.get('/api/pages/*', async c => {
-    let id: string
-    try {
-      id = decodeURIComponent(new URL(c.req.url).pathname.slice('/api/pages/'.length))
-    } catch {
-      return fail(c, 404, 'Not found')
-    }
-    try {
-      const { html, sha256, base } = await index.served(id, FILES)
-      // The sha256 of the file, and a part of the sha256 of the base: a new base is a new page.
-      const etag = `"${sha256}-${createHash('sha256').update(base).digest('hex').slice(0, 8)}"`
-      const headers = { etag, 'cache-control': 'no-cache' }
-      if (c.req.header('if-none-match') === etag) return c.body(null, 304, headers)
-      return c.body(html, 200, { ...headers, 'content-type': 'text/html; charset=utf-8' })
-    } catch (error) {
-      if (error instanceof PageError) return fail(c, error.status, error.status === 404 ? 'Not found' : 'Bad gateway', error.message)
-      throw error
-    }
-  })
-
-  // The files of a local page, for the relative URLs of the page (its base is this route).
-  app.get(`${FILES}*`, async c => {
-    let path: string[]
-    try {
-      path = new URL(c.req.url).pathname.slice(FILES.length).split('/').map(decodeURIComponent)
-    } catch {
-      return fail(c, 404, 'Not found')
-    }
-    try {
-      const { bytes, type } = await index.file(path)
-      return c.body(bytes.slice(), 200, {
-        'content-type': type,
-        'cache-control': 'no-cache',
-        // A page file opened alone runs in its own sandbox, with no access to the app.
-        'content-security-policy': 'sandbox',
-      })
-    } catch (error) {
-      if (error instanceof PageError) return fail(c, 404, 'Not found')
-      throw error
-    }
-  })
-
   app.get('/api/me', async c => {
     const user = await auth.user(c)
     if (!user) return fail(c, 401, 'Sign in first')
-    return c.json({ data: userResource(user), meta: { editor: access.isEditor(user) } }, 200, { 'content-type': JSON_API })
+    return c.json({ data: userResource(user), meta: await meta(user) }, 200, { 'content-type': JSON_API })
   })
 
   app.get('/api/token', async c => {
@@ -241,59 +195,9 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     return c.json(auth.token(user))
   })
 
-  app.get('/api/threads', async c => {
-    const user = await reader(c)
-    if (user instanceof Response) return user
-    const page = c.req.query('page') || undefined
-    const state = c.req.query('state') || undefined
-    if (state !== undefined && !(THREAD_STATES as readonly string[]).includes(state))
-      return fail(c, 400, 'Bad request', `state must be one of ${THREAD_STATES.join(', ')}.`)
-    const threads = await repos.threads({ page, state: state as ThreadState | undefined })
-    const comments = await repos.commentsOf(threads.map(t => t.id))
-    // A thread with no comment is not shown (CONTRACT.md, "comment-thread").
-    const shown = threads.filter(t => comments.some(cm => cm.threadId === t.id))
-    return c.json(await threadsDocument(repos, shown, comments), 200, { 'content-type': JSON_API })
-  })
-
-  app.get('/api/documents', async c => {
-    const user = await reader(c)
-    if (user instanceof Response) return user
-    return c.json(await notesDocument(repos, await repos.documents()), 200, { 'content-type': JSON_API })
-  })
-
-  app.get('/api/documents/:id', async c => {
-    const user = await reader(c)
-    if (user instanceof Response) return user
-    const id = c.req.param('id')
-    let note = isUuid(id) ? await repos.document(id) : null
-    if (!note) return fail(c, 404, 'Not found')
-    if (note.publish.state === 'open') {
-      await publisher.checkPulls([id])
-      note = (await repos.document(id)) ?? note
-    }
-    return c.json(await noteDocument(repos, note), 200, { 'content-type': JSON_API })
-  })
-
-  app.post('/api/documents/:id/publish', async c => {
-    const user = await auth.user(c)
-    if (!user) return fail(c, 401, 'Sign in first')
-    if (!access.isEditor(user)) return fail(c, 403, 'Forbidden', 'Only an editor can publish.')
-    const id = c.req.param('id')
-    if (!isUuid(id)) return fail(c, 404, 'Not found')
-    try {
-      const note = await publisher.start(id, user)
-      return c.json(await noteDocument(repos, note), 202, { 'content-type': JSON_API })
-    } catch (error) {
-      if (error instanceof PublishError) return fail(c, error.status, 'Cannot publish', error.message)
-      throw error
-    }
-  })
-
-  app.get('/api/flags', async c => {
-    const user = await auth.user(c)
-    c.header('cache-control', 'no-store')
-    return c.json(flagsFor(flagSet, user, access.isEditor(user)))
-  })
+  // The routes of one tenant, at /api/orgs/<org>/ and, for the configured tenant, at /api/.
+  app.route('/api/orgs/:org', tenantApi(async c => (await hub.get(c.req.param('org') ?? '')) ?? null))
+  app.route('/api', tenantApi(async () => hub.get(config.tenant)))
 
   app.all('/api/*', c => fail(c, 404, 'Not found'))
   app.route('/auth', auth.routes())
@@ -305,6 +209,171 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     return (await serveApp(config.appDist, c.req.raw)) ?? fail(c, 404, 'Not found')
   })
 
+  /** The API of one tenant. `tenantOf` finds the tenant of the request, or null (404). */
+  function tenantApi(tenantOf: (c: Context) => Promise<TenantContext | null>): Hono {
+    const api = new Hono()
+
+    /** The path of the request after `/<name>/` in the routes of the tenant. */
+    const rest = (c: Context, name: string): string | null => {
+      const path = new URL(c.req.url).pathname
+      const at = path.indexOf(`/${name}/`, path.startsWith('/api/orgs/') ? '/api/orgs/'.length : 0)
+      return at < 0 ? null : path.slice(at + name.length + 2)
+    }
+    /** The base of the routes of the tenant of the request: `/api/orgs/<org>` or `/api`. */
+    const base = (c: Context): string => {
+      const path = new URL(c.req.url).pathname
+      return path.startsWith('/api/orgs/') ? `/api/orgs/${path.split('/')[3]}` : '/api'
+    }
+
+    /** The tenant and the user of a request, or the answer: 404 for no tenant (or a hidden one). */
+    async function who(c: Context): Promise<{ t: TenantContext; user: KbUser | null; grant: Grant } | Response> {
+      const t = await tenantOf(c)
+      if (!t) return fail(c, 404, 'Not found')
+      const user = await auth.user(c)
+      const grant = await t.grant(user)
+      // A private tenant does not tell a stranger that it exists.
+      if (!canReadPages(user, grant)) return fail(c, 404, 'Not found')
+      return { t, user, grant }
+    }
+
+    /**
+     * The reader of a read route of the comments and the notes: a user who can read, or (in the
+     * configured tenant) an agent with an API token. Else an answer: 401 with no user, 403 when
+     * the user cannot read.
+     */
+    async function reader(c: Context): Promise<{ t: TenantContext; user: KbUser } | Response> {
+      const t = await tenantOf(c)
+      if (!t) return fail(c, 404, 'Not found')
+      const user = await auth.user(c)
+      const grant = await t.grant(user)
+      if (user) {
+        if (!canRead(user, grant)) {
+          if (!canReadPages(user, grant)) return fail(c, 404, 'Not found')
+          return fail(c, 403, 'Forbidden', 'Only an editor can read the comments and the notes.')
+        }
+        return { t, user }
+      }
+      const agent = t.tenant.id === CONFIGURED_TENANT ? auth.agent(c) : null
+      if (agent) return { t, user: agent }
+      return canReadPages(null, grant) ? fail(c, 401, 'Sign in first') : fail(c, 404, 'Not found')
+    }
+
+    api.get('/index', async c => {
+      const found = await who(c)
+      if (found instanceof Response) return found
+      c.header('cache-control', 'no-cache')
+      return c.json(found.t.index.index)
+    })
+
+    api.get('/pages/*', async c => {
+      const found = await who(c)
+      if (found instanceof Response) return found
+      let id: string
+      try {
+        id = decodeURIComponent(rest(c, 'pages') ?? '')
+      } catch {
+        return fail(c, 404, 'Not found')
+      }
+      try {
+        const { html, sha256, base: pageBase } = await found.t.index.served(id, `${base(c)}/files/`)
+        // The sha256 of the file, and a part of the sha256 of the base: a new base is a new page.
+        const etag = `"${sha256}-${createHash('sha256').update(pageBase).digest('hex').slice(0, 8)}"`
+        const headers = { etag, 'cache-control': 'no-cache' }
+        if (c.req.header('if-none-match') === etag) return c.body(null, 304, headers)
+        return c.body(html, 200, { ...headers, 'content-type': 'text/html; charset=utf-8' })
+      } catch (error) {
+        if (error instanceof PageError) return fail(c, error.status, error.status === 404 ? 'Not found' : 'Bad gateway', error.message)
+        throw error
+      }
+    })
+
+    // The files of a local page, for the relative URLs of the page (its base is this route).
+    api.get('/files/*', async c => {
+      const found = await who(c)
+      if (found instanceof Response) return found
+      let path: string[]
+      try {
+        path = (rest(c, 'files') ?? '').split('/').map(decodeURIComponent)
+      } catch {
+        return fail(c, 404, 'Not found')
+      }
+      try {
+        const { bytes, type } = await found.t.index.file(path)
+        return c.body(bytes.slice(), 200, {
+          'content-type': type,
+          'cache-control': 'no-cache',
+          // A page file opened alone runs in its own sandbox, with no access to the app.
+          'content-security-policy': 'sandbox',
+        })
+      } catch (error) {
+        if (error instanceof PageError) return fail(c, 404, 'Not found')
+        throw error
+      }
+    })
+
+    api.get('/threads', async c => {
+      const found = await reader(c)
+      if (found instanceof Response) return found
+      const { repos } = found.t
+      const page = c.req.query('page') || undefined
+      const state = c.req.query('state') || undefined
+      if (state !== undefined && !(THREAD_STATES as readonly string[]).includes(state))
+        return fail(c, 400, 'Bad request', `state must be one of ${THREAD_STATES.join(', ')}.`)
+      const threads = await repos.threads({ page, state: state as ThreadState | undefined })
+      const comments = await repos.commentsOf(threads.map(t => t.id))
+      // A thread with no comment is not shown (CONTRACT.md, "comment-thread").
+      const shown = threads.filter(t => comments.some(cm => cm.threadId === t.id))
+      return c.json(await threadsDocument(repos, shown, comments), 200, { 'content-type': JSON_API })
+    })
+
+    api.get('/documents', async c => {
+      const found = await reader(c)
+      if (found instanceof Response) return found
+      const { repos } = found.t
+      return c.json(await notesDocument(repos, await repos.documents()), 200, { 'content-type': JSON_API })
+    })
+
+    api.get('/documents/:id', async c => {
+      const found = await reader(c)
+      if (found instanceof Response) return found
+      const { repos, publisher } = found.t
+      const id = c.req.param('id')
+      let note = isUuid(id) ? await repos.document(id) : null
+      if (!note) return fail(c, 404, 'Not found')
+      if (note.publish.state === 'open') {
+        await publisher.checkPulls([id])
+        note = (await repos.document(id)) ?? note
+      }
+      return c.json(await noteDocument(repos, note), 200, { 'content-type': JSON_API })
+    })
+
+    api.post('/documents/:id/publish', async c => {
+      const t = await tenantOf(c)
+      if (!t) return fail(c, 404, 'Not found')
+      const user = await auth.user(c)
+      if (!user) return fail(c, 401, 'Sign in first')
+      if (!isEditor(user, await t.grant(user))) return fail(c, 403, 'Forbidden', 'Only an editor can publish.')
+      const id = c.req.param('id')
+      if (!isUuid(id)) return fail(c, 404, 'Not found')
+      try {
+        const note = await t.publisher.start(id, user)
+        return c.json(await noteDocument(t.repos, note), 202, { 'content-type': JSON_API })
+      } catch (error) {
+        if (error instanceof PublishError) return fail(c, error.status, 'Cannot publish', error.message)
+        throw error
+      }
+    })
+
+    api.get('/flags', async c => {
+      const found = await who(c)
+      if (found instanceof Response) return found
+      c.header('cache-control', 'no-store')
+      return c.json(flagsFor(flagSet, found.user, isEditor(found.user, found.grant)))
+    })
+
+    return api
+  }
+
   // ---- the server and the timers ----
 
   const timers: NodeJS.Timeout[] = []
@@ -315,9 +384,11 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     timers.push(timer)
   }
   every(config.indexReloadSeconds, reload)
-  every(config.prCheckSeconds, () => publisher.checkPulls())
+  every(config.prCheckSeconds, async () => {
+    for (const context of await hub.loaded()) await context.publisher.checkPulls()
+  })
   // The index can have changed while the server was stopped.
-  await reanchor.run()
+  await home.reanchor.run()
 
   let http: ReturnType<typeof serve> | null = null
   let wss: WebSocketServer | null = null
@@ -325,9 +396,10 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   return {
     app,
     dovetail: server,
-    repos,
+    tenants: hub,
+    repos: home.repos,
     index,
-    publisher,
+    publisher: home.publisher,
     auth,
     reload,
     listen(port = config.port, host = config.host) {
@@ -352,7 +424,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
           if ('closeAllConnections' in open) open.closeAllConnections()
         })
       }
-      await publisher.settled()
+      for (const context of await hub.loaded()) await context.publisher.settled()
     },
   }
 }

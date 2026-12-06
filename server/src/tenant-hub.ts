@@ -1,0 +1,225 @@
+// The tenants of one server process (ADR-0001). Each tenant gets its own context: a database that
+// row-level security limits to the tenant, its index, and its write rules, anchor check and
+// publish. One Dovetail server serves all tenants: a room name starts with the slug of its tenant
+// (`acme-labs/page:<page id>`), and the hooks of Dovetail go to the context of that tenant.
+import type { DocPersistence, DovetailServer, NotifyPayload, WriteContext, WriteResult } from '@dovetail-ts/server'
+import { fromBase64, toBase64 } from '@dovetail-ts/protocol'
+import * as Y from 'yjs'
+import { authorizeRoom, isKbRoom } from './access.ts'
+import type { Access, Grant } from './access.ts'
+import { tenantDb } from './db.ts'
+import type { Db } from './db.ts'
+import type { Feed } from './feed.ts'
+import type { GitHub } from './github.ts'
+import { IndexSource, emptyIndex } from './index-source.ts'
+import type { People } from './people.ts'
+import { Publisher } from './publish.ts'
+import { Reanchor } from './reanchor.ts'
+import { Repos } from './repos.ts'
+import { SqlDocPersistence } from './stores.ts'
+import { SLUG, TenantStore } from './tenants.ts'
+import type { Tenant } from './tenants.ts'
+import type { KbUser } from './types.ts'
+import { Writes } from './writes.ts'
+
+/** The id of the configured tenant (KB_INDEX). Its slug is KB_TENANT. */
+export const CONFIGURED_TENANT = 'ember-workbench'
+
+/** Everything that one tenant needs to serve a request or a room. */
+export interface TenantContext {
+  tenant: Tenant
+  /** The database of the tenant only. */
+  db: Db
+  repos: Repos
+  index: IndexSource
+  docs: SqlDocPersistence
+  feed: Feed
+  reanchor: Reanchor
+  writes: Writes
+  publisher: Publisher
+  people(): People
+  /** The grant of a user (or nobody) in the tenant. */
+  grant(user: KbUser | null): Promise<Grant>
+}
+
+/** A room of a tenant: `<slug>/<room>`. */
+export function splitRoom(room: string): { slug: string; inner: string } | null {
+  const at = room.indexOf('/')
+  if (at < 1) return null
+  const slug = room.slice(0, at)
+  const inner = room.slice(at + 1)
+  return SLUG.test(slug) && isKbRoom(inner) ? { slug, inner } : null
+}
+
+export interface ConfiguredTenant {
+  /** KB_TENANT. */
+  slug: string
+  access: Access
+  index: IndexSource
+  people: () => People
+  /** Null when GITHUB_TOKEN is not set. */
+  github: GitHub | null
+  workbenchRepo: string
+  workbenchDir: string
+}
+
+export interface TenantHubOptions {
+  db: Db
+  store: TenantStore
+  configured: ConfiguredTenant
+  /** The index of an installed tenant. Default: an empty index. */
+  indexFor?: (tenant: Tenant) => Promise<IndexSource>
+  /** The GitHub of an installed tenant, for its publish. Default: none. */
+  githubFor?: (tenant: Tenant) => Promise<GitHub | null>
+  onError: (error: unknown) => void
+}
+
+export class TenantHub {
+  readonly store: TenantStore
+  readonly #o: TenantHubOptions
+  readonly #contexts = new Map<string, Promise<TenantContext>>()
+  #dovetail: DovetailServer<KbUser> | null = null
+
+  constructor(options: TenantHubOptions) {
+    this.#o = options
+    this.store = options.store
+  }
+
+  /** The Dovetail server, for the feeds of the tenants. */
+  attach(dovetail: DovetailServer<KbUser>): void {
+    this.#dovetail = dovetail
+  }
+
+  get configuredSlug(): string {
+    return this.#o.configured.slug
+  }
+
+  /** The context of a tenant by slug, or null when there is no active tenant with that slug. */
+  async get(slug: string): Promise<TenantContext | null> {
+    if (!SLUG.test(slug)) return null
+    let found = this.#contexts.get(slug)
+    if (!found) {
+      const tenant = await this.store.bySlug(slug)
+      if (!tenant || tenant.state !== 'active') return null
+      found = this.#make(tenant)
+      this.#contexts.set(slug, found)
+      found.catch(() => this.#contexts.delete(slug))
+    }
+    return found
+  }
+
+  /** The context of the configured tenant. */
+  async configured(): Promise<TenantContext> {
+    const context = await this.get(this.#o.configured.slug)
+    if (!context) throw new Error('The configured tenant is missing.')
+    return context
+  }
+
+  /** The contexts that the process has made. */
+  async loaded(): Promise<TenantContext[]> {
+    const settled = await Promise.allSettled(this.#contexts.values())
+    return settled.flatMap(s => (s.status === 'fulfilled' ? [s.value] : []))
+  }
+
+  /** Forgets the context of a tenant, so the next request reads its row and makes it again. */
+  forget(slug: string): void {
+    this.#contexts.delete(slug)
+  }
+
+  async #make(tenant: Tenant): Promise<TenantContext> {
+    const { onError } = this.#o
+    const configured = tenant.id === CONFIGURED_TENANT ? this.#o.configured : null
+    const db = tenantDb(this.#o.db, tenant.id)
+    const repos = new Repos(db)
+    let index: IndexSource
+    if (configured) {
+      index = configured.index
+    } else if (this.#o.indexFor) {
+      index = await this.#o.indexFor(tenant)
+    } else {
+      index = new IndexSource({ location: `memory:${tenant.slug}`, memory: emptyIndex(tenant.account) })
+      await index.load()
+    }
+    const people: () => People = configured ? configured.people : () => new Map()
+    const feed = this.#feed(tenant)
+    const docs = new SqlDocPersistence(db, { merge: updates => toBase64(Y.mergeUpdates(updates.map(fromBase64))) })
+    const reanchor = new Reanchor({ repos, index, feed, onError })
+    const writes = new Writes({ repos, index, feed, reanchor, people, onError })
+    const github = configured ? configured.github : ((await this.#o.githubFor?.(tenant)) ?? null)
+    const publisher = new Publisher({
+      repos,
+      docs,
+      index,
+      feed,
+      github,
+      workbenchRepo: configured?.workbenchRepo ?? '',
+      workbenchDir: configured?.workbenchDir ?? '',
+      onError,
+    })
+    const store = this.store
+    const grant = async (user: KbUser | null): Promise<Grant> => {
+      if (configured) return configured.access.grant(user)
+      const membership = user ? await store.membership(tenant.id, user.id) : null
+      const repoList = await store.repos(tenant.id)
+      const publicRead = tenant.publicRead && repoList.length > 0 && repoList.every(r => !r.private)
+      return { role: membership?.role ?? null, publicRead, publicComments: false }
+    }
+    return { tenant, db, repos, index, docs, feed, reanchor, writes, publisher, people, grant }
+  }
+
+  /** The feed of a tenant: its rooms have its prefix, and its notifications name it. */
+  #feed(tenant: Tenant): Feed {
+    return {
+      publish: (room, document) => void this.#dovetail?.publish(`${tenant.slug}/${room}`, document),
+      notify: async (userId: string, payload: NotifyPayload) => {
+        if (!this.#dovetail) throw new Error('The Dovetail server is not ready.')
+        return this.#dovetail.notify(userId, {
+          ...payload,
+          attributes: { ...payload.attributes, org: tenant.slug, tenant: tenant.id },
+        })
+      },
+    }
+  }
+
+  // ---- the hooks of Dovetail ----
+
+  /** `authorize`: the user room, or a room of a tenant with the grant of the user there. */
+  async authorize(user: KbUser | null, room: string, action: 'join' | 'write'): Promise<boolean> {
+    if (!user) return false
+    if (room === `user:${user.id}`) return true
+    const split = splitRoom(room)
+    const context = split ? await this.get(split.slug) : null
+    if (!split || !context) return false
+    return authorizeRoom(user, await context.grant(user), split.inner, action)
+  }
+
+  /** `handleWrite`: the write rules of the tenant, with the room of the tenant. */
+  async handleWrite(write: WriteContext<KbUser>): Promise<WriteResult> {
+    const split = splitRoom(write.room)
+    const context = split ? await this.get(split.slug) : null
+    if (!split || !context) {
+      return { ok: false, status: 404, errors: [{ status: '404', title: 'Not found', detail: `No room ${write.room}.` }] }
+    }
+    return context.writes.handle({ ...write, room: split.inner })
+  }
+
+  /** The doc store of Dovetail: each room goes to the doc store of its tenant. */
+  docs(): DocPersistence {
+    const of = async (room: string) => {
+      const split = splitRoom(room)
+      const context = split ? await this.get(split.slug) : null
+      if (!split || !context) throw new Error(`No tenant for the room ${room}.`)
+      return { docs: context.docs, inner: split.inner }
+    }
+    return {
+      append: async (room, doc, update) => {
+        const { docs, inner } = await of(room)
+        await docs.append(inner, doc, update)
+      },
+      load: async (room, doc) => {
+        const { docs, inner } = await of(room)
+        return docs.load(inner, doc)
+      },
+    }
+  }
+}

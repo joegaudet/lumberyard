@@ -9,13 +9,16 @@ import type { DocUpdateMessage, ErrorMessage, FeedMessage, Resource, StoreOp } f
 import { WebSocketTransport } from '@dovetail-ts/transport-ws'
 import * as Y from 'yjs'
 import type { Kb } from '../src/app.ts'
+import { tenantDb } from '../src/db.ts'
 import type { Db } from '../src/db.ts'
+import { CONFIGURED_TENANT } from '../src/tenant-hub.ts'
 import { SqlDocPersistence } from '../src/stores.ts'
 import { testDb } from './helpers.ts'
 import { testKb } from './kb.ts'
 import { PRD, PRD_HASH } from './world.ts'
 
-const ROOM = `page:${PRD}`
+const ORG = 'ember-workbench'
+const ROOM = `${ORG}/page:${PRD}`
 
 /** The resources that come in on the feeds of a connection, with a wait for the next match. */
 class Inbox {
@@ -182,7 +185,8 @@ describe('end to end', () => {
     const ana = await client('ana')
     const bo = await client('bo')
     const noteId = randomUUID()
-    const room = `doc:${noteId}`
+    const room = `${ORG}/doc:${noteId}`
+    const docs = new SqlDocPersistence(tenantDb(db, CONFIGURED_TENANT))
     await ana.connection.join(room)
     await bo.connection.join(room)
     await ana.write(room, { op: 'upsert', document: { data: { type: 'document', id: noteId, attributes: { title: 'Release plan', project: 'millwork' } } } })
@@ -195,14 +199,14 @@ describe('end to end', () => {
     const update = toBase64(Y.encodeStateAsUpdate(ydoc))
     ana.connection.send({ type: 'doc-update', room, doc: 'body', update })
     assert.equal((await relayed).update, update)
-    assert.deepEqual(await new SqlDocPersistence(db).load(room, 'body'), [update])
+    assert.deepEqual(await docs.load(`doc:${noteId}`, 'body'), [update])
 
     ana.connection.send({ type: 'doc-update', room, doc: 'body', update: toBase64(new Uint8Array([255, 255, 255])) })
     ana.connection.send({ type: 'doc-update', room, doc: 'title', update })
     await ana.connection.ping()
     assert.deepEqual(errors.map(e => e.code), ['invalid-message', 'invalid-message'])
-    assert.equal((await new SqlDocPersistence(db).load(room, 'body')).length, 1)
-    assert.equal((await new SqlDocPersistence(db).load(room, 'title')).length, 0)
+    assert.equal((await docs.load(`doc:${noteId}`, 'body')).length, 1)
+    assert.equal((await docs.load(`doc:${noteId}`, 'title')).length, 0)
   })
 
   it('refuses a join of a user that is not an editor', async () => {

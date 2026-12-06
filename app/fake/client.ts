@@ -19,7 +19,7 @@ import type { Dovetail, Thread } from '@dovetail-ts/tiptap'
 import { yjsBinding } from '@dovetail-ts/tiptap/yjs'
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { commentEventOp, commentOp, createThreadOp, docRoom, threadStateOp, uuid } from 'kb/lib/records'
+import { commentEventOp, commentOp, createThreadOp, docRoom, pageRoom, threadStateOp, uuid } from 'kb/lib/records'
 import type { CommentThread } from 'kb/lib/records'
 import type { Anchor } from 'kb/lib/anchor'
 import { presenceUser } from 'kb/services/session'
@@ -106,15 +106,15 @@ export class FakeClient {
   /** Starts a thread on a page: the thread, then its first comment. Gives the thread id. */
   async startThread(pageId: string, anchor: Anchor, body: string): Promise<string> {
     const id = uuid()
-    await this.write(`page:${pageId}`, createThreadOp(id, pageId, anchor, this.user))
-    await this.write(`page:${pageId}`, commentOp(uuid(), id, body, this.user))
+    await this.write(pageRoom(pageId), createThreadOp(id, pageId, anchor, this.user))
+    await this.write(pageRoom(pageId), commentOp(uuid(), id, body, this.user))
     return id
   }
 
   /** Adds a comment to a thread of a page. Gives the comment id. */
   async reply(pageId: string, threadId: string, body: string): Promise<string> {
     const id = uuid()
-    await this.write(`page:${pageId}`, commentOp(id, threadId, body, this.user))
+    await this.write(pageRoom(pageId), commentOp(id, threadId, body, this.user))
     return id
   }
 
@@ -128,7 +128,7 @@ export class FakeClient {
       page: String(attributes['page']),
       anchor: attributes['anchor'],
     } as unknown as CommentThread
-    await this.write(`page:${thread.page}`, threadStateOp(thread, state))
+    await this.write(pageRoom(thread.page), threadStateOp(thread, state))
   }
 
   /** The presence of this user in a room with no document. */

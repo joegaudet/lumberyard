@@ -10,6 +10,9 @@ import { apiError, userResource, JSON_API } from './jsonapi.ts'
 import type { Repos } from './repos.ts'
 import type { KbUser } from './types.ts'
 
+export { Access, isKbRoom, isUuid } from './access.ts'
+export type { AccessOptions } from './access.ts'
+
 export const SESSION_COOKIE = 'kb_session'
 export const OAUTH_COOKIE = 'kb_oauth'
 const SESSION_MS = 30 * 24 * 3600 * 1000
@@ -57,57 +60,11 @@ export class Signer {
   }
 }
 
-export interface AccessOptions {
-  /** `KB_EDITORS`: GitHub logins, any case. */
-  editors: ReadonlySet<string>
-  /** `KB_PUBLIC_COMMENTS=1`. */
-  publicComments: boolean
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-export const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value)
-
-/** Who can read and write (CONTRACT.md, "Identity and sign-in" and "Dovetail rooms"). */
-export class Access {
-  readonly #editors: Set<string>
-  readonly publicComments: boolean
-
-  constructor(options: AccessOptions) {
-    this.#editors = new Set([...options.editors].map(l => l.toLowerCase()))
-    this.publicComments = options.publicComments
-  }
-
-  isEditor(user: KbUser | null): boolean {
-    return user !== null && this.#editors.has(user.login.toLowerCase())
-  }
-
-  /** Can read the comments and the notes: an editor, or each signed-in user with public comments. */
-  canRead(user: KbUser | null): boolean {
-    return user !== null && (this.isEditor(user) || this.publicComments)
-  }
-
-  /** The `authorize` hook of Dovetail. Only `true` allows. */
-  authorize(user: KbUser | null, room: string, action: 'join' | 'write'): boolean {
-    if (!user) return false
-    if (room === `user:${user.id}`) return true
-    if (!isKbRoom(room)) return false
-    if (this.isEditor(user)) return true
-    return this.publicComments && action === 'join' && (room === 'kb' || room.startsWith('page:'))
-  }
-}
-
-/** `kb`, `page:<page id>` or `doc:<uuid>`. */
-export function isKbRoom(room: string): boolean {
-  if (room === 'kb') return true
-  if (room.startsWith('page:')) return room.length > 'page:'.length
-  if (room.startsWith('doc:')) return isUuid(room.slice('doc:'.length))
-  return false
-}
-
 export interface AuthOptions {
   signer: Signer
   repos: Repos
-  access: Access
+  /** The `meta` of the answer of the dev sign-in: the tenants and roles of the user. */
+  meta: (user: KbUser) => Promise<Record<string, unknown>>
   /** `KB_PUBLIC_URL`: the origin of the app, for the OAuth callback and the origin check. */
   publicUrl: string | null
   github: { clientId: string | null; clientSecret: string | null }
@@ -257,7 +214,7 @@ export class Auth {
       // A dev user has no GitHub id, so its id names the dev sign-in.
       const user = await this.#o.repos.upsertUser({ id: `gh:dev-${login.toLowerCase()}`, login, name: login, avatarUrl: '' })
       this.#signIn(c, user)
-      return c.json({ data: userResource(user), meta: { editor: this.#o.access.isEditor(user) } }, 200, {
+      return c.json({ data: userResource(user), meta: await this.#o.meta(user) }, 200, {
         'content-type': JSON_API,
       })
     })

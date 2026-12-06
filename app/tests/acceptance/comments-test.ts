@@ -1,6 +1,7 @@
 // Comment threads on a page: select, add, highlight, live updates from another user, edit and
 // delete of own comments, resolve and reopen, the offline queue, outdated threads, presence.
 import { module, test } from 'qunit'
+import { pageRoom } from 'kb/lib/records'
 import { setupApplicationTest } from 'ember-qunit'
 import { currentURL, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
@@ -11,7 +12,7 @@ import { PageViewHarness } from '../harnesses/page.ts'
 import { ANA, BEN, CODEGEN, PAGE_TEXT } from '../../fake/fixtures.ts'
 import { waitFor } from '../../fake/client.ts'
 
-const ROOM = `page:${CODEGEN}`
+const ROOM = pageRoom(CODEGEN)
 
 module('Acceptance | comments', function (hooks) {
   setupApplicationTest(hooks)

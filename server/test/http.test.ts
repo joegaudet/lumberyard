@@ -12,7 +12,9 @@ import { toBase64 } from '@dovetail-ts/protocol'
 import { makeApiToken } from '../src/api-tokens.ts'
 import type { Kb } from '../src/app.ts'
 import { readConfig } from '../src/config.ts'
+import { tenantDb } from '../src/db.ts'
 import type { Db } from '../src/db.ts'
+import { CONFIGURED_TENANT } from '../src/tenant-hub.ts'
 import { EXTENSIONS } from '../src/note-page.ts'
 import { SqlDocPersistence } from '../src/stores.ts'
 import { NO_PUBLISH } from '../src/types.ts'
@@ -93,7 +95,7 @@ async function note(kb: Kb, text: string | null): Promise<string> {
   if (text !== null) {
     const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }
     const ydoc = prosemirrorJSONToYDoc(getSchema(EXTENSIONS), body, 'default')
-    await new SqlDocPersistence(db).append(`doc:${id}`, 'body', toBase64(Y.encodeStateAsUpdate(ydoc)))
+    await new SqlDocPersistence(tenantDb(db, CONFIGURED_TENANT)).append(`doc:${id}`, 'body', toBase64(Y.encodeStateAsUpdate(ydoc)))
   }
   return id
 }
@@ -166,7 +168,7 @@ describe('the user routes', () => {
     assert.equal(me.headers.get('content-type'), 'application/vnd.api+json')
     assert.deepEqual(await me.json(), {
       data: { type: 'user', id: ANA.id, attributes: { login: 'ana', name: 'Ana Lima', avatarUrl: ANA.avatarUrl } },
-      meta: { editor: true },
+      meta: { editor: true, tenants: [{ org: 'ember-workbench', name: 'Ember Workbench', role: 'editor', kind: 'configured' }] },
     })
     assert.equal(((await json(await call(kb, '/api/me', CY)))['meta'] as { editor: boolean }).editor, false)
 

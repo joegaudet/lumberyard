@@ -137,7 +137,12 @@ export interface IndexSourceOptions {
   fetch?: typeof fetch
   /** The count of pages that the cache keeps. Default 200. */
   cacheSize?: number
+  /** An index in memory: `load` gives it, and reads no file. For a tenant with no index yet. */
+  memory?: KbIndex
 }
+
+/** An index with no project and no page. */
+export const emptyIndex = (name: string): KbIndex => ({ version: 1, name, url: null, changed: '', projects: [], pages: [] })
 
 /** The loaded index, and the HTML of its pages, cached by sha256. */
 export class IndexSource {
@@ -155,8 +160,10 @@ export class IndexSource {
   #hosts = new Set<string>()
   /** The files route of a local index: a URL path (`<project>` or `<page id>`) to its folder. */
   #mounts = new Map<string, string>()
+  readonly #memory: KbIndex | null
 
   constructor(options: IndexSourceOptions) {
+    this.#memory = options.memory ?? null
     this.#remote = HTTP.test(options.location)
     this.location = this.#remote ? options.location : resolve(options.location)
     this.#pagesRoot = options.pagesRoot ? resolve(options.pagesRoot) : null
@@ -191,8 +198,9 @@ export class IndexSource {
    * load). On an error, the old index stays.
    */
   async load(): Promise<string[]> {
-    const text = this.#remote ? await this.#fetchIndex() : await readFile(this.location, 'utf8')
-    const index = checkIndex(JSON.parse(text))
+    const index = this.#memory
+      ? checkIndex(this.#memory)
+      : checkIndex(JSON.parse(this.#remote ? await this.#fetchIndex() : await readFile(this.location, 'utf8')))
     const old = this.#pages
     const pages = new Map(index.pages.map(p => [p.id, p]))
     const changed = [...pages.values()]

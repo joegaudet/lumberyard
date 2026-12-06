@@ -77,6 +77,27 @@ server reads it from `KB_INDEX` (a path or a URL).
 }
 ```
 
+## Tenants
+
+A tenant is one team (ADR-0001). Each tenant has a slug: the GitHub login of its account, in
+lower case. The slug is the URL segment and the room prefix.
+
+- The configured tenant has the id `ember-workbench`. Its slug is `KB_TENANT` (default
+  `ember-workbench`), and its index is `KB_INDEX`. `KB_EDITORS` are its editors, and its pages
+  are public.
+- An install of the Lumberyard GitHub App makes an installed tenant, with the id
+  `gh-<account id>`. A user has a role in it: `owner`, `editor` or `member`. Its pages are public
+  only when the owner leaves them public and each repo of the install is public.
+- An unknown, suspended or uninstalled tenant answers 404. So does a private tenant to a user
+  with no role in it.
+
+| Role | Pages | Comments and notes | Comment | Write a note, publish |
+|---|---|---|---|---|
+| `owner`, `editor` | yes | yes | yes | yes |
+| `member` | yes | yes | yes | no |
+| none, signed in | when public | with `KB_PUBLIC_COMMENTS=1` (configured tenant) | no | no |
+| nobody | when public | no | no | no |
+
 ## Identity and sign-in
 
 - A user signs in with GitHub (OAuth app: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`). The id of
@@ -97,12 +118,15 @@ server reads it from `KB_INDEX` (a path or a URL).
 
 ## HTTP routes
 
+The routes of a tenant are under `/api/orgs/<slug>/`. The same routes under `/api/` are the
+routes of the configured tenant. The base of a page of a tenant is `/api/orgs/<slug>/files/`.
+
 | Route | Answer |
 |---|---|
 | `GET /api/index` | `index.json`. |
 | `GET /api/pages/<page id>` | The HTML of the page, from its `url`, with a `<base href>` so that its relative files load. Only the hosts of the URLs in the index. A local `url` is read from the disk, in `KB_PAGES_ROOT` (default: the folder of `index.json`). Cached by `sha256`. |
 | `GET /api/files/<page id>/<path>` | A file in the folder of a local page (the `<base href>` of a local page). |
-| `GET /api/me` | `{ data: user }`, or 401. |
+| `GET /api/me` | `{ data: user, meta: { editor, tenants } }`, or 401. `editor` is for the configured tenant. `tenants` is a list of `{ org, name, role, kind }`: the configured tenant, then each installed tenant where the user has a role. |
 | `GET /api/token` | `{ token, expiresAt }` for the Dovetail client, or 401. |
 | `GET /api/threads?page=<page id>&state=open` | JSON:API: `comment-thread` records, with their `comment` records and users in `included`. `page` and `state` are optional. Agents use this route too. |
 | `GET /api/documents` | JSON:API: the `document` records. |
@@ -115,6 +139,10 @@ server reads it from `KB_INDEX` (a path or a URL).
 
 ## Dovetail rooms
 
+A room of a tenant starts with its slug: `<slug>/page:<page id>`, `<slug>/doc:<id>`, `<slug>/kb`.
+The `user:` room has no slug, because the inbox of a user spans tenants. The tables below name
+the rooms with no slug.
+
 | Room | Store feed | Presence | Doc |
 |---|---|---|---|
 | `page:<page id>` | `comment-thread`, `comment`, `user` of the page | readers of the page | none |
@@ -122,9 +150,11 @@ server reads it from `KB_INDEX` (a path or a URL).
 | `kb` | each `document` and each `comment-thread` (for the lists) | none | none |
 | `user:<user id>` | notifications (Dovetail) | none | none |
 
-`authorize(user, room, action)`: an editor can `join` and `write` each room. With
-`KB_PUBLIC_COMMENTS=1`, each signed-in user can `join` a `page:` room and `kb`. Dovetail lets a
-user join only their own `user:` room.
+`authorize(user, room, action)` uses the role of the user in the tenant of the room. An owner
+or an editor can `join` and `write` each room. A member can `join` each room, and `write` in a
+`page:` room. With `KB_PUBLIC_COMMENTS=1`, each signed-in user can `join` a `page:` room and
+`kb` of the configured tenant. A user joins only their own `user:` room. A room with no tenant is
+refused.
 
 ## Records
 
@@ -220,13 +250,20 @@ title) and `threadId`.
 | Resolve | `resolved` | the author of the thread | `comment-thread` |
 | `comment-event` on a note | its `kind` | the note owner and the earlier authors | `document` |
 
-Nobody gets a notification about their own action.
+Nobody gets a notification about their own action. Each notification also has `org` (the slug
+of the tenant) and `tenant` (its id).
 
 ## Storage
 
 `DATABASE_URL` set: Postgres through `pg`. Not set: PGlite, in memory, or in `KB_DATA_DIR`. The
 tables hold the users, threads, comments, documents and notifications, and the Yjs updates of
-the notes. The server gives Dovetail its own `DocPersistence` and `NotificationStore` on these
+the notes.
+
+Each table of tenant data has `tenant_id` and the row-level security policy `tenant_isolation`
+(ADR-0001). The server runs each query of a tenant as the role `lumberyard_app`, in a
+transaction that sets `app.tenant_id` (`tenantDb` in `db.ts`). The users, the tenants list and the
+install webhook use the owner role, which skips the policies. The ids of the records are unique
+in all tenants: a write with the id of a record of another tenant gets 409. The server gives Dovetail its own `DocPersistence` and `NotificationStore` on these
 tables. The memory stores of Dovetail are for tests only.
 
 ## Publish a note

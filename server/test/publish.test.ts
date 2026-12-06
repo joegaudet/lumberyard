@@ -5,7 +5,9 @@ import { createHash, randomUUID } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import * as Y from 'yjs'
 import { toBase64 } from '@dovetail-ts/protocol'
+import { tenantDb } from '../src/db.ts'
 import type { Db } from '../src/db.ts'
+import { CONFIGURED_TENANT } from '../src/tenant-hub.ts'
 import { GitHub } from '../src/github.ts'
 import { isObject } from '../src/jsonapi.ts'
 import { readNotePage } from '../src/note-page.ts'
@@ -60,7 +62,7 @@ beforeEach(async () => {
   gh = new FakeGitHub()
   gh.addRepo(MILLWORK, { 'README.md': '# Millwork\n' })
   gh.addRepo(SITE, { 'index.html': '<h1>Joe</h1>\n' }, 'master')
-  docs = new SqlDocPersistence(db)
+  docs = new SqlDocPersistence(tenantDb(db, CONFIGURED_TENANT))
   errors = []
   clock = Date.parse('2026-12-06T10:00:00.000Z')
   publisher = makePublisher()

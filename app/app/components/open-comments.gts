@@ -14,7 +14,7 @@ import type { GridRow } from '@ember-lattice/ember'
 import type { DovetailService } from '@dovetail-ts/ember'
 import type { JsonApiDocument } from '@dovetail-ts/protocol'
 import { ThreadState } from 'kb/lib/enums'
-import { KB_ROOM, nameOf, withLinkage } from 'kb/lib/records'
+import { kbRoom, nameOf, withLinkage } from 'kb/lib/records'
 import type { StoreService } from 'kb/lib/records'
 import { timeAgo } from 'kb/lib/time'
 import type ApiService from 'kb/services/api'
@@ -69,7 +69,7 @@ export default class OpenComments extends Component {
 
   constructor(owner: Owner, args: object) {
     super(owner, args)
-    this.dovetail.subscribe(this, KB_ROOM)
+    this.dovetail.subscribe(this, kbRoom())
     void this.load()
   }
 
