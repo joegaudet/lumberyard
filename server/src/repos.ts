@@ -1,0 +1,329 @@
+// The SQL of the records: users, threads, comments, documents and comment events.
+import type { Anchor } from './anchor.ts'
+import type { Db } from './db.ts'
+import type {
+  Comment,
+  CommentEvent,
+  DocumentStatus,
+  EventKind,
+  KbDocument,
+  KbUser,
+  PublishState,
+  Thread,
+  ThreadState,
+} from './types.ts'
+
+type Time = Date | string
+
+const iso = (value: Time): string => new Date(value).toISOString()
+const isoOrNull = (value: Time | null): string | null => (value === null ? null : iso(value))
+
+type UserRow = { id: string; login: string; name: string; avatar_url: string }
+type ThreadRow = {
+  id: string
+  page: string
+  anchor: Anchor
+  state: ThreadState
+  anchor_lost: boolean
+  checked_hash: string
+  author_id: string
+  resolved_by_id: string | null
+  created_at: Time
+  resolved_at: Time | null
+}
+type CommentRow = {
+  id: string
+  thread_id: string
+  body: string
+  deleted: boolean
+  author_id: string
+  created_at: Time
+  edited_at: Time | null
+}
+type DocumentRow = {
+  id: string
+  title: string
+  project: string
+  grp: string
+  parent: string | null
+  status: DocumentStatus
+  owner_id: string
+  created_at: Time
+  updated_at: Time
+  publish: PublishState
+  pr_repo: string | null
+  pr_number: number | null
+  pr_branch: string | null
+  base_hash: string | null
+}
+type EventRow = {
+  id: string
+  document_id: string
+  thread_id: string
+  comment_id: string
+  kind: EventKind
+  author_id: string
+  created_at: Time
+}
+
+const toUser = (r: UserRow): KbUser => ({ id: r.id, login: r.login, name: r.name, avatarUrl: r.avatar_url })
+
+const toThread = (r: ThreadRow): Thread => ({
+  id: r.id,
+  page: r.page,
+  anchor: r.anchor,
+  state: r.state,
+  anchorLost: r.anchor_lost,
+  checkedHash: r.checked_hash,
+  authorId: r.author_id,
+  resolvedById: r.resolved_by_id,
+  createdAt: iso(r.created_at),
+  resolvedAt: isoOrNull(r.resolved_at),
+})
+
+const toComment = (r: CommentRow): Comment => ({
+  id: r.id,
+  threadId: r.thread_id,
+  body: r.body,
+  deleted: r.deleted,
+  authorId: r.author_id,
+  createdAt: iso(r.created_at),
+  editedAt: isoOrNull(r.edited_at),
+})
+
+const toDocument = (r: DocumentRow): KbDocument => ({
+  id: r.id,
+  title: r.title,
+  kind: 'note',
+  project: r.project,
+  group: r.grp,
+  parent: r.parent,
+  status: r.status,
+  ownerId: r.owner_id,
+  createdAt: iso(r.created_at),
+  updatedAt: iso(r.updated_at),
+  publish: r.publish,
+  prRepo: r.pr_repo,
+  prNumber: r.pr_number,
+  prBranch: r.pr_branch,
+  baseHash: r.base_hash,
+})
+
+const toEvent = (r: EventRow): CommentEvent => ({
+  id: r.id,
+  documentId: r.document_id,
+  threadId: r.thread_id,
+  commentId: r.comment_id,
+  kind: r.kind,
+  authorId: r.author_id,
+  createdAt: iso(r.created_at),
+})
+
+export class Repos {
+  readonly db: Db
+
+  constructor(db: Db) {
+    this.db = db
+  }
+
+  // ---- users ----
+
+  async upsertUser(user: KbUser): Promise<KbUser> {
+    const { rows } = await this.db.query<UserRow>(
+      `insert into users (id, login, name, avatar_url) values ($1, $2, $3, $4)
+       on conflict (id) do update set login = excluded.login, name = excluded.name,
+         avatar_url = excluded.avatar_url, updated_at = now()
+       returning id, login, name, avatar_url`,
+      [user.id, user.login, user.name, user.avatarUrl],
+    )
+    return toUser(rows[0] as UserRow)
+  }
+
+  async user(id: string): Promise<KbUser | null> {
+    const { rows } = await this.db.query<UserRow>('select * from users where id = $1', [id])
+    return rows[0] ? toUser(rows[0]) : null
+  }
+
+  async users(ids: Iterable<string>): Promise<KbUser[]> {
+    const list = [...new Set(ids)]
+    if (list.length === 0) return []
+    const { rows } = await this.db.query<UserRow>('select * from users where id = any($1::text[]) order by id', [list])
+    return rows.map(toUser)
+  }
+
+  /** The user with this GitHub login (any case), the newest sign-in first. */
+  async userByLogin(login: string): Promise<KbUser | null> {
+    const { rows } = await this.db.query<UserRow>(
+      'select * from users where lower(login) = lower($1) order by updated_at desc limit 1',
+      [login],
+    )
+    return rows[0] ? toUser(rows[0]) : null
+  }
+
+  // ---- threads ----
+
+  async thread(id: string): Promise<Thread | null> {
+    const { rows } = await this.db.query<ThreadRow>('select * from threads where id = $1', [id])
+    return rows[0] ? toThread(rows[0]) : null
+  }
+
+  async threads(filter: { page?: string; state?: ThreadState } = {}): Promise<Thread[]> {
+    const { rows } = await this.db.query<ThreadRow>(
+      `select * from threads where ($1::text is null or page = $1) and ($2::text is null or state = $2)
+       order by created_at, id`,
+      [filter.page ?? null, filter.state ?? null],
+    )
+    return rows.map(toThread)
+  }
+
+  async insertThread(t: Thread): Promise<void> {
+    await this.db.query(
+      `insert into threads (id, page, anchor, state, anchor_lost, checked_hash, author_id, resolved_by_id,
+         created_at, resolved_at) values ($1, $2, $3::jsonb, $4, $5, $6, $7, $8, $9, $10)`,
+      [t.id, t.page, JSON.stringify(t.anchor), t.state, t.anchorLost, t.checkedHash, t.authorId,
+        t.resolvedById, t.createdAt, t.resolvedAt],
+    )
+  }
+
+  /** Saves the fields that can change: the state, the resolve and the anchor check. */
+  async updateThread(t: Thread): Promise<void> {
+    await this.db.query(
+      `update threads set state = $2, anchor_lost = $3, checked_hash = $4, resolved_by_id = $5,
+         resolved_at = $6 where id = $1`,
+      [t.id, t.state, t.anchorLost, t.checkedHash, t.resolvedById, t.resolvedAt],
+    )
+  }
+
+  // ---- comments ----
+
+  async comment(id: string): Promise<Comment | null> {
+    const { rows } = await this.db.query<CommentRow>('select * from comments where id = $1', [id])
+    return rows[0] ? toComment(rows[0]) : null
+  }
+
+  /** The comments of the threads, the oldest first. */
+  async commentsOf(threadIds: Iterable<string>): Promise<Comment[]> {
+    const list = [...new Set(threadIds)]
+    if (list.length === 0) return []
+    const { rows } = await this.db.query<CommentRow>(
+      'select * from comments where thread_id = any($1::text[]) order by created_at, id',
+      [list],
+    )
+    return rows.map(toComment)
+  }
+
+  async insertComment(c: Comment): Promise<void> {
+    await this.db.query(
+      `insert into comments (id, thread_id, body, deleted, author_id, created_at, edited_at)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [c.id, c.threadId, c.body, c.deleted, c.authorId, c.createdAt, c.editedAt],
+    )
+  }
+
+  async updateComment(c: Comment): Promise<void> {
+    await this.db.query('update comments set body = $2, deleted = $3, edited_at = $4 where id = $1', [
+      c.id,
+      c.body,
+      c.deleted,
+      c.editedAt,
+    ])
+  }
+
+  // ---- documents ----
+
+  async document(id: string): Promise<KbDocument | null> {
+    const { rows } = await this.db.query<DocumentRow>('select * from documents where id = $1', [id])
+    return rows[0] ? toDocument(rows[0]) : null
+  }
+
+  /** The documents, the last changed first. */
+  async documents(filter: { publishState?: PublishState['state'] } = {}): Promise<KbDocument[]> {
+    const { rows } = await this.db.query<DocumentRow>(
+      `select * from documents where ($1::text is null or publish->>'state' = $1)
+       order by updated_at desc, id`,
+      [filter.publishState ?? null],
+    )
+    return rows.map(toDocument)
+  }
+
+  async insertDocument(d: KbDocument): Promise<void> {
+    await this.db.query(
+      `insert into documents (id, title, kind, project, grp, parent, status, owner_id, created_at, updated_at,
+         publish, pr_repo, pr_number, pr_branch, base_hash)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15)`,
+      [d.id, d.title, d.kind, d.project, d.group, d.parent, d.status, d.ownerId, d.createdAt, d.updatedAt,
+        JSON.stringify(d.publish), d.prRepo, d.prNumber, d.prBranch, d.baseHash],
+    )
+  }
+
+  async updateDocument(d: KbDocument): Promise<void> {
+    await this.db.query(
+      `update documents set title = $2, project = $3, grp = $4, parent = $5, status = $6, owner_id = $7,
+         updated_at = $8, publish = $9::jsonb, pr_repo = $10, pr_number = $11, pr_branch = $12, base_hash = $13
+       where id = $1`,
+      [d.id, d.title, d.project, d.group, d.parent, d.status, d.ownerId, d.updatedAt, JSON.stringify(d.publish),
+        d.prRepo, d.prNumber, d.prBranch, d.baseHash],
+    )
+  }
+
+  /** Saves the publish state and the pull request only, so a change of the note at the same time stays. */
+  async updatePublish(
+    id: string,
+    fields: Pick<KbDocument, 'publish' | 'prRepo' | 'prNumber' | 'prBranch' | 'baseHash'>,
+  ): Promise<void> {
+    await this.db.query(
+      `update documents set publish = $2::jsonb, pr_repo = $3, pr_number = $4, pr_branch = $5, base_hash = $6
+       where id = $1`,
+      [id, JSON.stringify(fields.publish), fields.prRepo, fields.prNumber, fields.prBranch, fields.baseHash],
+    )
+  }
+
+  /**
+   * Sets the end state of the pull request of a note that is `open` now. False when the state is
+   * not `open` any more (a new publish started), so that publish keeps its state.
+   */
+  async settlePull(id: string, publish: PublishState, baseHash: string | null): Promise<boolean> {
+    const { rows } = await this.db.query(
+      `update documents set publish = $2::jsonb, base_hash = $3
+       where id = $1 and publish->>'state' = 'open' returning id`,
+      [id, JSON.stringify(publish), baseHash],
+    )
+    return rows.length > 0
+  }
+
+  /**
+   * Sets the publish state to `pending` when it is not `pending` now. False when another publish
+   * of the document is in progress.
+   */
+  async claimPublish(id: string, publish: PublishState): Promise<boolean> {
+    const { rows } = await this.db.query(
+      `update documents set publish = $2::jsonb where id = $1 and publish->>'state' <> 'pending' returning id`,
+      [id, JSON.stringify(publish)],
+    )
+    return rows.length > 0
+  }
+
+  // ---- comment events ----
+
+  async commentEvent(id: string): Promise<CommentEvent | null> {
+    const { rows } = await this.db.query<EventRow>('select * from comment_events where id = $1', [id])
+    return rows[0] ? toEvent(rows[0]) : null
+  }
+
+  /** The events of one thread of a note, the oldest first. */
+  async commentEventsOf(documentId: string, threadId: string): Promise<CommentEvent[]> {
+    const { rows } = await this.db.query<EventRow>(
+      'select * from comment_events where document_id = $1 and thread_id = $2 order by created_at, id',
+      [documentId, threadId],
+    )
+    return rows.map(toEvent)
+  }
+
+  async insertCommentEvent(e: CommentEvent): Promise<void> {
+    await this.db.query(
+      `insert into comment_events (id, document_id, thread_id, comment_id, kind, author_id, created_at)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [e.id, e.documentId, e.threadId, e.commentId, e.kind, e.authorId, e.createdAt],
+    )
+  }
+}
