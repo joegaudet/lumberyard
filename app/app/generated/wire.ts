@@ -53,6 +53,7 @@ export interface CommentThreadWire {
   page: string;
   anchor: AnchorWire;
   state: ThreadStateRaw;
+  anchorLost?: boolean;
   createdAt?: string;
   resolvedAt?: string | null;
   author?: string;

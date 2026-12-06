@@ -16,21 +16,26 @@ const VERBS: Record<string, string> = {
 /** `Ana replied on Codegen from one contract`. */
 export function describeNotification(item: NotificationItem, store: Store, kb: Titles): string {
   const actor = store.peekRecord<User>({ type: 'user', id: item.actor.id })
-  // The notification names the actor by id only: the name comes from the store.
-  const who = actor?.name || actor?.login || 'Someone'
+  // The user record wins. Else the name that the server put in the notification, because the
+  // store has no user record for an actor who is not on the page that is open.
+  const attributes = item.resource.attributes ?? {}
+  const who = actor?.name || actor?.login || text(attributes['actorName']) || text(attributes['actorLogin']) || 'Someone'
   const verb = VERBS[item.verb] ?? item.verb
   const { type, id } = item.target
   // The server gives the title of the page or of the note (`attributes.title`).
-  const title = item.resource.attributes?.['title']
-  let what = typeof title === 'string' && title ? title : `${type} ${id}`
-  if (type === 'comment-thread' && what === `${type} ${id}`) {
-    const thread = store.peekRecord<CommentThread>({ type: 'comment-thread', id })
-    what = thread?.page ? kb.pageTitle(thread.page) : 'a page'
-  } else if (type === 'document' && what === `${type} ${id}`) {
+  let what = text(attributes['title'])
+  if (!what && type === 'comment-thread') {
+    const page = text(attributes['page']) || store.peekRecord<CommentThread>({ type: 'comment-thread', id })?.page
+    what = page ? kb.pageTitle(page) : 'a page'
+  } else if (!what && type === 'document') {
     const note = store.peekRecord<Document>({ type: 'document', id })
-    what = note?.title ?? 'a note'
+    what = note?.title || 'a note'
   }
-  return `${who} ${verb} ${what}`
+  return `${who} ${verb} ${what || `${type} ${id}`}`
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : ''
 }
 
 /** The app URL of the target of a notification, or null. */

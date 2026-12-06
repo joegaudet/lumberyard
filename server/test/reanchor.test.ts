@@ -70,6 +70,7 @@ describe('Reanchor.run', () => {
     const data = w.feed.published[0]?.document.data
     assert.ok(data && !Array.isArray(data))
     assert.equal(data.attributes?.['state'], 'outdated')
+    assert.equal(data.attributes?.['anchorLost'], true, 'the app gets anchorLost too')
     assert.deepEqual(await w.reanchor.run(), [], 'each thread is checked once for each sha256')
   })
 
@@ -92,10 +93,14 @@ describe('Reanchor.run', () => {
 
   it('keeps a resolved thread resolved, and a reopen then gives outdated', async () => {
     const id = await thread('The three drift', 'summary', 'resolved')
+    w.feed.clear()
     await changePage(html => html.replace('The three\n  drift', 'They differ'))
-    assert.deepEqual(await w.reanchor.run(), [])
+    assert.deepEqual(await w.reanchor.run(), [id], 'anchorLost changed, so the thread changed')
     const stored = await w.repos.thread(id)
     assert.deepEqual([stored?.state, stored?.anchorLost], ['resolved', true])
+    const data = w.feed.published[0]?.document.data
+    assert.ok(data && !Array.isArray(data))
+    assert.deepEqual([data.attributes?.['state'], data.attributes?.['anchorLost']], ['resolved', true])
     const reopened = okData(await w.write(ANA, room, threadOp(id, { state: 'open' })))
     assert.equal(reopened.attributes?.['state'], 'outdated')
   })

@@ -38,6 +38,8 @@ describe('a new thread on a page', () => {
     assert.deepEqual(payload?.target, { type: 'comment-thread', id: threadId })
     assert.equal(payload?.attributes?.['page'], PRD)
     assert.equal(payload?.attributes?.['title'], 'Codegen from one contract')
+    assert.equal(payload?.attributes?.['actorName'], 'Ana Lima', 'the inbox shows who did it, also before the user record loads')
+    assert.equal(payload?.attributes?.['actorLogin'], 'ana')
     const excerpt = String(payload?.attributes?.['excerpt'])
     assert.equal(excerpt.length, 140)
     assert.ok(excerpt.endsWith('…'))
@@ -134,6 +136,14 @@ describe('a comment-event on a note', () => {
     assert.deepEqual(payload?.target, { type: 'document', id })
     assert.equal(payload?.attributes?.['title'], 'Release plan')
     assert.equal(payload?.attributes?.['threadId'], 'thread-1')
+    assert.equal(payload?.attributes?.['actorName'], 'Ana Lima')
+    assert.equal(payload?.attributes?.['actorLogin'], 'ana')
+  })
+
+  it('uses the login as the actor name when the user has no name', async () => {
+    const id = await note(ANA)
+    await event({ ...BO, name: '' }, id, 'commented')
+    assert.equal(w.feed.notified[0]?.payload.attributes?.['actorName'], 'bo')
   })
 
   it('counts only the authors of the same thread, and never the actor', async () => {

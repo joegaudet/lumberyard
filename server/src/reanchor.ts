@@ -41,7 +41,8 @@ export class Reanchor {
 
   /**
    * Checks each thread whose page has a sha256 that the thread was not checked against, and
-   * sends the threads that changed state to `page:<id>` and `kb`. Gives the ids of those threads.
+   * sends the threads whose state or `anchorLost` changed to `page:<id>` and `kb`. Gives the ids
+   * of those threads.
    */
   async run(): Promise<string[]> {
     const byPage = new Map<string, Thread[]>()
@@ -60,7 +61,7 @@ export class Reanchor {
         const state: ThreadState = thread.state === 'resolved' ? 'resolved' : lost ? 'outdated' : 'open'
         const next: Thread = { ...thread, anchorLost: lost, checkedHash: sha256, state }
         await this.#repos.updateThread(next)
-        if (state === thread.state) continue
+        if (state === thread.state && lost === thread.anchorLost) continue
         changed.push(thread.id)
         const document = await threadDocument(this.#repos, next)
         this.#feed.publish(`page:${pageId}`, document)

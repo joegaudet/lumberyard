@@ -104,6 +104,10 @@ module('Acceptance | notes', function (hooks) {
       ['Release checklist', 'note', 'millwork', 'codegen', CODEGEN, 'draft'],
       'the server has the note',
     )
+    assert.false(
+      kb.backend.requests.includes(`GET /api/documents/${id}`),
+      'the note is in the store: no GET that can only get a 404 before the write arrives',
+    )
 
     await visit('/notes')
     await new NotesListHarness(ember()).titles.should.deep.equal(['Release checklist'])

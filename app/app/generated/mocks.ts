@@ -504,6 +504,12 @@ const document = {
           },
           anchor: { $ref: "#/components/schemas/Anchor" },
           state: { $ref: "#/components/schemas/ThreadState" },
+          anchorLost: {
+            type: "boolean",
+            readOnly: true,
+            description:
+              "Set by the server: the text of the anchor is not in the page.",
+          },
           createdAt: {
             type: "string",
             readOnly: true,

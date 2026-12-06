@@ -18,6 +18,7 @@ const CommentThreadForm = shape({
     { name: "page" },
     { name: "anchor", shape: Anchor },
     { name: "state", codec: "thread-state" },
+    { name: "anchorLost", optional: true },
     { name: "createdAt", optional: true },
     { name: "resolvedAt", optional: true },
   ],

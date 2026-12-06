@@ -40,11 +40,17 @@ export default class NotesService extends Service {
     this.#receive(await this.api.json<JsonApiDocument>('/api/documents'))
   }
 
+  /** The notes that this tab made. The store has them from the write. */
+  readonly #made = new Set<string>()
+
   /**
    * Loads one note (`GET /api/documents/<id>`). Gives false when the server does not have it: a
-   * note that the user just made can still be in the queue, so look in the store too.
+   * note that the user just made can still be in the queue, so look in the store too. A note
+   * that this tab made is not loaded: the store has it, and before the write arrives the GET
+   * gets only a 404 (and the browser logs an error for it).
    */
   async loadOne(id: string): Promise<boolean> {
+    if (this.#made.has(id)) return false
     try {
       this.#receive(await this.api.json<JsonApiDocument>(`/api/documents/${encodeURIComponent(id)}`))
       return true
@@ -70,6 +76,7 @@ export default class NotesService extends Service {
   async create(fields: NoteFields): Promise<string> {
     const me = this.#me()
     const id = uuid()
+    this.#made.add(id)
     await this.dovetail.write(docRoom(id), documentOp(id, fields, me))
     return id
   }

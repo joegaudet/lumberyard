@@ -32,6 +32,7 @@ export const CommentThreadSchema = withDefaults({
     valueField("page"),
     valueField("anchor", Anchor),
     valueField("state", "thread-state"),
+    valueField("anchorLost"),
     valueField("createdAt"),
     valueField("resolvedAt"),
     {
@@ -55,6 +56,7 @@ export interface CommentThread {
   page: string;
   anchor: Anchor;
   state: ThreadState;
+  anchorLost: boolean | undefined;
   createdAt: string | undefined;
   resolvedAt: string | undefined;
   author: User | null;

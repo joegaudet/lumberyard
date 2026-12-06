@@ -182,6 +182,7 @@
           "page": { "type": "string", "description": "The page id. Fixed after create." },
           "anchor": { "$ref": "#/components/schemas/Anchor" },
           "state": { "$ref": "#/components/schemas/ThreadState" },
+          "anchorLost": { "type": "boolean", "readOnly": true, "description": "Set by the server: the text of the anchor is not in the page." },
           "createdAt": { "type": "string", "readOnly": true, "description": "ISO time." },
           "resolvedAt": { "type": ["string", "null"], "readOnly": true }
         }

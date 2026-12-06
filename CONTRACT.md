@@ -200,8 +200,14 @@ uses it only to send notifications.
 
 ## Notifications
 
-`server.notify(userId, { verb, actor, target })`, in the `user:` room. The app shows them with
-`<Dovetail::InboxButton>`, `<Dovetail::Inbox>` and `<Dovetail::ToastBridge>`.
+`server.notify(userId, { verb, actor, target, attributes })`, in the `user:` room. The app shows
+them with `<Dovetail::InboxButton>`, `<Dovetail::Inbox>` and `<Dovetail::ToastBridge>`.
+
+Each notification has these attributes: `actorName` (the name of the actor, or the login when
+the name is empty) and `actorLogin`. The app uses them when it has no `user` record for the actor.
+A notification about a page also has `page` and `title` (the page title), and the comment ones
+have `excerpt` (at most 140 characters). A notification about a note has `title` (the note
+title) and `threadId`.
 
 | Event | Verb | To | Target |
 |---|---|---|---|

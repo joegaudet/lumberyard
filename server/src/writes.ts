@@ -462,7 +462,11 @@ export class Writes {
     return ids
   }
 
-  /** Notifies each user once. Never the actor. A failed notification does not fail the write. */
+  /**
+   * Notifies each user once. Never the actor. A failed notification does not fail the write.
+   * The attributes carry the actor's name and login, so the inbox can say who did it before
+   * (or without) the user record.
+   */
   async #send(
     userIds: string[],
     actor: KbUser,
@@ -472,7 +476,8 @@ export class Writes {
   ): Promise<void> {
     for (const userId of new Set(userIds)) {
       if (userId === actor.id) continue
-      const payload: NotifyPayload = { verb, actor: user(actor.id), target, attributes }
+      const named = { ...attributes, actorName: actor.name || actor.login, actorLogin: actor.login }
+      const payload: NotifyPayload = { verb, actor: user(actor.id), target, attributes: named }
       try {
         await this.#feed.notify(userId, payload)
       } catch (error) {

@@ -18,6 +18,7 @@ export function threadResource(t: Thread): Resource {
       page: t.page,
       anchor: { ...t.anchor },
       state: t.state,
+      anchorLost: t.anchorLost,
       createdAt: t.createdAt,
       resolvedAt: t.resolvedAt,
     },
