@@ -3,6 +3,9 @@
 // too, in the order of the sends of one instance. A message that is too large for one NOTIFY
 // goes into the table `bus_messages`, and the NOTIFY has its id. The purge deletes those rows
 // after one hour. A NOTIFY with no listener is lost: the bus is for live changes only.
+// `dovetailBus` carries the messages of the Dovetail servers on the same bus, so the rooms work
+// over each instance.
+import type { BusMessage, ServerBus } from '@dovetail-ts/server'
 import type { Db } from './db.ts'
 
 export interface Bus {
@@ -117,5 +120,32 @@ export class PgBus implements Bus {
         }
       })
       .catch(error => this.#onError(error))
+  }
+}
+
+/** A note of the bus with a message of the Dovetail server (ADR 0027 of Dovetail). */
+interface DovetailNote {
+  kind: 'dovetail'
+  message: BusMessage
+}
+
+const isDovetailNote = (note: unknown): note is DovetailNote =>
+  typeof note === 'object' &&
+  note !== null &&
+  (note as { kind?: unknown }).kind === 'dovetail' &&
+  typeof (note as { message?: unknown }).message === 'object'
+
+/**
+ * The bus of the Dovetail server on the bus of Lumberyard. Each instance then has one LISTEN
+ * connection for both. The Dovetail server skips its own messages, and checks the ops of the
+ * other servers.
+ */
+export function dovetailBus(bus: Bus): ServerBus {
+  return {
+    publish: message => bus.publish({ kind: 'dovetail', message } satisfies DovetailNote),
+    subscribe: listener =>
+      bus.subscribe(note => {
+        if (isDovetailNote(note)) listener(note.message)
+      }),
   }
 }

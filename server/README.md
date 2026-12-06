@@ -226,8 +226,9 @@ Obey these rules:
   CORS headers, and the session cookie is `SameSite=Lax`.
 - **Use the bus for more than one instance.** With more than one instance on one database, set
   `KB_BUS=1` (`vercel.ts` does this). Without the bus, an instance does not load the index that
-  another instance read. The Dovetail rooms are in the memory of each instance: until the bus of
-  Dovetail is on npm, two instances do not share the live changes of a room.
+  another instance read, and two instances do not share the live changes of a room. The Dovetail
+  server uses the same bus (`dovetailBus` in `src/bus.ts`), so each instance has one LISTEN
+  connection.
 - **Pass the upgrade.** If a proxy is in front of the server, it must pass the `Upgrade` and
   `Connection` headers to `/dovetail/ws`, and keep idle connections open for at least 60 seconds.
 - **Use HTTPS.** With an `https:` value in `KB_PUBLIC_URL`, the cookies get the `Secure` flag.

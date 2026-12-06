@@ -18,7 +18,6 @@ pull request. Each team (a GitHub organization or account) is a tenant. See
 | `contract/` | `openapi.json`: the JSON:API resources. Millwork codegen reads it.             |
 | `e2e/`      | `smoke.cjs`: two people in two browsers, on the real server and the built app. |
 | `docs/`     | The PRD and the ADRs (Skillsaw). `.skillsaw/config.json` points at them.       |
-| `upstream/` | Patch series for other Workbench repos.                                        |
 
 ## Run it
 

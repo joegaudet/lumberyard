@@ -2,7 +2,8 @@
 // that is too large for one NOTIFY.
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { PgBus } from '../src/bus.ts'
+import type { BusMessage } from '@dovetail-ts/server'
+import { PgBus, dovetailBus } from '../src/bus.ts'
 import type { Db } from '../src/db.ts'
 import { testDb } from './helpers.ts'
 
@@ -89,5 +90,37 @@ describe('the Postgres bus', () => {
     await until(() => errors.length === 2)
     assert.deepEqual(got, [{ n: 1 }])
     await a.close()
+  })
+})
+
+describe('the Dovetail bus on the bus of Lumberyard', () => {
+  it('carries the messages of the Dovetail servers, and only them, in order', async () => {
+    const a = await PgBus.open({ db, onError: fail })
+    const b = await PgBus.open({ db, onError: fail })
+    const rooms: string[] = []
+    const notes: unknown[] = []
+    const stop = dovetailBus(b).subscribe(m => rooms.push(m.type === 'feed' ? m.room : m.type))
+    b.subscribe(m => notes.push(m))
+    const feed = (room: string, title: string): BusMessage => ({
+      type: 'feed',
+      server: 's1',
+      room,
+      ops: [{ op: 'upsert', document: { data: { type: 'note', id: '1', attributes: { title } } } }],
+    })
+    const dovetail = dovetailBus(a)
+    await dovetail.publish(feed('acme/kb', 'One'))
+    await a.publish({ kind: 'reload', from: 'x' })
+    // A large message goes through the table of the bus, and keeps its place.
+    await dovetail.publish(feed('acme/kb', 'x'.repeat(10_000)))
+    await dovetail.publish(feed('acme/page:p', 'Two'))
+    await until(() => rooms.length === 3 && notes.length === 4)
+    assert.deepEqual(rooms, ['acme/kb', 'acme/kb', 'acme/page:p'])
+    assert.deepEqual(notes[1], { kind: 'reload', from: 'x' })
+    stop()
+    await dovetail.publish(feed('acme/kb', 'Three'))
+    await until(() => notes.length === 5)
+    assert.equal(rooms.length, 3)
+    await a.close()
+    await b.close()
   })
 })
