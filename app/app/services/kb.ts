@@ -1,6 +1,6 @@
 // The index of the knowledge base (`GET /api/index`), the tree and the search provider on it.
 import Service, { service } from '@ember/service'
-import { tracked } from '@glimmer/tracking'
+import { cached, tracked } from '@glimmer/tracking'
 import { defineIndex, defineScribe } from '@scribe-ts/core'
 import type { SearchProvider } from '@scribe-ts/core'
 import { local } from '@scribe-ts/local'
@@ -21,7 +21,6 @@ export default class KbService extends Service {
   @tracked index: KbIndex | null = null
   @tracked error: string | null = null
   #loading: Promise<void> | undefined
-  #search: SearchProvider | undefined
   #byId = new Map<string, IndexPage>()
 
   /** Loads the index once. */
@@ -34,7 +33,6 @@ export default class KbService extends Service {
     try {
       const index = await this.api.json<KbIndex>('/api/index')
       this.#byId = new Map(index.pages.map(page => [page.id, page]))
-      this.#search = undefined
       this.index = index
       this.error = null
     } catch (error) {
@@ -79,14 +77,14 @@ export default class KbService extends Service {
   }
 
   /** The in-browser search provider (Scribe local, MiniSearch) on the pages and sections. */
+  @cached
   get search(): SearchProvider {
-    this.#search ??= defineScribe({
+    return defineScribe({
       pages: local({
         engine: 'minisearch',
         indexes: { pages: { schema: pagesIndex, docs: this.index ? searchDocs(this.index) : [] } },
       }),
     }).pages
-    return this.#search
   }
 }
 
