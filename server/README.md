@@ -230,6 +230,55 @@ Obey these rules:
   `Connection` headers to `/dovetail/ws`, and keep idle connections open for at least 60 seconds.
 - **Use HTTPS.** With an `https:` value in `KB_PUBLIC_URL`, the cookies get the `Secure` flag.
 
+## The load test
+
+NFR-6 of the PRD: the deploy serves 50 tenants and 500 people online, and 95% of the writes take
+200 ms or less. `pnpm load` (`src/load-cli.ts`) runs the load test, and makes the test tenant of
+the smoke test on a deploy.
+
+The seed makes test tenants with no install, and people with no GitHub id. Their roles come from
+the table only, so no request goes to GitHub. Each tenant has the repo `millwork` with the pages
+of the fixture (`test/fixtures`). The slug of a tenant is `<prefix>-01`, `<prefix>-02`…, and the
+id of a person starts with `seed:`. A person signs in with a session cookie that the tool signs
+with `KB_SECRET`. The dev sign-in is not necessary.
+
+1. Make the tenants. `DATABASE_URL` is the database of the deploy:
+
+   ```sh
+   DATABASE_URL=… pnpm load seed --tenants 50 --people 10
+   ```
+
+2. Run the clients. `KB_SECRET` is the secret of the deploy:
+
+   ```sh
+   KB_SECRET=… pnpm load run --origin https://lumberyard.ember-workbench.dev --every 10 --for 600
+   ```
+
+   Each client joins the room of a page in its tenant, writes a thread, then writes one comment
+   each 10 seconds for 10 minutes. The time of a write is the time from the `write` to its `ack`.
+   After each write, a `ping` gives the time of the network. The tool prints the times at the
+   50th, 95th and 99th percentile. It passes when each client joins, each write gets an ack,
+   and the 95th percentile is 200 ms or less (`--p95`). `--out <file>` keeps each time.
+
+3. Remove the tenants, with their data and their people:
+
+   ```sh
+   DATABASE_URL=… pnpm load remove
+   ```
+
+For the smoke test on a deploy, seed one tenant with the people ana and bo, and write their
+sessions to a file. The file is a secret for one hour:
+
+```sh
+DATABASE_URL=… pnpm load seed --prefix smoke --tenants 1 --logins ana,bo
+KB_SECRET=… pnpm load sessions --prefix smoke --logins ana,bo --out sessions.json
+KB_SMOKE_SESSIONS=sessions.json node ../e2e/smoke.cjs https://lumberyard.ember-workbench.dev
+DATABASE_URL=… pnpm load remove --prefix smoke
+```
+
+An installed tenant has no `people.json` yet. So on a seeded tenant, the smoke test does not
+check the notification of the owner of the page.
+
 ## Publish a note
 
 `POST /api/documents/<id>/publish` starts a publish. The steps are in `../CONTRACT.md`. The server
@@ -270,6 +319,7 @@ request says so.
 | `src/db.ts`, `src/migrations.ts`, `src/repos.ts`, `src/stores.ts` | The tables, and the Dovetail stores on them.                                                          |
 | `src/publish.ts`, `src/note-page.ts`, `src/github.ts`             | The publish of a note.                                                                                |
 | `src/flags.ts`                                                    | `GET /api/flags`, with the Benchdog evaluator.                                                        |
+| `src/load.ts`, `src/load-cli.ts`                                  | The test tenants and the clients of the load test (`pnpm load`).                                      |
 | `src/bus.ts`                                                      | The bus between the instances, on Postgres LISTEN/NOTIFY (ADR-0007).                                  |
 | `src/vercel.ts`, `scripts/vercel-build.mjs`                       | The Vercel Function, and the build of `.vercel/output`.                                               |
 | `src/static.ts`                                                   | The built app.                                                                                        |

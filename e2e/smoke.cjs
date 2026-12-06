@@ -6,13 +6,25 @@
 //   pnpm dev                             # the fixture index, the dev sign-in, no GitHub token
 //   node e2e/smoke.cjs [base URL]        # default http://127.0.0.1:8787
 //
+// On a deploy, the dev sign-in is off. Seed a test tenant with the people ana and bo, and sign
+// their sessions with the KB_SECRET of the deploy (see "The load test" in server/README.md):
+//
+//   DATABASE_URL=… pnpm --filter lumberyard-server load seed --prefix smoke --tenants 1 --logins ana,bo
+//   KB_SECRET=… pnpm --filter lumberyard-server load sessions --prefix smoke --logins ana,bo --out s.json
+//   KB_SMOKE_SESSIONS=s.json node e2e/smoke.cjs https://lumberyard.ember-workbench.dev
+//
 // It needs Playwright and Chromium (`npm i -g playwright && npx playwright install chromium`).
 // It stops at the first failed step, and at each error in a browser console.
+const { readFileSync } = require('node:fs')
 const { chromium } = require('playwright')
 
 const BASE = process.argv[2] ?? 'http://127.0.0.1:8787'
-/** The team of the dev run (KB_TENANT): each URL of the app starts with it. */
-const ORG = 'ember-workbench'
+/** The sessions of a deploy: `{ org, sessions: { ana, bo } }`, with a `Cookie` header each. */
+const SEEDED = process.env.KB_SMOKE_SESSIONS
+  ? JSON.parse(readFileSync(process.env.KB_SMOKE_SESSIONS, 'utf8'))
+  : null
+/** The team of the dev run (KB_TENANT), or the seeded tenant: each URL of the app starts with it. */
+const ORG = SEEDED?.org ?? 'ember-workbench'
 const PAGE = 'millwork/prd/2026-11-20-codegen'
 const PAGE_TITLE = 'Codegen from one contract'
 const WAIT = 15000
@@ -26,14 +38,23 @@ function check(condition, text) {
 
 async function person(browser, login) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  const signIn = await context.request.post(`${BASE}/auth/dev`, {
-    data: { login },
-    headers: { origin: BASE },
-  })
-  check(
-    signIn.ok(),
-    `dev sign-in of ${login}: ${signIn.status()}. Is the server a dev run (pnpm dev)?`,
-  )
+  if (SEEDED) {
+    const header = SEEDED.sessions[login]
+    check(header, `KB_SMOKE_SESSIONS has no session of ${login}`)
+    const at = header.indexOf('=')
+    await context.addCookies([
+      { name: header.slice(0, at), value: header.slice(at + 1), url: BASE, sameSite: 'Lax' },
+    ])
+  } else {
+    const signIn = await context.request.post(`${BASE}/auth/dev`, {
+      data: { login },
+      headers: { origin: BASE },
+    })
+    check(
+      signIn.ok(),
+      `dev sign-in of ${login}: ${signIn.status()}. Is the server a dev run (pnpm dev)?`,
+    )
+  }
   const page = await context.newPage()
   page.on(
     'response',
@@ -118,8 +139,13 @@ async function comments(ana, bo) {
 
   await ana.page.getByText(`bo replied on ${PAGE_TITLE}`).first().waitFor({ timeout: WAIT })
   check((await inboxCount(ana)) >= 1, 'the inbox of ana is empty')
-  check((await inboxCount(bo)) >= 1, 'the inbox of bo (the page owner) is empty')
-  step('the toast names bo, and both inboxes have the notifications')
+  if (SEEDED) {
+    // An installed tenant has no people.json yet, so the owner of a page gets no notification.
+    step('the toast names bo, and ana has the notification (no page owner in a seeded tenant)')
+  } else {
+    check((await inboxCount(bo)) >= 1, 'the inbox of bo (the page owner) is empty')
+    step('the toast names bo, and both inboxes have the notifications')
+  }
 
   const highlights = await ana.frame.evaluate(() =>
     globalThis.CSS?.highlights ? [...CSS.highlights.keys()] : [],

@@ -16,6 +16,7 @@ pnpm test:ember      # the app tests, in headless Chrome
 
 The smoke test is not in CI. Run it for a change of the rooms, the sign-in or the live views:
 `pnpm build:app`, then `pnpm dev`, then `node e2e/smoke.cjs` (it needs Playwright and Chromium).
+To run it on a deploy, see "The load test" in `server/README.md`.
 
 ## Release
 

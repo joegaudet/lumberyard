@@ -65,7 +65,7 @@ interface RepoRow {
 }
 
 /** The folder above the docs folders when each docs folder has the same one, else null. */
-function rootOf(config: RepoConfig): string | null {
+export function rootOf(config: RepoConfig): string | null {
   const parents = new Set(Object.values(config.docs).map(dir => posix.dirname(dir)))
   const [only] = parents
   // A root of `.` would serve each file of the repo: only a folder of the docs is a root.
@@ -79,6 +79,48 @@ function builtOf(index: RepoIndex, root: string | null): BuiltRepo {
     paths: Object.fromEntries([...index.sources].map(([id, source]) => [id, source.path])),
     root,
   }
+}
+
+/**
+ * Keeps the index of a repo and the HTML of its pages, in one transaction. `db` is the database
+ * of the tenant. `started` is the time at the start of the read: it goes into `indexed_at`.
+ */
+export async function saveRepo(
+  db: Db,
+  repoId: number,
+  commit: string | null,
+  index: RepoIndex,
+  root: string | null,
+  started: string,
+): Promise<void> {
+  await db.transaction(async tx => {
+    await tx.query(
+      `update tenant_repos set commit_sha = $2, built = $3, links = $4, indexed_at = $5
+       where repo_id = $1`,
+      [
+        repoId,
+        commit,
+        JSON.stringify(builtOf(index, root)),
+        index.links ? JSON.stringify(index.links) : null,
+        started,
+      ],
+    )
+    await tx.query('delete from pages where repo_id = $1 and key <> all($2::text[])', [
+      repoId,
+      [...index.sources.keys()],
+    ])
+    for (const [id, source] of index.sources) {
+      await tx.query(
+        `insert into pages (key, html, sha256, repo_id, path) values ($1, $2, $3, $4, $5)
+         on conflict (tenant_id, key) do update
+           set html = excluded.html, sha256 = excluded.sha256, repo_id = excluded.repo_id,
+               path = excluded.path, updated_at = now()
+         where pages.sha256 <> excluded.sha256 or pages.repo_id is distinct from excluded.repo_id
+           or pages.path <> excluded.path`,
+        [id, source.html, source.sha256, repoId, source.path],
+      )
+    }
+  })
 }
 
 const decode = (bytes: Uint8Array | null) => (bytes ? new TextDecoder().decode(bytes) : null)
@@ -267,7 +309,7 @@ export class TenantIndexer {
         return false
       }
     }
-    await this.#save(db, repo, commit, index, root, started)
+    await saveRepo(db, repo.repoId, commit, index, root, started)
     return true
   }
 
@@ -275,45 +317,6 @@ export class TenantIndexer {
     const { rows } = await this.#o.db.query<{ now: string | Date }>('select now() as now')
     const now = rows[0]?.now
     return now instanceof Date ? now.toISOString() : String(now)
-  }
-
-  /** Keeps the index of a repo and the HTML of its pages, in one transaction. */
-  async #save(
-    db: Db,
-    repo: TenantRepo,
-    commit: string | null,
-    index: RepoIndex,
-    root: string | null,
-    started: string,
-  ): Promise<void> {
-    await db.transaction(async tx => {
-      await tx.query(
-        `update tenant_repos set commit_sha = $2, built = $3, links = $4, indexed_at = $5
-         where repo_id = $1`,
-        [
-          repo.repoId,
-          commit,
-          JSON.stringify(builtOf(index, root)),
-          index.links ? JSON.stringify(index.links) : null,
-          started,
-        ],
-      )
-      await tx.query('delete from pages where repo_id = $1 and key <> all($2::text[])', [
-        repo.repoId,
-        [...index.sources.keys()],
-      ])
-      for (const [id, source] of index.sources) {
-        await tx.query(
-          `insert into pages (key, html, sha256, repo_id, path) values ($1, $2, $3, $4, $5)
-           on conflict (tenant_id, key) do update
-             set html = excluded.html, sha256 = excluded.sha256, repo_id = excluded.repo_id,
-                 path = excluded.path, updated_at = now()
-           where pages.sha256 <> excluded.sha256 or pages.repo_id is distinct from excluded.repo_id
-             or pages.path <> excluded.path`,
-          [id, source.html, source.sha256, repo.repoId, source.path],
-        )
-      }
-    })
   }
 
   /** The index of a tenant from its rows: each repo in the order of its name. */
