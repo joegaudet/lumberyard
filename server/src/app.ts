@@ -32,6 +32,7 @@ import { SqlNotificationStore } from './stores.ts'
 import { CONFIGURED_TENANT, TenantHub, splitRoom } from './tenant-hub.ts'
 import type { TenantContext } from './tenant-hub.ts'
 import { TenantStore } from './tenants.ts'
+import { GitHubWebhook, PURGE_DAYS } from './webhook.ts'
 import { THREAD_STATES } from './types.ts'
 import type { KbUser, ThreadState } from './types.ts'
 
@@ -233,6 +234,17 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     c.header('cache-control', 'no-store')
     return c.json(auth.token(user))
   })
+
+  // The webhook of the Lumberyard GitHub App: the installs make and change the tenants.
+  const webhook = new GitHubWebhook({
+    secret: config.githubAppWebhookSecret,
+    store,
+    hub,
+    users,
+    log,
+    onError,
+  })
+  app.route('/api/github', webhook.routes())
 
   // The routes of one tenant, at /api/orgs/<org>/ and, for the configured tenant, at /api/.
   app.route(
@@ -446,6 +458,15 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   every(config.prCheckSeconds, async () => {
     for (const context of await hub.loaded()) await context.publisher.checkPulls()
   })
+  // The data of a tenant that is uninstalled for PURGE_DAYS goes, with the old deliveries.
+  const purge = async () => {
+    const before = new Date(Date.now() - PURGE_DAYS * 86_400_000)
+    const gone = await store.purge(before)
+    await store.purgeDeliveries(before)
+    if (gone.length > 0) log(`Deleted the data of ${gone.length} uninstalled tenant(s).`)
+  }
+  every(config.purgeSeconds, purge)
+  if (config.purgeSeconds > 0) await purge()
   // The index can have changed while the server was stopped.
   await home.reanchor.run()
 

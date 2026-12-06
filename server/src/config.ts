@@ -27,6 +27,8 @@ export interface Config {
   dataDir: string | null
   github: { clientId: string | null; clientSecret: string | null }
   githubToken: string | null
+  /** `GITHUB_APP_WEBHOOK_SECRET`: the secret of the webhook of the Lumberyard GitHub App. */
+  githubAppWebhookSecret: string | null
   workbenchRepo: string
   workbenchDir: string
   flags: string | null
@@ -36,6 +38,8 @@ export interface Config {
   indexReloadSeconds: number
   /** Seconds between two checks of the open pull requests. 0: no check. */
   prCheckSeconds: number
+  /** Seconds between two purges of the uninstalled tenants. 0: no purge. */
+  purgeSeconds: number
 }
 
 export type Env = Record<string, string | undefined>
@@ -143,6 +147,7 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     dataDir: text(env['KB_DATA_DIR']),
     github,
     githubToken,
+    githubAppWebhookSecret: text(env['GITHUB_APP_WEBHOOK_SECRET']),
     workbenchRepo,
     workbenchDir,
     flags: text(env['KB_FLAGS']),
@@ -154,5 +159,6 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
       86400,
     ),
     prCheckSeconds: whole('KB_PR_CHECK_SECONDS', env['KB_PR_CHECK_SECONDS'], 300, 86400),
+    purgeSeconds: whole('KB_PURGE_SECONDS', env['KB_PURGE_SECONDS'], 86400, 7 * 86400),
   }
 }

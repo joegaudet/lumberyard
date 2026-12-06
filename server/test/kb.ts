@@ -12,6 +12,7 @@ import type { KbUser } from '../src/types.ts'
 import { FIXTURES, world } from './world.ts'
 
 export const SECRET = 'a-test-secret-with-more-than-32-characters'
+export const WEBHOOK_SECRET = 'a-webhook-secret'
 export const APP_HTML = '<!doctype html><title>Lumberyard</title><div id="app"></div>\n'
 export const APP_JS = 'console.log("kb")\n'
 
@@ -47,6 +48,8 @@ export async function testKb(
     KB_PUBLIC_URL: 'http://kb.test',
     KB_INDEX_RELOAD_SECONDS: '0',
     KB_PR_CHECK_SECONDS: '0',
+    KB_PURGE_SECONDS: '0',
+    GITHUB_APP_WEBHOOK_SECRET: WEBHOOK_SECRET,
     ...env,
   })
   const errors: unknown[] = []

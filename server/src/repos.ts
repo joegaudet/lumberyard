@@ -144,6 +144,14 @@ export class Repos {
     return toUser(rows[0] as UserRow)
   }
 
+  /** Adds a user that is not there yet. A user that is there keeps the name of the sign-in. */
+  async ensureUser(user: KbUser): Promise<void> {
+    await this.db.query(
+      `insert into users (id, login, name, avatar_url) values ($1, $2, $3, $4) on conflict (id) do nothing`,
+      [user.id, user.login, user.name, user.avatarUrl],
+    )
+  }
+
   async user(id: string): Promise<KbUser | null> {
     const { rows } = await this.db.query<UserRow>('select * from users where id = $1', [id])
     return rows[0] ? toUser(rows[0]) : null

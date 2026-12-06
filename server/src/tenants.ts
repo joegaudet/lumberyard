@@ -34,6 +34,14 @@ export interface TenantRepo {
   project: string
 }
 
+/** An install of the Lumberyard GitHub App, as its webhook gives it. */
+export interface Install {
+  installationId: number
+  accountId: number
+  account: string
+  accountType: 'Organization' | 'User'
+}
+
 export interface Membership {
   tenant: Tenant
   role: Role
@@ -142,14 +150,24 @@ export class TenantStore {
 
   /**
    * Makes or changes the tenant of an install (the `installation` webhook). A new install of an
-   * uninstalled account takes its old tenant back, with its data.
+   * uninstalled account takes its old tenant back, with its data. An install on the account of
+   * the configured tenant (the same slug) goes to that tenant: it keeps its id and its data.
    */
-  async upsertInstalled(install: {
-    installationId: number
-    accountId: number
-    account: string
-    accountType: 'Organization' | 'User'
-  }): Promise<Tenant> {
+  async upsertInstalled(install: Install): Promise<Tenant> {
+    const attached = await this.#db.query<TenantRow>(
+      `update tenants set account = $2, account_id = $3, account_type = $4, installation_id = $5,
+         state = 'active', uninstalled_at = null, updated_at = now()
+       where slug = $1 and kind = 'configured' and (account_id is null or account_id = $3)
+       returning ${COLUMNS}`,
+      [
+        slugOf(install.account),
+        install.account,
+        install.accountId,
+        install.accountType,
+        install.installationId,
+      ],
+    )
+    if (attached.rows[0]) return tenantOf(attached.rows[0])
     const { rows } = await this.#db.query<TenantRow>(
       `insert into tenants (id, slug, account, account_id, account_type, kind, installation_id, state)
        values ($1, $2, $3, $4, $5, 'installed', $6, 'active')
@@ -169,6 +187,14 @@ export class TenantStore {
     const row = rows[0]
     if (!row) throw new Error('The tenant was not saved.')
     return tenantOf(row)
+  }
+
+  /** Takes the install away from the configured tenant. It stays active, with KB_INDEX. */
+  async detachInstall(id: string): Promise<void> {
+    await this.#db.query(
+      `update tenants set installation_id = null, updated_at = now() where id = $1 and kind = 'configured'`,
+      [id],
+    )
   }
 
   async setState(id: string, state: TenantState): Promise<void> {
@@ -224,6 +250,27 @@ export class TenantStore {
         [tenantId, r.repo, r.repoId, r.private, projectOf(r.repo)],
       )
     }
+  }
+
+  /** Changes the name or the visibility of a repo (the `repository` webhook). */
+  async updateRepo(
+    tenantId: string,
+    repoId: number,
+    change: { repo: string; private: boolean },
+  ): Promise<void> {
+    await this.#db.query(
+      'update tenant_repos set repo = $3, private = $4, project = $5 where tenant_id = $1 and repo_id = $2',
+      [tenantId, repoId, change.repo, change.private, projectOf(change.repo)],
+    )
+  }
+
+  /** Removes repos by their GitHub id, which stays when a repo changes its name or owner. */
+  async removeRepoIds(tenantId: string, repoIds: number[]): Promise<void> {
+    if (repoIds.length === 0) return
+    await this.#db.query(
+      'delete from tenant_repos where tenant_id = $1 and repo_id = any($2::bigint[])',
+      [tenantId, repoIds],
+    )
   }
 
   async removeRepos(tenantId: string, repos: string[]): Promise<void> {
@@ -286,6 +333,18 @@ export class TenantStore {
   }
 
   // ---- webhook deliveries ----
+
+  /** Forgets a delivery that failed, so that GitHub can send it again. */
+  async forgetDelivery(id: string): Promise<void> {
+    await this.#db.query('delete from webhook_deliveries where id = $1', [id])
+  }
+
+  /** Deletes the records of the deliveries from before `before`. */
+  async purgeDeliveries(before: Date): Promise<void> {
+    await this.#db.query('delete from webhook_deliveries where received_at < $1', [
+      before.toISOString(),
+    ])
+  }
 
   /** Records a delivery of GitHub. False when the server had it already (a resend). */
   async firstDelivery(id: string, event: string): Promise<boolean> {

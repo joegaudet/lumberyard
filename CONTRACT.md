@@ -99,6 +99,8 @@ lower case. The slug is the URL segment and the room prefix.
 - An install of the Lumberyard GitHub App makes an installed tenant, with the id
   `gh-<account id>`. A user has a role in it: `owner`, `editor` or `member`. Its pages are public
   only when the owner leaves them public and each repo of the install is public.
+- An install on the account whose slug is `KB_TENANT` goes to the configured tenant. It keeps
+  its id and its data, and an uninstall leaves it active.
 - An unknown, suspended or uninstalled tenant answers 404. So does a private tenant to a user
   with no role in it.
 
@@ -108,6 +110,30 @@ lower case. The slug is the URL segment and the room prefix.
 | `member`          | yes         | yes                                             | yes     | no                    |
 | none, signed in   | when public | with `KB_PUBLIC_COMMENTS=1` (configured tenant) | no      | no                    |
 | nobody            | when public | no                                              | no      | no                    |
+
+## The GitHub App webhook
+
+`POST /api/github/webhook` takes the deliveries of the Lumberyard GitHub App (ADR-0003). The
+server checks `X-Hub-Signature-256` with `GITHUB_APP_WEBHOOK_SECRET` and answers 401 when it is
+wrong. With no secret, the route answers 503. The server keeps the id of each delivery
+(`X-GitHub-Delivery`), so a resend changes nothing and gets `{ "status": "resent" }`. A payload
+with missing fields gets 422, and the server forgets its id, so GitHub can send it again.
+
+| Event                       | Action                                          | Change                                                                                                       |
+| --------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `installation`              | `created`                                       | Makes the tenant, or takes back an uninstalled one with its data. Sets its repos. The sender is its `owner`. |
+| `installation`              | `deleted`                                       | The tenant is `uninstalled`. Its data stays for 30 days, then the purge deletes it.                          |
+| `installation`              | `suspend`, `unsuspend`                          | The tenant is `suspended`, or `active` again.                                                                |
+| `installation_repositories` | `added`, `removed`                              | Adds or removes repos (by repo id).                                                                          |
+| `installation_target`       | `renamed`                                       | The new login is the new slug. The old slug answers 404.                                                     |
+| `repository`                | `renamed`, `edited`, `privatized`, `publicized` | Changes the name or the visibility of the repo.                                                              |
+| `repository`                | `deleted`, `transferred`                        | Removes the repo.                                                                                            |
+| `ping`                      |                                                 | `{ "status": "pong" }`.                                                                                      |
+
+Each other event gets `{ "status": "ignored" }`. The app subscribes to the `Repository` events.
+GitHub sends the `installation` and `installation_repositories` events with no subscription. The
+purge runs at the start and each `KB_PURGE_SECONDS` (default one day). It also deletes the ids of
+the deliveries after 30 days.
 
 ## Identity and sign-in
 
@@ -144,6 +170,7 @@ routes of the configured tenant. The base of a page of a tenant is `/api/orgs/<s
 | `GET /api/documents/<id>`                                                                      | JSON:API: one `document`. It also reads the state of an open pull request.                                                                                                                                                                              |
 | `POST /api/documents/<id>/publish`                                                             | Starts the publish of a note. 202 with the `document`.                                                                                                                                                                                                  |
 | `GET /api/flags`                                                                               | `{ "kb.comments": true, "kb.editing": false }` for the current user (Benchdog).                                                                                                                                                                         |
+| `POST /api/github/webhook`                                                                     | The webhook of the Lumberyard GitHub App. See "The GitHub App webhook".                                                                                                                                                                                 |
 | `GET /auth/github`, `GET /auth/github/callback`, `POST /auth/logout`, `POST /auth/dev`         | Sign-in.                                                                                                                                                                                                                                                |
 | `/dovetail/ws`, `/dovetail/sse`, `/dovetail/notifications`, `/dovetail/notifications/read-all` | `dovetailRoutes` of `@dovetail-ts/server`.                                                                                                                                                                                                              |
 | everything else                                                                                | The built app (`app/dist`), with `index.html` for each app route.                                                                                                                                                                                       |

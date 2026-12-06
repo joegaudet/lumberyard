@@ -1,0 +1,334 @@
+// The webhook of the Lumberyard GitHub App (PRD WI-2): the signature, the installs, the repos,
+// the resends and the purge of an uninstalled tenant.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { after, before, beforeEach, describe, it } from 'node:test'
+import type { Kb } from '../src/app.ts'
+import { createKb } from '../src/app.ts'
+import type { Config } from '../src/config.ts'
+import type { Db } from '../src/db.ts'
+import type { KbUser } from '../src/types.ts'
+import { PURGE_DAYS, signatureOf, verifySignature } from '../src/webhook.ts'
+import { testDb } from './helpers.ts'
+import { WEBHOOK_SECRET, sessionOf, testKb } from './kb.ts'
+import { ANA, PRD_HASH, anchorOf } from './world.ts'
+
+const ORIGIN = 'http://kb.test'
+const ACCOUNT = { id: 9001, login: 'Acme-Labs', type: 'Organization' }
+const INSTALLATION = { id: 501, account: ACCOUNT }
+const DANA: KbUser = {
+  id: 'gh:777',
+  login: 'dana',
+  name: 'dana',
+  avatarUrl: 'https://avatars.example/dana',
+}
+const SENDER = { id: 777, login: 'dana', avatar_url: DANA.avatarUrl }
+const WIDGETS = { id: 11, name: 'widgets', full_name: 'Acme-Labs/widgets', private: false }
+const GEARS = { id: 12, name: 'gears', full_name: 'Acme-Labs/gears', private: true }
+
+let db: Db
+let kb: Kb
+let config: Config
+
+before(async () => {
+  db = await testDb()
+})
+
+after(async () => {
+  await db.close()
+})
+
+beforeEach(async () => {
+  ;({ kb, config } = await testKb(db))
+})
+
+interface Delivery {
+  id?: string
+  secret?: string
+  signature?: string | null
+}
+
+/** A delivery of GitHub, signed with the secret of the test server. */
+async function deliver(event: string, payload: unknown, options: Delivery = {}) {
+  const body = JSON.stringify(payload)
+  const headers = new Headers({
+    'content-type': 'application/json',
+    'x-github-event': event,
+    'x-github-delivery': options.id ?? randomUUID(),
+  })
+  const signature =
+    options.signature === undefined
+      ? signatureOf(options.secret ?? WEBHOOK_SECRET, body)
+      : options.signature
+  if (signature !== null) headers.set('x-hub-signature-256', signature)
+  const response = await kb.app.request(`${ORIGIN}/api/github/webhook`, {
+    method: 'POST',
+    headers,
+    body,
+  })
+  const answer = (await response.json()) as { status?: string; errors?: { detail?: string }[] }
+  return { code: response.status, ...answer }
+}
+
+const created = (repositories = [WIDGETS], installation: object = INSTALLATION) => ({
+  action: 'created',
+  installation,
+  repositories,
+  sender: SENDER,
+})
+
+const get = (path: string, user: KbUser | null = null) =>
+  kb.app.request(`${ORIGIN}${path}`, { headers: user ? { cookie: sessionOf(user) } : {} })
+
+const statusOf = async (path: string, user: KbUser | null = null) => (await get(path, user)).status
+
+describe('the signature of a delivery', () => {
+  it('is the HMAC SHA-256 of the body, checked in constant time', () => {
+    const header = signatureOf('s', '{"a":1}')
+    assert.match(header, /^sha256=[0-9a-f]{64}$/)
+    assert.equal(verifySignature('s', '{"a":1}', header), true)
+    assert.equal(verifySignature('s', '{"a":2}', header), false)
+    assert.equal(verifySignature('t', '{"a":1}', header), false)
+    assert.equal(verifySignature('s', '{"a":1}', undefined), false)
+    assert.equal(verifySignature('s', '{"a":1}', 'sha256=00'), false)
+  })
+
+  it('refuses a bad or a missing signature, and keeps nothing', async () => {
+    assert.equal((await deliver('installation', created(), { secret: 'another' })).code, 401)
+    assert.equal((await deliver('installation', created(), { signature: null })).code, 401)
+    assert.deepEqual(
+      (await kb.tenants.store.list()).map(t => t.slug),
+      ['ember-workbench'],
+    )
+  })
+
+  it('answers 503 when the server has no webhook secret', async () => {
+    ;({ kb } = await testKb(db, { GITHUB_APP_WEBHOOK_SECRET: '' }))
+    assert.equal((await deliver('ping', { zen: 'x' })).code, 503)
+  })
+})
+
+describe('the installs', () => {
+  it('makes a tenant on an install, with its repos, and the person who installs it owns it', async () => {
+    assert.deepEqual(await deliver('installation', created([WIDGETS, GEARS])), {
+      code: 200,
+      status: 'installed',
+    })
+    const store = kb.tenants.store
+    const acme = await store.bySlug('acme-labs')
+    assert.ok(acme)
+    assert.deepEqual(
+      [acme.id, acme.account, acme.accountType, acme.installationId, acme.state, acme.kind],
+      ['gh-9001', 'Acme-Labs', 'Organization', 501, 'active', 'installed'],
+    )
+    assert.deepEqual(await store.repos(acme.id), [
+      { repo: 'Acme-Labs/gears', repoId: 12, private: true, project: 'gears' },
+      { repo: 'Acme-Labs/widgets', repoId: 11, private: false, project: 'widgets' },
+    ])
+    assert.equal((await store.membership(acme.id, DANA.id))?.role, 'owner')
+    assert.deepEqual(await kb.repos.user(DANA.id), DANA)
+    assert.equal(await statusOf('/api/orgs/acme-labs/index', DANA), 200)
+    assert.equal(
+      await statusOf('/api/orgs/acme-labs/index'),
+      404,
+      'a private repo keeps the pages private',
+    )
+  })
+
+  it('counts each delivery once', async () => {
+    const first = randomUUID()
+    await deliver('installation', created(), { id: first })
+    await deliver('installation', { action: 'deleted', installation: INSTALLATION, sender: SENDER })
+    assert.deepEqual(await deliver('installation', created(), { id: first }), {
+      code: 200,
+      status: 'resent',
+    })
+    assert.equal((await kb.tenants.store.bySlug('acme-labs'))?.state, 'uninstalled')
+  })
+
+  it('closes a suspended tenant, and opens it again', async () => {
+    await deliver('installation', created())
+    assert.equal(await statusOf('/api/orgs/acme-labs/index', DANA), 200)
+    const suspend = await deliver('installation', { action: 'suspend', installation: INSTALLATION })
+    assert.equal(suspend.status, 'suspended')
+    assert.equal(await statusOf('/api/orgs/acme-labs/index', DANA), 404)
+    await deliver('installation', { action: 'unsuspend', installation: INSTALLATION })
+    assert.equal(await statusOf('/api/orgs/acme-labs/index', DANA), 200)
+  })
+
+  it(`keeps the data of an uninstalled tenant for ${PURGE_DAYS} days, for a new install`, async () => {
+    await deliver('installation', created())
+    const context = await kb.tenants.get('acme-labs')
+    assert.ok(context)
+    const id = randomUUID()
+    await context.repos.insertThread({
+      id,
+      page: 'p',
+      anchor: anchorOf('x'),
+      state: 'open',
+      anchorLost: false,
+      checkedHash: PRD_HASH,
+      authorId: ANA.id,
+      resolvedById: null,
+      createdAt: new Date().toISOString(),
+      resolvedAt: null,
+    })
+    const gone = await deliver('installation', { action: 'deleted', installation: INSTALLATION })
+    assert.equal(gone.status, 'uninstalled')
+    assert.equal(await statusOf('/api/orgs/acme-labs/index', DANA), 404)
+    const acme = await kb.tenants.store.bySlug('acme-labs')
+    assert.ok(acme?.uninstalledAt)
+
+    await deliver('installation', created([WIDGETS], { id: 502, account: ACCOUNT }))
+    const back = await kb.tenants.get('acme-labs')
+    assert.ok(back)
+    assert.equal(back.tenant.installationId, 502)
+    assert.equal((await back.repos.thread(id))?.id, id, 'the new install has the data again')
+  })
+
+  it(`deletes the data of a tenant that is uninstalled for ${PURGE_DAYS} days`, async () => {
+    await deliver('installation', created())
+    await deliver('installation', { action: 'deleted', installation: INSTALLATION })
+    const store = kb.tenants.store
+    const cutoff = new Date(Date.now() - PURGE_DAYS * 86_400_000)
+    assert.deepEqual(await store.purge(cutoff), [], 'not yet')
+    await db.query(
+      `update tenants set uninstalled_at = now() - interval '31 days' where id = 'gh-9001'`,
+    )
+    await db.query(`update webhook_deliveries set received_at = now() - interval '31 days'`)
+    // A new server purges at its start, then each KB_PURGE_SECONDS.
+    const next = await createKb({ config: { ...config, purgeSeconds: 86400 }, db, log: () => {} })
+    try {
+      assert.equal(await store.byId('gh-9001'), null)
+      assert.equal(await store.repos('gh-9001').then(r => r.length), 0)
+      const { rows } = await db.query<{ n: number }>(
+        'select count(*)::int as n from webhook_deliveries',
+      )
+      assert.equal(rows[0]?.n, 0)
+    } finally {
+      await next.close()
+    }
+  })
+
+  it('answers 422 for a payload with no installation, and a resend of the delivery runs', async () => {
+    const id = randomUUID()
+    const bad = await deliver('installation', { action: 'created', sender: SENDER }, { id })
+    assert.equal(bad.code, 422)
+    assert.equal((await deliver('installation', created(), { id })).status, 'installed')
+  })
+
+  it('answers pong to a ping, and ignores the other events', async () => {
+    assert.equal((await deliver('ping', { zen: 'Keep it logically awesome.' })).status, 'pong')
+    assert.equal((await deliver('star', { action: 'created' })).status, 'ignored')
+    assert.equal(
+      (
+        await deliver('installation', {
+          action: 'deleted',
+          installation: { id: 999, account: ACCOUNT },
+        })
+      ).status,
+      'ignored',
+      'an install that the server does not know',
+    )
+  })
+})
+
+describe('the repos of an install', () => {
+  it('adds and removes repos, and the pages are public only when each repo is public', async () => {
+    await deliver('installation', created([WIDGETS]))
+    assert.equal(await statusOf('/api/orgs/acme-labs/index'), 200)
+    const added = await deliver('installation_repositories', {
+      action: 'added',
+      installation: INSTALLATION,
+      repositories_added: [GEARS],
+      repositories_removed: [],
+    })
+    assert.equal(added.status, 'repos')
+    assert.equal(await statusOf('/api/orgs/acme-labs/index'), 404)
+    await deliver('installation_repositories', {
+      action: 'removed',
+      installation: INSTALLATION,
+      repositories_added: [],
+      repositories_removed: [{ id: 12, name: 'gears', full_name: 'Acme-Labs/gears' }],
+    })
+    assert.equal(await statusOf('/api/orgs/acme-labs/index'), 200)
+  })
+
+  it('follows a repo that changes its visibility, its name or its owner', async () => {
+    await deliver('installation', created([WIDGETS, { ...GEARS, private: false }]))
+    const store = kb.tenants.store
+    const repo = (change: object) => ({
+      installation: { id: 501 },
+      repository: { ...WIDGETS, ...change },
+    })
+    await deliver('repository', { action: 'privatized', ...repo({ private: true }) })
+    assert.equal(await statusOf('/api/orgs/acme-labs/index'), 404)
+    await deliver('repository', { action: 'publicized', ...repo({ private: false }) })
+    assert.equal(await statusOf('/api/orgs/acme-labs/index'), 200)
+    await deliver('repository', {
+      action: 'renamed',
+      ...repo({ full_name: 'Acme-Labs/sprockets' }),
+    })
+    assert.deepEqual(
+      (await store.repos('gh-9001')).map(r => [r.repo, r.project]),
+      [
+        ['Acme-Labs/gears', 'gears'],
+        ['Acme-Labs/sprockets', 'sprockets'],
+      ],
+    )
+    await deliver('repository', {
+      action: 'transferred',
+      ...repo({ full_name: 'Other/sprockets' }),
+    })
+    assert.deepEqual(
+      (await store.repos('gh-9001')).map(r => r.repo),
+      ['Acme-Labs/gears'],
+    )
+  })
+
+  it('makes the tenant when the repos come before the install', async () => {
+    const result = await deliver('installation_repositories', {
+      action: 'added',
+      installation: INSTALLATION,
+      repositories_added: [WIDGETS],
+      repositories_removed: [],
+    })
+    assert.equal(result.status, 'repos')
+    assert.equal((await kb.tenants.store.bySlug('acme-labs'))?.state, 'active')
+  })
+})
+
+describe('the account of an install', () => {
+  it('gives the tenant the new login of a renamed account', async () => {
+    await deliver('installation', created())
+    assert.equal(await statusOf('/api/orgs/acme-labs/index', DANA), 200)
+    const renamed = await deliver('installation_target', {
+      action: 'renamed',
+      account: { ...ACCOUNT, login: 'Acme-Works' },
+      changes: { login: { from: 'Acme-Labs' } },
+      installation: { id: 501 },
+      target_type: 'Organization',
+    })
+    assert.equal(renamed.status, 'renamed')
+    assert.equal((await kb.tenants.store.bySlug('acme-works'))?.id, 'gh-9001')
+    assert.equal(await statusOf('/api/orgs/acme-labs/index', DANA), 404)
+    assert.equal(await statusOf('/api/orgs/acme-works/index', DANA), 200)
+  })
+
+  it('gives an install on the account of the configured tenant to that tenant', async () => {
+    const account = { id: 4242, login: 'Ember-Workbench', type: 'Organization' }
+    const install = { id: 600, account }
+    await deliver('installation', created([WIDGETS], install))
+    const store = kb.tenants.store
+    assert.deepEqual(
+      (await store.list()).map(t => [t.id, t.kind, t.installationId]),
+      [['ember-workbench', 'configured', 600]],
+    )
+    assert.equal(await statusOf('/api/index'), 200)
+    const gone = await deliver('installation', { action: 'deleted', installation: install })
+    assert.equal(gone.status, 'uninstalled')
+    const configured = await store.byId('ember-workbench')
+    assert.deepEqual([configured?.state, configured?.installationId], ['active', null])
+    assert.equal(await statusOf('/api/index'), 200, 'the configured tenant stays')
+  })
+})
