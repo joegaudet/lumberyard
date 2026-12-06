@@ -82,7 +82,10 @@ server reads it from `KB_INDEX` (a path or a URL).
 - Reading the comments needs an editor too, unless `KB_PUBLIC_COMMENTS=1`. The pages and the
   index are public, as on the static site.
 - `KB_DEV_LOGIN=1` adds `POST /auth/dev` with `{ "login": "…" }`, for local runs and tests. Never
-  set it in production.
+  set it in production. The id of a dev user is `gh:dev-<login>`.
+- An agent reads with a token: `KB_API_TOKENS` is a comma list of `<name>:<sha256 of the token>`.
+  `Authorization: Bearer <token>` gives read access to `GET /api/threads` and `GET /api/documents`
+  as the user `agent:<name>`. A token never writes and never opens Dovetail.
 - The session is a signed, HTTP-only, `SameSite=Lax` cookie (`KB_SECRET`). The Dovetail client
   gets a short-lived token from `GET /api/token`; `authenticate` checks it.
 - `people.json` (path in `KB_PEOPLE`) maps the owner names of the Skillsaw pages to GitHub
@@ -93,11 +96,13 @@ server reads it from `KB_INDEX` (a path or a URL).
 | Route | Answer |
 |---|---|
 | `GET /api/index` | `index.json`. |
-| `GET /api/pages/<page id>` | The HTML of the page, from its `url`. Only the hosts of the URLs in the index. A local `url` is read from the disk, next to `index.json`. Cached by `sha256`. |
+| `GET /api/pages/<page id>` | The HTML of the page, from its `url`, with a `<base href>` so that its relative files load. Only the hosts of the URLs in the index. A local `url` is read from the disk, in `KB_PAGES_ROOT` (default: the folder of `index.json`). Cached by `sha256`. |
+| `GET /api/files/<page id>/<path>` | A file in the folder of a local page (the `<base href>` of a local page). |
 | `GET /api/me` | `{ data: user }`, or 401. |
 | `GET /api/token` | `{ token, expiresAt }` for the Dovetail client, or 401. |
 | `GET /api/threads?page=<page id>&state=open` | JSON:API: `comment-thread` records, with their `comment` records and users in `included`. `page` and `state` are optional. Agents use this route too. |
 | `GET /api/documents` | JSON:API: the `document` records. |
+| `GET /api/documents/<id>` | JSON:API: one `document`. It also reads the state of an open pull request. |
 | `POST /api/documents/<id>/publish` | Starts the publish of a note. 202 with the `document`. |
 | `GET /api/flags` | `{ "kb.comments": true, "kb.editing": false }` for the current user (Benchdog). |
 | `GET /auth/github`, `GET /auth/github/callback`, `POST /auth/logout`, `POST /auth/dev` | Sign-in. |
@@ -129,8 +134,9 @@ record. The server also feeds the record to `kb` when the table says so.
 | Attribute | Type | Rule |
 |---|---|---|
 | `page` | page id | Must be the page of the room. Fixed after create. |
-| `anchor` | `Anchor` | Fixed after create, except that the server can set `state: 'outdated'`. |
-| `state` | `'open' \| 'resolved' \| 'outdated'` | An editor can resolve and reopen. |
+| `anchor` | `Anchor` | Fixed after create. |
+| `state` | `'open' \| 'resolved' \| 'outdated'` | An editor can resolve and reopen. The server sets `outdated` when the text of an open thread is gone, and `open` again when the text comes back. To reopen a thread whose text is gone gives `outdated`. |
+| `anchorLost` | boolean | Set by the server: the text of the anchor is not in the page. |
 | `createdAt`, `resolvedAt` | ISO time | Set by the server. |
 
 Relationships: `author` (`user`, set by the server), `resolvedBy` (`user`, set by the server).
@@ -144,7 +150,12 @@ The text of a section is its `textContent` with each run of whitespace changed t
 trimmed. The text of the whole page is the same for `main`. The client and the server use this
 same rule, so an anchor that the client makes is found again by the server. To find an anchor,
 look for `prefix + exact + suffix` first, then for `exact` alone; when `exact` occurs more than
-once, take the occurrence whose prefix and suffix match the most characters. `pageHash` is the `sha256` of the
+once, take the occurrence whose prefix and suffix match the most characters.
+
+Use the HTML that `/api/pages` sends, not the live page: the Skillsaw runtime and Mermaid change
+the live page. The client parses the HTML with `DOMParser`, finds the selected text in the
+section text of that HTML, and takes `prefix` and `suffix` from it. When the selected text is not
+in that HTML (for example the label of a diagram), the client makes no anchor. `pageHash` is the `sha256` of the
 page in the index when the thread was made. When the hash of a page changes and `exact` is not in
 its section any more, the thread state is `outdated`. It stays on its section.
 
@@ -219,10 +230,12 @@ tables. The memory stores of Dovetail are for tests only.
    `#changelog`, and `<meta name="note:source" content="kb:doc:<id>">`.
 3. Write `docs/notes/<yyyy-mm-dd>-<slug>/index.html` on a new branch of the repo of the project,
    and open a pull request (GitHub REST, `GITHUB_TOKEN`). The publish state is `open`, then
-   `merged` or `failed`.
-4. On the next publish, the server compares the file on the base branch with the `hash` of the
-   last publish. When they differ, it stops with `failed` and says why, so it never writes over a
-   change in git.
+   `merged` or `failed`. For the project `workbench`, the repo is `KB_WORKBENCH_REPO` and
+   `KB_WORKBENCH_DIR` goes before `docs/`.
+4. The server never writes over a change in git. When a pull request of the note is open, a new
+   publish writes to its branch, and stops with `failed` when the file on that branch is not the
+   last file that it wrote. Else, it compares the file on the base branch with the `hash` of the
+   last merged publish, and stops with `failed` when they differ.
 
 Until Skillsaw has the `note` kind on npm, `skillsaw tree` does not find `docs/notes/`. The pull
 request says so.
