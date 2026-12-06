@@ -1,0 +1,67 @@
+// The team of the page, and a menu with the teams of the user and the link that adds a team (the
+// install of the Lumberyard GitHub App). A change of team loads the app again: one load shows one
+// team.
+import Component from '@glimmer/component'
+import { service } from '@ember/service'
+import { fn } from '@ember/helper'
+import { Button, DropdownMenu } from '@ember-joinery/ember'
+import { currentOrg } from 'kb/lib/org'
+import type ApiService from 'kb/services/api'
+import type KbService from 'kb/services/kb'
+import type SessionService from 'kb/services/session'
+
+const ROLE: Record<string, string> = { owner: 'Owner', editor: 'Editor', member: 'Member' }
+
+export default class TeamMenu extends Component {
+  @service declare api: ApiService
+  @service declare kb: KbService
+  @service declare session: SessionService
+
+  get org(): string {
+    return currentOrg()
+  }
+
+  /** The name of the current team: its name in the list of the user, or its slug. */
+  get name(): string {
+    return this.session.team?.name ?? this.org
+  }
+
+  isCurrent = (org: string): boolean => org === this.org
+
+  roleOf = (role: string | null): string => (role ? (ROLE[role] ?? role) : 'Reader')
+
+  open = (org: string): void => {
+    if (org !== this.org) this.api.reload(`/${encodeURIComponent(org)}`)
+  }
+
+  install = (): void => {
+    if (this.session.installUrl) this.api.reload(this.session.installUrl)
+  }
+
+  <template>
+    <DropdownMenu @name='team' as |m|>
+      <Button @variant='ghost' @size='sm' class='kb-team' data-test-team-menu {{m.trigger}}>
+        <span data-test-team-name>{{this.name}}</span>
+        <span aria-hidden='true'>▾</span>
+      </Button>
+      <m.Content class='kb-team-list' data-test-team-list>
+        <m.Label>Your teams</m.Label>
+        {{#each this.session.teams as |team|}}
+          <m.Item
+            @onSelect={{fn this.open team.org}}
+            class='kb-team-item'
+            aria-current={{if (this.isCurrent team.org) 'true'}}
+            data-test-team={{team.org}}
+          >
+            {{team.name}}
+            <span class='kb-muted' data-test-team-role>{{this.roleOf team.role}}</span>
+          </m.Item>
+        {{/each}}
+        {{#if this.session.installUrl}}
+          <m.Separator />
+          <m.Item @onSelect={{this.install}} data-test-team-install>Add a team…</m.Item>
+        {{/if}}
+      </m.Content>
+    </DropdownMenu>
+  </template>
+}

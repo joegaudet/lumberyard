@@ -65,8 +65,9 @@ export default class ThreadCard extends Component<ThreadCardSignature> {
     return this.args.thread.state?.isResolved ?? false
   }
 
+  /** Each role of the team can write a comment, and resolve or reopen a thread. */
   get canWrite(): boolean {
-    return this.session.signedIn
+    return this.session.canComment
   }
 
   get isViewing(): boolean {

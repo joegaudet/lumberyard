@@ -130,7 +130,9 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   /** The tenants of a user, with the role in each, for `/api/me`. */
   async function tenantsOf(
     user: KbUser,
-  ): Promise<{ org: string; name: string; role: string | null; kind: string }[]> {
+  ): Promise<
+    { org: string; name: string; role: string | null; kind: string; publicComments: boolean }[]
+  > {
     const configured = access.grant(user)
     const list = [
       {
@@ -138,11 +140,18 @@ export async function createKb(options: KbOptions): Promise<Kb> {
         name: home.index.index.name,
         role: configured.role as string | null,
         kind: 'configured',
+        publicComments: configured.publicComments,
       },
     ]
     for (const m of await store.memberships(user.id)) {
       if (m.tenant.kind === 'configured') continue
-      list.push({ org: m.tenant.slug, name: m.tenant.account, role: m.role, kind: 'installed' })
+      list.push({
+        org: m.tenant.slug,
+        name: m.tenant.account,
+        role: m.role,
+        kind: 'installed',
+        publicComments: false,
+      })
     }
     return list
   }

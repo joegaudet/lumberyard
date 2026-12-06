@@ -26,11 +26,22 @@ import type {
 import { CONTEXT, MAX_EXACT, isLost, pageText } from 'kb/lib/anchor'
 import type { Anchor } from 'kb/lib/anchor'
 import type { KbIndex } from 'kb/lib/kb-index'
+import { DEFAULT_ORG, setOrg } from 'kb/lib/org'
 import { docRoom, innerRoom, kbRoom, pageRoom } from 'kb/lib/records'
-import type { KbUser } from 'kb/services/session'
+import type { KbUser, Role, Team } from 'kb/services/session'
 import { ANA, PAGE_TEXT, PEOPLE, USERS, fixtureIndex, pageHtml } from './fixtures.ts'
 
 export type FlagKey = 'kb.comments' | 'kb.editing'
+
+/** A team of the GitHub App (an installed tenant). It has no pages and no records. */
+export interface FakeTeam {
+  org: string
+  name: string
+  /** The role of each login in the team. */
+  roles: Record<string, Role>
+  /** True when each person can read its (empty) index. Default false: a private team. */
+  public?: boolean
+}
 
 export interface FakeBackendOptions {
   /** The index. Default: the fixture index. */
@@ -41,8 +52,16 @@ export interface FakeBackendOptions {
   me?: KbUser | null
   /** The flags of `GET /api/flags`. Default: both on. */
   flags?: Partial<Record<FlagKey, boolean>>
-  /** The logins that can write. Default: each user. */
+  /** The slug of the configured team (`KB_TENANT`). Default `ember-workbench`. */
+  org?: string
+  /** The logins that are editors of the configured team. Default: each user. */
   editors?: string[]
+  /** The logins that are members of the configured team. Default: none. */
+  members?: string[]
+  /** The other teams (installs of the GitHub App). Default: none. */
+  teams?: FakeTeam[]
+  /** The link that installs the GitHub App (`meta.install`). Default: a link; null for none. */
+  install?: string | null
   /** True when `POST /auth/dev` is there (`KB_DEV_LOGIN=1`). Default true. */
   devLogin?: boolean
   /** The time in ms of each HTTP answer. Default 0. */
@@ -75,6 +94,16 @@ const STATUSES = ['draft', 'in-review', 'current', 'superseded']
 const THREAD_STATES = ['open', 'resolved', 'outdated']
 
 let runs = 0
+
+/** The index of a team with no pages. */
+const EMPTY_INDEX: KbIndex = {
+  version: 1,
+  name: '',
+  url: null,
+  changed: '2026-12-06',
+  projects: [],
+  pages: [],
+}
 
 function reject(status: number, detail: string): WriteResult {
   const errors: JsonApiError[] = [{ status: String(status), title: detail, detail }]
@@ -109,7 +138,11 @@ export class FakeBackend {
   readonly users: KbUser[]
   me: KbUser | null
   flags: Record<FlagKey, boolean>
+  readonly org: string
   editors: Set<string>
+  members: Set<string>
+  teams: FakeTeam[]
+  install: string | null
   devLogin: boolean
   latency: number
   readonly name: string
@@ -140,7 +173,16 @@ export class FakeBackend {
     this.users = [...(options.users ?? USERS)]
     this.me = options.me === undefined ? ANA : options.me
     this.flags = { 'kb.comments': true, 'kb.editing': true, ...options.flags }
+    this.org = options.org ?? DEFAULT_ORG
     this.editors = new Set(options.editors ?? this.users.map(user => user.login))
+    this.members = new Set(options.members ?? [])
+    this.teams = [...(options.teams ?? [])]
+    this.install =
+      options.install === undefined
+        ? 'https://github.com/apps/lumberyard/installations/new'
+        : options.install
+    // Each test starts in the configured team: the rooms of the seeds are of that team.
+    setOrg(this.org)
     this.devLogin = options.devLogin ?? true
     this.latency = options.latency ?? 0
     this.name = options.name ?? `kb-fake-${Date.now()}-${++runs}`
@@ -255,20 +297,26 @@ export class FakeBackend {
     if (this.latency) await new Promise(resolve => setTimeout(resolve, this.latency))
     const path = url.pathname
     const me = this.me
-    if (method === 'GET' && path === '/api/index') return json(this.index)
-    if (method === 'GET' && path.startsWith('/api/pages/')) {
-      const html = this.html(decodeURIComponent(path.slice('/api/pages/'.length)))
-      if (html === null) return error(404, 'Not found.')
-      return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+    // The routes of a team: `/api/orgs/<org>/...` (CONTRACT.md, "HTTP routes").
+    const scoped = /^\/api\/orgs\/([^/]+)(\/.*)$/.exec(path)
+    if (scoped?.[1] && scoped[2]) {
+      let org: string
+      try {
+        org = decodeURIComponent(scoped[1])
+      } catch {
+        return error(404, 'Not found.')
+      }
+      return this.#teamFetch(org, scoped[2], method, url)
     }
     if (method === 'GET' && path === '/api/me') {
       if (!me) return error(401, 'Sign in.')
-      const role = this.editors.has(me.login) ? 'editor' : null
+      const role = this.roleIn(this.org, me)
       return json({
         data: this.userResource(me),
         meta: {
-          editor: role !== null,
-          tenants: [{ org: 'ember-workbench', name: 'Ember Workbench', role, kind: 'configured' }],
+          editor: role === 'owner' || role === 'editor',
+          tenants: this.teamsOf(me),
+          install: this.install,
         },
       })
     }
@@ -279,29 +327,6 @@ export class FakeBackend {
         expiresAt: new Date(Date.now() + 600_000).toISOString(),
       })
     }
-    if (method === 'GET' && path === '/api/flags') {
-      return json({
-        'kb.comments': this.flags['kb.comments'],
-        'kb.editing': this.flags['kb.editing'],
-      })
-    }
-    if (method === 'GET' && path === '/api/threads') {
-      if (!me || !this.editors.has(me.login))
-        return error(me ? 403 : 401, 'Only an editor reads the comments.')
-      return json(this.threadsDocument(url.searchParams.get('page'), url.searchParams.get('state')))
-    }
-    if (method === 'GET' && path === '/api/documents') {
-      if (!me) return error(401, 'Sign in.')
-      return json(this.documentsDocument())
-    }
-    const one = /^\/api\/documents\/([^/]+)$/.exec(path)
-    if (method === 'GET' && one?.[1]) {
-      if (!me) return error(401, 'Sign in.')
-      const note = this.get('document', decodeURIComponent(one[1]))
-      return note ? json({ data: note, included: this.#usersOf([note]) }) : error(404, 'Not found.')
-    }
-    const publish = /^\/api\/documents\/([^/]+)\/publish$/.exec(path)
-    if (method === 'POST' && publish?.[1]) return this.#publish(decodeURIComponent(publish[1]))
     if (method === 'POST' && path === '/auth/dev') {
       if (!this.devLogin) return error(404, 'Not found.')
       const body = JSON.parse(typeof init.body === 'string' ? init.body : '{}') as {
@@ -336,6 +361,96 @@ export class FakeBackend {
       return json({ data: page.data, meta: { next: page.next, unread } })
     }
     return error(404, `The fake server has no route ${method} ${path}.`)
+  }
+
+  // ---------- teams ----------
+
+  /** The role of a user in a team, or null. */
+  roleIn(org: string, user: KbUser | null): Role | null {
+    if (!user) return null
+    if (org === this.org) {
+      if (this.editors.has(user.login)) return 'editor'
+      return this.members.has(user.login) ? 'member' : null
+    }
+    return this.teams.find(team => team.org === org)?.roles[user.login] ?? null
+  }
+
+  /** The teams of `GET /api/me`: the configured team, and each team where the user has a role. */
+  teamsOf(user: KbUser): Team[] {
+    const teams: Team[] = [
+      {
+        org: this.org,
+        name: this.index.name,
+        role: this.roleIn(this.org, user),
+        kind: 'configured',
+        publicComments: false,
+      },
+    ]
+    for (const team of this.teams) {
+      const role = this.roleIn(team.org, user)
+      if (role)
+        teams.push({
+          org: team.org,
+          name: team.name,
+          role,
+          kind: 'installed',
+          publicComments: false,
+        })
+    }
+    return teams
+  }
+
+  /**
+   * The routes of a team. The configured team has the pages and the records. Another team has no
+   * pages and no records. A private team is not there (404) for a person with no role in it.
+   */
+  async #teamFetch(org: string, rest: string, method: string, url: URL): Promise<Response> {
+    const me = this.me
+    const role = this.roleIn(org, me)
+    const home = org === this.org
+    const team = this.teams.find(t => t.org === org)
+    if (!home && (!team || (!team.public && role === null))) return error(404, 'Not found.')
+    if (method === 'GET' && rest === '/index')
+      return json(home ? this.index : { ...EMPTY_INDEX, name: team?.name ?? org })
+    if (method === 'GET' && rest.startsWith('/pages/')) {
+      const html = home ? this.html(decodeURIComponent(rest.slice('/pages/'.length))) : null
+      if (html === null) return error(404, 'Not found.')
+      return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+    }
+    if (method === 'GET' && rest === '/flags') {
+      return json({
+        'kb.comments': this.flags['kb.comments'],
+        'kb.editing': this.flags['kb.editing'],
+      })
+    }
+    // The comments and the notes: for the people of the team.
+    const read = (): Response | null =>
+      !me ? error(401, 'Sign in.') : role === null ? error(403, 'Only the team reads them.') : null
+    if (method === 'GET' && rest === '/threads') {
+      const refused = read()
+      if (refused) return refused
+      if (!home) return json({ data: [], included: [] })
+      return json(this.threadsDocument(url.searchParams.get('page'), url.searchParams.get('state')))
+    }
+    if (method === 'GET' && rest === '/documents') {
+      const refused = read()
+      if (refused) return refused
+      return json(home ? this.documentsDocument() : { data: [], included: [] })
+    }
+    const one = /^\/documents\/([^/]+)$/.exec(rest)
+    if (method === 'GET' && one?.[1]) {
+      const refused = read()
+      if (refused) return refused
+      const note = home ? this.get('document', decodeURIComponent(one[1])) : undefined
+      return note ? json({ data: note, included: this.#usersOf([note]) }) : error(404, 'Not found.')
+    }
+    const publish = /^\/documents\/([^/]+)\/publish$/.exec(rest)
+    if (method === 'POST' && publish?.[1]) {
+      if (!me) return error(401, 'Sign in.')
+      if (role !== 'owner' && role !== 'editor') return error(403, 'Only an editor can publish.')
+      return this.#publish(decodeURIComponent(publish[1]))
+    }
+    return error(404, `The fake server has no route ${method} ${url.pathname}.`)
   }
 
   // ---------- records ----------
@@ -497,10 +612,18 @@ export class FakeBackend {
     return (id && this.user(id)) || null
   }
 
-  #authorize(user: KbUser | null, room: string, _action: RoomAction): boolean {
+  /**
+   * The rule of the server (server/src/access.ts, `authorizeRoom`): an owner or an editor joins
+   * and writes each room of the team; a member joins each room and writes in the `page:` rooms.
+   */
+  #authorize(user: KbUser | null, room: string, action: RoomAction): boolean {
     if (!user) return false
     if (room.startsWith('user:')) return room === `user:${user.id}`
-    return innerRoom(room) !== null && this.editors.has(user.login)
+    const slash = room.indexOf('/')
+    if (slash < 0) return false
+    const role = this.roleIn(room.slice(0, slash), user)
+    if (role === 'owner' || role === 'editor') return true
+    return role === 'member' && (action === 'join' || room.slice(slash + 1).startsWith('page:'))
   }
 
   #write({ user, room, op }: WriteContext<KbUser>): WriteResult {

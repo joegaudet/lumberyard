@@ -51,7 +51,25 @@ export interface Membership {
 /** A login of GitHub in lower case: the slug of a tenant. */
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,38}$/
 
-export const slugOf = (login: string): string => login.toLowerCase()
+/**
+ * The first path segments that the server or the app has (the routes of the server, the files of
+ * the app, the links of the time before teams). A login with one of these names gets `-team`.
+ */
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
+  'api',
+  'assets',
+  'auth',
+  'comments',
+  'dovetail',
+  'notes',
+  'p',
+])
+
+/** The slug of a GitHub login: the login in lower case, with `-team` after a reserved name. */
+export function slugOf(login: string): string {
+  const slug = login.toLowerCase()
+  return RESERVED_SLUGS.has(slug) ? `${slug}-team` : slug
+}
 
 interface TenantRow {
   id: string

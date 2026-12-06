@@ -1,9 +1,11 @@
-// The feature flags of the user (CONTRACT.md: `GET /api/flags`, Benchdog). The server evaluates
-// them and gives the values. They go to the `benchdog` service as its payload, so templates use
-// `<Flag @key="kb.comments">` and `(enabled "kb.editing")` of `@benchdog-ts/ember`.
+// The feature flags of the user in the team (CONTRACT.md: `GET /api/orgs/<org>/flags`, Benchdog).
+// The server evaluates them and gives the values. They go to the `benchdog` service as its
+// payload, so templates use `<Flag @key="kb.comments">` and `(enabled "kb.editing")` of
+// `@benchdog-ts/ember`.
 import Service, { service } from '@ember/service'
 import type BenchdogService from '@benchdog-ts/ember/services/benchdog'
 import { defineFlags } from '@benchdog-ts/client'
+import { orgApi } from 'kb/lib/org'
 import type ApiService from './api.ts'
 
 /** The flags of the app. */
@@ -28,7 +30,7 @@ export default class FlagsService extends Service {
   async load(): Promise<void> {
     let values: Record<string, unknown> = {}
     try {
-      values = await this.api.json<Record<string, unknown>>('/api/flags')
+      values = await this.api.json<Record<string, unknown>>(orgApi('/flags'))
     } catch {
       values = {}
     }

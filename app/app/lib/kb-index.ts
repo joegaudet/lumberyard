@@ -179,8 +179,9 @@ const NO_HOST = 'kb.invalid'
 
 /**
  * The id of the page that a link of a page goes to, or null. A link in a page in the frame can
- * be a path of the server (`/api/pages/<page id>`), a path that ends with the key of a page (the
- * frame resolves a relative link against `/api/pages/…`), or the public URL of a page.
+ * be a path of the server (`/api/orgs/<org>/pages/<page id>`, or `/api/pages/<page id>` of the
+ * configured team), a path that ends with the key of a page (the frame resolves a relative link
+ * against the path of its page), or the public URL of a page.
  * `from` is the page of the link: a key of its own project wins.
  */
 export function pageIdAt(index: KbIndex, link: string, from?: string): string | null {
@@ -210,8 +211,8 @@ export function pageIdAt(index: KbIndex, link: string, from?: string): string | 
     return null
   }
   const byId = new Map(index.pages.map(page => [page.id, page]))
-  // A path of the server: `/api/pages/<page id>`.
-  const served = /^\/api\/pages\/(.+)$/.exec(path)?.[1]
+  // A path of the server: `/api/orgs/<org>/pages/<page id>` or `/api/pages/<page id>`.
+  const served = /^\/api\/(?:orgs\/[^/]+\/)?pages\/(.+)$/.exec(path)?.[1]
   if (served && byId.has(served)) return served
   // A path that ends with the key of a page.
   const project = from ? byId.get(from)?.project : undefined

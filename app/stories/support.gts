@@ -12,6 +12,7 @@ import { DovetailService } from '@dovetail-ts/ember'
 import type { PresenceSource } from '@dovetail-ts/ember'
 import type { Presence } from '@dovetail-ts/core'
 import type { JsonApiDocument } from '@dovetail-ts/protocol'
+import { orgApi } from 'kb/lib/org'
 import { pageRoom } from 'kb/lib/records'
 import ApiService from 'kb/services/api'
 import CommentsService from 'kb/services/comments'
@@ -76,7 +77,7 @@ export function liveSetup(
   ]
 }
 
-/** Loads the threads of a page (`GET /api/threads`) and joins its room, then shows the block. */
+/** Loads the threads of a page (`GET /api/orgs/<org>/threads`), joins its room, shows the block. */
 export class LoadThreads extends Component<{ Args: { page: string }; Blocks: { default: [] } }> {
   @service declare api: ApiService
   @service declare dovetail: DovetailService
@@ -90,7 +91,7 @@ export class LoadThreads extends Component<{ Args: { page: string }; Blocks: { d
 
   async load(): Promise<void> {
     const document = await this.api.json<JsonApiDocument>(
-      `/api/threads?page=${encodeURIComponent(this.args.page)}`,
+      orgApi(`/threads?page=${encodeURIComponent(this.args.page)}`),
     )
     this.dovetail.sync?.ledger.receive({ op: 'upsert', document })
     this.loaded = true

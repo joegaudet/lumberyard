@@ -315,6 +315,14 @@ describe('the account of an install', () => {
     assert.equal(await statusOf('/api/orgs/acme-works/index', DANA), 200)
   })
 
+  it('gives a login that is a path of the server the slug <login>-team', async () => {
+    const api = { ...ACCOUNT, id: 9100, login: 'API' }
+    await deliver('installation', created([], { id: 700, account: api }))
+    const tenant = await kb.tenants.store.byInstallation(700)
+    assert.equal(tenant?.slug, 'api-team')
+    assert.equal(await statusOf('/api/orgs/api-team/index', DANA), 200)
+  })
+
   it('gives an install on the account of the configured tenant to that tenant', async () => {
     const account = { id: 4242, login: 'Ember-Workbench', type: 'Organization' }
     const install = { id: 600, account }

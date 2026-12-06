@@ -45,15 +45,19 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-/** The app URL of the target of a notification, or null. */
-export function notificationUrl(item: NotificationItem, store: Store): string | null {
+/**
+ * The app URL of the target of a notification, or null. The server names the team of the target
+ * (`attributes.org`); `org` is the team for a notification that does not name one.
+ */
+export function notificationUrl(item: NotificationItem, store: Store, org: string): string | null {
   const { type, id } = item.target
-  if (type === 'document') return `/notes/${encodeURIComponent(id)}`
+  const team = encodeURIComponent(text(item.resource.attributes?.['org']) || org)
+  if (type === 'document') return `/${team}/notes/${encodeURIComponent(id)}`
   if (type === 'comment-thread') {
     const page = item.resource.attributes?.['page']
     const thread = store.peekRecord<CommentThread>({ type: 'comment-thread', id })
     const pageId = typeof page === 'string' ? page : thread?.page
-    return pageId ? `/p/${pageId}?thread=${encodeURIComponent(id)}` : null
+    return pageId ? `/${team}/p/${pageId}?thread=${encodeURIComponent(id)}` : null
   }
   return null
 }

@@ -303,8 +303,20 @@ describe('the routes of a tenant', () => {
     }
     assert.equal(me.meta.editor, false)
     assert.deepEqual(me.meta.tenants, [
-      { org: 'ember-workbench', name: 'Ember Workbench', role: null, kind: 'configured' },
-      { org: 'acme-labs', name: 'Acme-Labs', role: 'member', kind: 'installed' },
+      {
+        org: 'ember-workbench',
+        name: 'Ember Workbench',
+        role: null,
+        kind: 'configured',
+        publicComments: false,
+      },
+      {
+        org: 'acme-labs',
+        name: 'Acme-Labs',
+        role: 'member',
+        kind: 'installed',
+        publicComments: false,
+      },
     ])
   })
 })

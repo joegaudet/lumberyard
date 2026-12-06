@@ -16,7 +16,7 @@ module('Acceptance | flags', function (hooks) {
     setupKb(hooks)
 
     test('the bar has the comments and the notes', async function () {
-      await visit('/')
+      await visit('/ember-workbench')
       await new AppHeaderHarness(ember()).links.should.deep.equal(['Pages', 'Comments', 'Notes'])
     })
   })
@@ -31,7 +31,7 @@ module('Acceptance | flags', function (hooks) {
         author: BEN,
         comments: [{ author: BEN, body: 'Is this one or two?' }],
       })
-      await visit(`/p/${CODEGEN}`)
+      await visit(`/ember-workbench/p/${CODEGEN}`)
       await new AppHeaderHarness(ember()).links.should.deep.equal(['Pages', 'Notes'])
       const view = new PageViewHarness(ember())
       await view.isReady.should.equal(true)
@@ -39,13 +39,15 @@ module('Acceptance | flags', function (hooks) {
       await selectInPage('the same contract', { section: 'summary' })
       await view.canAddComment.should.equal(false)
       assert.notOk(
-        kb.backend.requests.some(request => request.startsWith('GET /api/threads')),
+        kb.backend.requests.some(request =>
+          request.startsWith('GET /api/orgs/ember-workbench/threads'),
+        ),
         'the app does not load the threads',
       )
     })
 
     test('/comments says that the comments are off', async function () {
-      await visit('/comments')
+      await visit('/ember-workbench/comments')
       await new FeatureOffHarness(ember()).title.should.equal('Comments are off')
     })
   })
@@ -54,7 +56,7 @@ module('Acceptance | flags', function (hooks) {
     setupKb(hooks, { flags: { 'kb.editing': false } })
 
     test('no note shows: no link, and /notes says that the notes are off', async function () {
-      await visit('/notes')
+      await visit('/ember-workbench/notes')
       await new AppHeaderHarness(ember()).links.should.deep.equal(['Pages', 'Comments'])
       const off = new FeatureOffHarness(ember())
       await off.title.should.equal('Notes are off')
@@ -66,9 +68,9 @@ module('Acceptance | flags', function (hooks) {
     setupKb(hooks, { me: null })
 
     test('/comments and /notes ask for a user', async function () {
-      await visit('/comments')
+      await visit('/ember-workbench/comments')
       await new FeatureOffHarness(ember()).title.should.equal('Sign in')
-      await visit('/notes')
+      await visit('/ember-workbench/notes')
       await new FeatureOffHarness(ember()).title.should.equal('Sign in')
     })
   })

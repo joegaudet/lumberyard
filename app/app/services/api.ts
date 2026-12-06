@@ -7,6 +7,7 @@ import Service from '@ember/service'
 import type { DovetailConfig } from '@dovetail-ts/ember'
 import type { ClientTransport } from '@dovetail-ts/protocol'
 import { WebSocketTransport } from '@dovetail-ts/transport-ws'
+import { orgApi } from 'kb/lib/org'
 
 /** An answer of the server that is not 2xx. */
 export class ApiError extends Error {
@@ -67,7 +68,7 @@ export default class ApiService extends Service {
 
   /** The URL of a page in the frame: Skillsaw embed mode (`?kb=1`). */
   frameUrl(pageId: string): string {
-    return `/api/pages/${pagePath(pageId)}?kb=1`
+    return orgApi(`/pages/${pagePath(pageId)}?kb=1`)
   }
 
   /**
@@ -75,7 +76,7 @@ export default class ApiService extends Service {
    * are made and found in its text, not in the page that the scripts of the page changed.
    */
   async pageHtml(pageId: string): Promise<string> {
-    const response = await this.fetch(`/api/pages/${pagePath(pageId)}?kb=1`, {
+    const response = await this.fetch(orgApi(`/pages/${pagePath(pageId)}?kb=1`), {
       headers: { accept: 'text/html' },
     })
     if (!response.ok)

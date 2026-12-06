@@ -34,7 +34,7 @@ module('Acceptance | notes', function (hooks) {
       project: 'dovetail',
       status: 'in-review',
     })
-    await visit('/notes')
+    await visit('/ember-workbench/notes')
     const list = new NotesListHarness(ember())
     const grid = GridHarness.named(ember(), 'Notes')
     await grid.rowCount.should.equal(2)
@@ -56,7 +56,7 @@ module('Acceptance | notes', function (hooks) {
 
     await list.filterText('')
     await list.open(1)
-    assert.strictEqual(currentURL(), `/notes/${checklist}`)
+    assert.strictEqual(currentURL(), `/ember-workbench/notes/${checklist}`)
   })
 
   test('the board shows the notes by status, and a move changes the status', async function (assert) {
@@ -66,7 +66,7 @@ module('Acceptance | notes', function (hooks) {
       owner: BEN,
       status: 'in-review',
     })
-    await visit('/notes')
+    await visit('/ember-workbench/notes')
     const list = new NotesListHarness(ember())
     await list.showBoard()
     const board = BoardHarness.named(ember(), 'Notes by status')
@@ -84,12 +84,12 @@ module('Acceptance | notes', function (hooks) {
   })
 
   test('a new note: the form checks the title, then the note opens', async function (assert) {
-    await visit('/notes/new')
+    await visit('/ember-workbench/notes/new')
     const form = new NewNoteHarness(ember())
     await form.submit()
     const errors = await form.errors()
     assert.true(errors.length > 0, 'a note needs a title')
-    assert.strictEqual(currentURL(), '/notes/new')
+    assert.strictEqual(currentURL(), '/ember-workbench/notes/new')
 
     await form.title('Release checklist')
     await form.project('Millwork')
@@ -99,7 +99,7 @@ module('Acceptance | notes', function (hooks) {
 
     const note = new NoteHarness(ember())
     await note.title.should.equal('Release checklist')
-    const id = currentURL().replace('/notes/', '')
+    const id = currentURL().replace('/ember-workbench/notes/', '')
     assert.notStrictEqual(id, 'new')
     await note.where.should.equal('Millwork · Codegen · under Codegen from one contract')
     await note.status.should.equal('Draft')
@@ -118,17 +118,17 @@ module('Acceptance | notes', function (hooks) {
       'the server has the note',
     )
     assert.false(
-      kb.backend.requests.includes(`GET /api/documents/${id}`),
+      kb.backend.requests.includes(`GET /api/orgs/ember-workbench/documents/${id}`),
       'the note is in the store: no GET that can only get a 404 before the write arrives',
     )
 
-    await visit('/notes')
+    await visit('/ember-workbench/notes')
     await new NotesListHarness(ember()).titles.should.deep.equal(['Release checklist'])
   })
 
   test('the details of a note change: the title and the status', async function (assert) {
     const id = kb.backend.seedDocument({ title: 'Release checklist', owner: BEN })
-    await visit(`/notes/${id}`)
+    await visit(`/ember-workbench/notes/${id}`)
     const note = new NoteHarness(ember())
     await note.owner.should.equal('Ben Okafor')
     const details = await note.editDetails()
@@ -147,7 +147,7 @@ module('Acceptance | notes', function (hooks) {
   })
 
   test('a note that the server does not have', async function () {
-    await visit('/notes/no-such-note')
+    await visit('/ember-workbench/notes/no-such-note')
     await new NoteHarness(ember()).isMissing.should.equal(true)
   })
 
@@ -155,7 +155,7 @@ module('Acceptance | notes', function (hooks) {
     const id = kb.backend.seedDocument({ title: 'Sync questions', owner: ANA })
     const ben = await kb.client(BEN)
     const benNote = await ben.note(id)
-    await visit(`/notes/${id}`)
+    await visit(`/ember-workbench/notes/${id}`)
     const note = new NoteHarness(ember())
     await note.title.should.equal('Sync questions')
     await note.people.should.include('Ben Okafor')
@@ -179,7 +179,7 @@ module('Acceptance | notes', function (hooks) {
     const ben = await kb.client(BEN)
     const benNote = await ben.note(id)
     benNote.type('The queue keeps each write until the server has it.')
-    await visit(`/notes/${id}`)
+    await visit(`/ember-workbench/notes/${id}`)
     const note = new NoteHarness(ember())
     await note.editor.content.should.equal('The queue keeps each write until the server has it.')
 

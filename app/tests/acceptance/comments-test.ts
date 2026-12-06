@@ -19,7 +19,7 @@ module('Acceptance | comments', function (hooks) {
   const kb = setupKb(hooks)
 
   async function openPage(query = '') {
-    await visit(`/p/${CODEGEN}${query}`)
+    await visit(`/ember-workbench/p/${CODEGEN}${query}`)
     const view = new PageViewHarness(ember())
     await view.isReady.should.equal(true)
     return view
@@ -74,7 +74,7 @@ module('Acceptance | comments', function (hooks) {
       v => v.length === 1,
     )
     assert.strictEqual(comments[0]?.attributes?.['body'], 'Which contract is it?')
-    assert.strictEqual(currentURL(), `/p/${CODEGEN}?thread=${thread?.id ?? ''}`)
+    assert.strictEqual(currentURL(), `/ember-workbench/p/${CODEGEN}?thread=${thread?.id ?? ''}`)
   })
 
   test('the anchor comes from the HTML of the page, not from the page that its scripts changed', async function (assert) {
@@ -386,7 +386,7 @@ module('Acceptance | comments', function (hooks) {
     )
     await clickInPage('kind of output', { section: 'design' })
     await view.margin.focused.should.equal('one file for each kind of output')
-    assert.strictEqual(currentURL(), `/p/${CODEGEN}?thread=${second}`)
+    assert.strictEqual(currentURL(), `/ember-workbench/p/${CODEGEN}?thread=${second}`)
     assert.deepEqual(
       await eventually(
         () => painted('kb-thread-active'),

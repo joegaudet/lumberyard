@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseApiTokens } from './api-tokens.ts'
 import type { ApiToken } from './api-tokens.ts'
+import { RESERVED_SLUGS, SLUG } from './tenants.ts'
 
 export interface Config {
   port: number
@@ -69,8 +70,9 @@ function whole(name: string, value: string | undefined, fallback: number, max: n
 
 function tenantSlug(value: string | undefined): string {
   const given = text(value)?.toLowerCase() ?? 'ember-workbench'
-  if (!/^[a-z0-9][a-z0-9-]{0,38}$/.test(given))
-    throw new Error('KB_TENANT must be a GitHub login: letters, digits and -.')
+  if (!SLUG.test(given)) throw new Error('KB_TENANT must be a GitHub login: letters, digits and -.')
+  if (RESERVED_SLUGS.has(given))
+    throw new Error(`KB_TENANT cannot be ${given}: the server or the app has this path.`)
   return given
 }
 

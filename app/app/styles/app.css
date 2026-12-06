@@ -82,6 +82,35 @@ body {
   white-space: nowrap;
 }
 
+.kb-nav .kb-team {
+  gap: 0.375rem;
+  max-width: 14rem;
+  font-weight: 600;
+}
+
+.kb-nav .kb-team span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-nav .kb-team:hover,
+.kb-nav .kb-team[aria-expanded='true'] {
+  background: rgb(255 255 255 / 0.12);
+  color: #f8fafc;
+}
+
+.kb-team-list {
+  min-width: 16rem;
+}
+
+.kb-team-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  white-space: nowrap;
+}
+
 .kb-links {
   display: flex;
   gap: 1rem;

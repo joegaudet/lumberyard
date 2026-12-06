@@ -1,4 +1,5 @@
-// The bar of the app: the brand, the links, the palette, the sync state, the inbox and the user.
+// The bar of the app: the brand, the team, the links, the palette, the sync state, the inbox and
+// the user.
 // It is the dark Workbench bar (BRAND.md, section 2) in both themes.
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
@@ -12,25 +13,39 @@ import Palette from './palette.gts'
 import InboxMenu from './inbox-menu.gts'
 import UserMenu from './user-menu.gts'
 import SignIn from './sign-in.gts'
+import TeamMenu from './team-menu.gts'
+import { currentOrg } from 'kb/lib/org'
 
 export default class AppHeader extends Component {
   @service declare session: SessionService
   @service declare dovetail: DovetailService
   @service declare kb: KbService
 
+  /** The current team: the links of the bar go to its routes. */
+  get org(): string {
+    return currentOrg()
+  }
+
   <template>
     <nav class='kb-nav' aria-label='Main' data-test-app-header>
-      <LinkTo @route='index' class='kb-brand' data-test-brand>
+      <LinkTo @route='org.index' @model={{this.org}} class='kb-brand' data-test-brand>
         <img src='/logo.svg' alt='' width='28' height='28' />
         <span>Lumberyard</span>
       </LinkTo>
+      {{#if this.session.signedIn}}
+        <TeamMenu />
+      {{/if}}
       <ul class='kb-links'>
-        <li><LinkTo @route='index' data-test-nav='pages'>Pages</LinkTo></li>
+        <li><LinkTo @route='org.index' @model={{this.org}} data-test-nav='pages'>Pages</LinkTo></li>
         <Flag @key='kb.comments'>
-          <li><LinkTo @route='comments' data-test-nav='comments'>Comments</LinkTo></li>
+          <li><LinkTo
+              @route='comments'
+              @model={{this.org}}
+              data-test-nav='comments'
+            >Comments</LinkTo></li>
         </Flag>
         <Flag @key='kb.editing'>
-          <li><LinkTo @route='notes' data-test-nav='notes'>Notes</LinkTo></li>
+          <li><LinkTo @route='notes' @model={{this.org}} data-test-nav='notes'>Notes</LinkTo></li>
         </Flag>
       </ul>
       <div class='kb-tools'>

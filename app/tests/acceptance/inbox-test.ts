@@ -16,7 +16,7 @@ module('Acceptance | inbox', function (hooks) {
   test('a thread on a page of the user comes to the inbox, with a toast', async function (assert) {
     const ben = await kb.client(BEN)
     // Ana owns the page (its owner is "Ana Lima" in the index).
-    await visit(`/p/${ONE_CONTRACT}`)
+    await visit(`/ember-workbench/p/${ONE_CONTRACT}`)
     const view = new PageViewHarness(ember())
     await view.isReady.should.equal(true)
     const header = new AppHeaderHarness(ember())
@@ -64,7 +64,7 @@ module('Acceptance | inbox', function (hooks) {
       author: ANA,
       comments: [{ author: ANA, body: 'Is this one or two?' }],
     })
-    await visit(`/p/${CODEGEN}`)
+    await visit(`/ember-workbench/p/${CODEGEN}`)
     const header = new AppHeaderHarness(ember())
     await header.inboxButton.unread.should.equal('0')
     await ben.reply(CODEGEN, thread, 'One.')
@@ -78,7 +78,7 @@ module('Acceptance | inbox', function (hooks) {
 
   test('a signed-out user has no inbox', async function () {
     kb.backend.me = null
-    await visit('/')
+    await visit('/ember-workbench')
     const header = new AppHeaderHarness(ember())
     await header.hasInbox.should.equal(false)
   })

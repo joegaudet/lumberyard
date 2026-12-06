@@ -1,4 +1,4 @@
-// The index of the knowledge base (`GET /api/index`), the tree and the search provider on it.
+// The index of the team (`GET /api/orgs/<org>/index`), the tree and the search provider on it.
 import Service, { service } from '@ember/service'
 import { cached, tracked } from '@glimmer/tracking'
 import { defineIndex, defineScribe } from '@scribe-ts/core'
@@ -6,6 +6,8 @@ import type { SearchProvider } from '@scribe-ts/core'
 import { local } from '@scribe-ts/local'
 import { buildTree, searchDocs } from 'kb/lib/kb-index'
 import type { IndexPage, IndexProject, KbIndex, SearchDoc, TreeProject } from 'kb/lib/kb-index'
+import { orgApi } from 'kb/lib/org'
+import { ApiError } from './api.ts'
 import type ApiService from './api.ts'
 
 /** The Scribe index of the pages and their sections. */
@@ -20,10 +22,12 @@ export default class KbService extends Service {
 
   @tracked index: KbIndex | null = null
   @tracked error: string | null = null
+  /** True when the server has no such team, or does not show it to the user (404). */
+  @tracked missing = false
   #loading: Promise<void> | undefined
   #byId = new Map<string, IndexPage>()
 
-  /** Loads the index once. */
+  /** Loads the index of the current team once. A failed load is done again at the next call. */
   load(): Promise<void> {
     this.#loading ??= this.#load()
     return this.#loading
@@ -31,11 +35,13 @@ export default class KbService extends Service {
 
   async #load(): Promise<void> {
     try {
-      const index = await this.api.json<KbIndex>('/api/index')
+      const index = await this.api.json<KbIndex>(orgApi('/index'))
       this.#byId = new Map(index.pages.map(page => [page.id, page]))
       this.index = index
       this.error = null
+      this.missing = false
     } catch (error) {
+      this.missing = error instanceof ApiError && error.status === 404
       this.error = error instanceof Error ? error.message : String(error)
       this.#loading = undefined
     }

@@ -12,36 +12,39 @@ module('Acceptance | page', function (hooks) {
   const kb = setupKb(hooks)
 
   test('the app answers ready with its theme, then goes to the section of the URL', async function (assert) {
-    await visit(`/p/${CODEGEN}?section=design`)
+    await visit(`/ember-workbench/p/${CODEGEN}?section=design`)
     const view = new PageViewHarness(ember())
     await view.title.should.equal('Codegen from one contract')
     await view.isReady.should.equal(true)
     await view.frame.theme.should.equal('light')
     await view.frame.went.should.equal('design')
-    assert.true(kb.backend.requests.includes('GET /api/index'), 'the index came from the server')
+    assert.true(
+      kb.backend.requests.includes('GET /api/orgs/ember-workbench/index'),
+      'the index came from the server',
+    )
   })
 
   test('a link to a section of the same page changes the section of the URL', async function (assert) {
-    await visit(`/p/${ONE_CONTRACT}`)
+    await visit(`/ember-workbench/p/${ONE_CONTRACT}`)
     const view = new PageViewHarness(ember())
     await view.isReady.should.equal(true)
     await view.frame.clickLink('the decision')
     await view.title.should.equal('One contract for the client and the server')
-    assert.strictEqual(currentURL(), `/p/${ONE_CONTRACT}?section=decision`)
+    assert.strictEqual(currentURL(), `/ember-workbench/p/${ONE_CONTRACT}?section=decision`)
   })
 
   test('a link to another page of the index opens it in the app', async function (assert) {
-    await visit(`/p/${ONE_CONTRACT}`)
+    await visit(`/ember-workbench/p/${ONE_CONTRACT}`)
     const view = new PageViewHarness(ember())
     await view.isReady.should.equal(true)
     await view.frame.clickLink('the codegen PRD')
     await view.title.should.equal('Codegen from one contract')
     await view.pageId.should.equal(CODEGEN)
-    assert.strictEqual(currentURL(), `/p/${CODEGEN}`)
+    assert.strictEqual(currentURL(), `/ember-workbench/p/${CODEGEN}`)
   })
 
   test('a link to a page that the index does not have shows a notice', async function () {
-    await visit(`/p/${ONE_CONTRACT}`)
+    await visit(`/ember-workbench/p/${ONE_CONTRACT}`)
     const view = new PageViewHarness(ember())
     await view.isReady.should.equal(true)
     await view.frame.clickLink('an old page')
@@ -49,7 +52,7 @@ module('Acceptance | page', function (hooks) {
   })
 
   test('a page id that the index does not have shows the missing page', async function () {
-    await visit('/p/millwork/prd/nope')
+    await visit('/ember-workbench/p/millwork/prd/nope')
     await new MissingPageHarness(ember()).text.should.contain(
       'The index has no page millwork/prd/nope',
     )

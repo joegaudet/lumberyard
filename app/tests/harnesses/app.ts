@@ -86,3 +86,48 @@ export class OpenCommentsHarness extends ComponentHarness {
   }
 }
 host(OpenCommentsHarness, testId('open-comments'))
+
+/** The team button of the bar (`components/team-menu.gts`). It opens the team list. */
+export class TeamMenuHarness extends ComponentHarness {
+  /** The name of the current team. */
+  async name(): Promise<string> {
+    return clean(await this.elementBy(testId('team-name')).text())
+  }
+
+  async open(): Promise<void> {
+    await this.self.click()
+  }
+}
+host(TeamMenuHarness, testId('team-menu'))
+
+/** The open team menu: the teams of the user, and the link that adds a team. */
+export class TeamListHarness extends ComponentHarness {
+  /** Each team with the role of the user, as `Acme Labs Member`. */
+  async teams(): Promise<string[]> {
+    return (await this.elementBy(testId('team')).texts()).map(clean)
+  }
+
+  /** The slug of the current team. */
+  async current(): Promise<string | null> {
+    const items = this.elementBy(testId('team'))
+    for (let i = 0; i < (await items.count()); i++) {
+      const item = items.nth(i)
+      if ((await item.attribute('aria-current')) === 'true') return item.attribute('data-test-team')
+    }
+    return null
+  }
+
+  /** Chooses the team whose name starts with `name`. */
+  async choose(name: string): Promise<void> {
+    await this.elementBy(role('menuitem', { name: new RegExp(`^${name}`) })).click()
+  }
+
+  async canAddTeam(): Promise<boolean> {
+    return (await this.elementBy(testId('team-install')).count()) > 0
+  }
+
+  async addTeam(): Promise<void> {
+    await this.elementBy(testId('team-install')).click()
+  }
+}
+host(TeamListHarness, testId('team-list'))

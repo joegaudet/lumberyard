@@ -39,7 +39,7 @@ module('Acceptance | open comments', function (hooks) {
   }
 
   async function openList() {
-    await visit('/comments')
+    await visit('/ember-workbench/comments')
     return { list: new OpenCommentsHarness(ember()), grid: GridHarness.named(ember(), 'Comments') }
   }
 
@@ -97,6 +97,6 @@ module('Acceptance | open comments', function (hooks) {
     const { list } = await openList()
     await list.threadIds.should.deep.equal([outdated, open])
     await list.open(1)
-    assert.strictEqual(currentURL(), `/p/${CODEGEN}?thread=${open}`)
+    assert.strictEqual(currentURL(), `/ember-workbench/p/${CODEGEN}?thread=${open}`)
   })
 })

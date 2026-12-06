@@ -8,33 +8,24 @@ import type { JsonApiDocument, Resource, StoreOp } from '@dovetail-ts/protocol'
 import type { Comment, CommentThread, Document, User } from 'kb/generated/schemas'
 import type { Anchor } from './anchor.ts'
 import type { KbUser } from 'kb/services/session'
+import { currentOrg } from './org.ts'
 
 export type { Comment, CommentThread, Document, User }
 
 /** The store service of the app (`useRecommendedStore`). */
 export type StoreService = Store
 
-// A room starts with the slug of its tenant (CONTRACT.md "Dovetail rooms"). The app shows the
-// configured tenant: `/api/me` names its slug. The routes of each org come with WI-3.
-let org = 'ember-workbench'
-
-/** The slug of the tenant of the rooms. */
-export const currentOrg = (): string => org
-
-/** Sets the slug of the tenant of the rooms. */
-export function setOrg(slug: string): void {
-  org = slug
-}
-
+// A room starts with the slug of its team (CONTRACT.md "Dovetail rooms"): the current team.
 /** The page room of a page: the threads, the comments and the users of the page. */
-export const pageRoom = (pageId: string) => `${org}/page:${pageId}`
+export const pageRoom = (pageId: string) => `${currentOrg()}/page:${pageId}`
 /** The room of a note: the document, its comment events, and the Yjs body. */
-export const docRoom = (documentId: string) => `${org}/doc:${documentId}`
+export const docRoom = (documentId: string) => `${currentOrg()}/doc:${documentId}`
 /** The room of the lists: each document and each thread. */
-export const kbRoom = () => `${org}/kb`
+export const kbRoom = () => `${currentOrg()}/kb`
 
 /** A room of the current tenant with no slug (`page:<id>`, `doc:<id>`, `kb`), or null. */
 export function innerRoom(room: string): string | null {
+  const org = currentOrg()
   return room.startsWith(`${org}/`) ? room.slice(org.length + 1) : null
 }
 

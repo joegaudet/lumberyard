@@ -24,7 +24,7 @@ module('Acceptance | publish', function (hooks) {
 
   test('a note goes from not published to a pull request, then merged', async function (assert) {
     const id = kb.backend.seedDocument({ title: 'Release checklist', owner: ANA })
-    await visit(`/notes/${id}`)
+    await visit(`/ember-workbench/notes/${id}`)
     const panel = new PublishPanelHarness(ember())
     await panel.state.should.equal('none')
     await panel.label.should.equal('Not published')
@@ -61,7 +61,7 @@ module('Acceptance | publish', function (hooks) {
 
   test('a failed publish shows why, and retries', async function (assert) {
     const id = kb.backend.seedDocument({ title: 'Release checklist', owner: ANA })
-    await visit(`/notes/${id}`)
+    await visit(`/ember-workbench/notes/${id}`)
     const panel = new PublishPanelHarness(ember())
     await panel.publish()
     await panel.state.should.equal('pending')
@@ -86,7 +86,7 @@ module('Acceptance | publish', function (hooks) {
   test('a publish that the server refuses fails at once, and retries', async function () {
     const id = kb.backend.seedDocument({ title: 'Release checklist', owner: ANA })
     kb.backend.publishBlocked = 'Publishing needs GITHUB_TOKEN.'
-    await visit(`/notes/${id}`)
+    await visit(`/ember-workbench/notes/${id}`)
     const panel = new PublishPanelHarness(ember())
     await panel.publish()
     await panel.state.should.equal('failed')
@@ -99,7 +99,7 @@ module('Acceptance | publish', function (hooks) {
 
   test('the notes grid shows the publish state, live', async function () {
     const id = kb.backend.seedDocument({ title: 'Release checklist', owner: ANA })
-    await visit('/notes')
+    await visit('/ember-workbench/notes')
     const grid = GridHarness.named(ember(), 'Notes')
     await grid.rowCount.should.equal(1)
     await grid.cell(0, 'publish').text.should.equal('Not published')

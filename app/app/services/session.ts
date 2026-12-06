@@ -1,7 +1,8 @@
 // The signed-in user (CONTRACT.md "Identity and sign-in"), and the live client of the user: the
 // `dovetail` service (connection, optimistic ledger, offline queue) and the notification inbox.
 //
-// - `GET /api/me` gives the user, or 401.
+// - `GET /api/me` gives the user, or 401. Its `meta.tenants` are the teams of the user, with the
+//   role in each (owner, editor, member), and `meta.install` the link that adds a team.
 // - `GET /api/token` gives a short-lived token for the Dovetail client (`getToken`).
 // - Sign-in goes to `/auth/github`. In development, `POST /auth/dev` signs in a login.
 // - Sign-out is `POST /auth/logout`, then a reload: the Dovetail client is made once.
@@ -19,7 +20,8 @@ import type FlagsService from './flags.ts'
 import type KbService from './kb.ts'
 import type { StoreService } from 'kb/lib/records'
 import { describeNotification } from 'kb/lib/notifications'
-import { setOrg, skipTypes, userDocument, withLinkage } from 'kb/lib/records'
+import { DEFAULT_ORG, currentOrg } from 'kb/lib/org'
+import { skipTypes, userDocument, withLinkage } from 'kb/lib/records'
 
 /** A user of the server: `gh:<numeric GitHub id>`, with `login`, `name` and `avatarUrl`. */
 export interface KbUser {
@@ -29,9 +31,25 @@ export interface KbUser {
   avatarUrl: string
 }
 
+/** The role of a user in a team (CONTRACT.md, "Tenants"). */
+export type Role = 'owner' | 'editor' | 'member'
+
+/** A team of the user, as `GET /api/me` names it. */
+export interface Team {
+  /** The slug: the first segment of the URLs of the team. */
+  org: string
+  name: string
+  /** The role of the user, or null (a public team, where the user can read the pages). */
+  role: Role | null
+  /** `configured`: the team of the server (`KB_TENANT`). `installed`: a team of the GitHub App. */
+  kind: 'configured' | 'installed'
+  /** True when each signed-in user can read the comments and the notes (`KB_PUBLIC_COMMENTS`). */
+  publicComments?: boolean
+}
+
 interface UserDocument {
   data: { id: string; attributes: { login: string; name: string; avatarUrl: string } }
-  meta?: { tenants?: { org: string; kind: string }[] }
+  meta?: { tenants?: Team[]; install?: string | null }
 }
 
 interface TokenAnswer {
@@ -79,6 +97,10 @@ export default class SessionService extends Service {
 
   @tracked user: KbUser | null = null
   @tracked state: SessionState = 'loading'
+  /** The teams of the user. */
+  @tracked teams: Team[] = []
+  /** The link that installs the GitHub App on an account (a new team), or null. */
+  @tracked installUrl: string | null = null
   /** The notifications of the user. Set once the client starts. */
   @tracked inbox: NotificationInbox | null = null
   /** The error of the last sign-in, for the form. */
@@ -100,19 +122,51 @@ export default class SessionService extends Service {
     return config.kb.devLogin
   }
 
+  /** The slug of the configured team: the team of `/`. */
+  get home(): string {
+    return this.teams.find(team => team.kind === 'configured')?.org ?? DEFAULT_ORG
+  }
+
+  /** The current team, when it is a team of the user. */
+  get team(): Team | undefined {
+    const org = currentOrg()
+    return this.teams.find(team => team.org === org)
+  }
+
+  /** The role of the user in the current team, or null. */
+  get role(): Role | null {
+    return this.team?.role ?? null
+  }
+
+  /** Can read the comments and the notes of the current team. */
+  get canRead(): boolean {
+    return this.signedIn && (this.role !== null || this.team?.publicComments === true)
+  }
+
+  /** Can write comments on the pages of the current team: each role. */
+  get canComment(): boolean {
+    return this.signedIn && this.role !== null
+  }
+
+  /** Can write and publish the notes of the current team, and change each record: owner, editor. */
+  get canEdit(): boolean {
+    return this.signedIn && (this.role === 'owner' || this.role === 'editor')
+  }
+
   /** Reads the user from the server. A signed-in user starts the live client. */
   async load(): Promise<void> {
     try {
       const answer = await this.api.json<UserDocument>('/api/me')
       const { id, attributes } = answer.data
-      const configured = answer.meta?.tenants?.find(t => t.kind === 'configured')
-      if (configured) setOrg(configured.org)
+      this.teams = answer.meta?.tenants ?? []
+      this.installUrl = answer.meta?.install ?? null
       this.user = { id, ...attributes }
       this.state = 'signed-in'
       await this.#start()
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       this.user = null
+      this.teams = []
       this.state = 'signed-out'
     }
   }
@@ -137,6 +191,8 @@ export default class SessionService extends Service {
       return
     }
     await this.load()
+    // A private team shows its index once the user signs in.
+    await this.kb.load()
     await this.flags.load()
   }
 

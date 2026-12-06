@@ -12,6 +12,7 @@ import { PublishChart, PublishFlow } from 'kb/lib/charts'
 import { PublishState } from 'kb/lib/enums'
 import type { Document } from 'kb/lib/records'
 import type NotesService from 'kb/services/notes'
+import type SessionService from 'kb/services/session'
 
 export interface PublishPanelSignature {
   Element: HTMLElement
@@ -34,6 +35,7 @@ const BUTTON: Record<string, string> = {
 
 export default class PublishPanel extends Component<PublishPanelSignature> {
   @service declare notes: NotesService
+  @service declare session: SessionService
 
   chart = machine(this, new PublishChart())
   #followed = ''
@@ -99,13 +101,15 @@ export default class PublishPanel extends Component<PublishPanelSignature> {
         <p class='kb-error' role='alert' data-test-publish-error>{{this.chart.error}}</p>
       {{/if}}
       <div class='kb-publish-actions'>
-        <Button
-          @variant={{if this.chart.error 'destructive' 'default'}}
-          @size='sm'
-          disabled={{this.isPending}}
-          data-test-publish-button
-          {{on 'click' this.publish}}
-        >{{this.button}}</Button>
+        {{#if this.session.canEdit}}
+          <Button
+            @variant={{if this.chart.error 'destructive' 'default'}}
+            @size='sm'
+            disabled={{this.isPending}}
+            data-test-publish-button
+            {{on 'click' this.publish}}
+          >{{this.button}}</Button>
+        {{/if}}
         {{#if this.chart.prUrl}}
           <a
             href={{this.chart.prUrl}}

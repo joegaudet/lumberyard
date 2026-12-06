@@ -154,6 +154,15 @@ export class NoteHarness extends ComponentHarness {
     return (await this.elementBy(testId('note-missing')).count()) > 0
   }
 
+  /** True when the user can only read the note (a member): a notice, and the text takes no input. */
+  async isReadOnly(): Promise<boolean> {
+    return (await this.elementBy(testId('note-read-only')).count()) > 0
+  }
+
+  async canEditDetails(): Promise<boolean> {
+    return (await this.elementBy(testId('note-edit-details')).count()) > 0
+  }
+
   async editDetails(): Promise<NoteDetailsHarness> {
     await this.elementBy(testId('note-edit-details')).click()
     return this.childHarness(NoteDetailsHarness)
@@ -230,6 +239,11 @@ export class PublishPanelHarness extends ComponentHarness {
 
   async canPublish(): Promise<boolean> {
     return this.elementBy(testId('publish-button')).isEnabled()
+  }
+
+  /** True when the publish button shows: an owner or an editor. */
+  async hasButton(): Promise<boolean> {
+    return (await this.elementBy(testId('publish-button')).count()) > 0
   }
 
   async publish(): Promise<void> {

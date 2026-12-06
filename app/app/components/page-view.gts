@@ -38,7 +38,7 @@ export default class PageView extends Component<PageViewSignature> {
       <article class='kb-reader' data-test-page-view={{@page.id}}>
         <header class='kb-reader-head'>
           <p class='kb-crumbs kb-muted'>
-            <LinkTo @route='index'>Pages</LinkTo>
+            <LinkTo @route='org.index'>Pages</LinkTo>
             <span aria-hidden='true'>/</span>
             {{this.projectName}}
             {{#if @page.group}}
@@ -82,7 +82,7 @@ export default class PageView extends Component<PageViewSignature> {
             </e.Description>
           </e.Header>
           <e.Content>
-            <LinkTo @route='index'>See all pages</LinkTo>
+            <LinkTo @route='org.index'>See all pages</LinkTo>
           </e.Content>
         </Empty>
       </div>

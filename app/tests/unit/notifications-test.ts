@@ -71,8 +71,19 @@ module('Unit | notifications', function () {
       { type: 'comment-thread', id: 't 1' },
       { page: 'millwork/prd-1' },
     )
-    assert.strictEqual(notificationUrl(thread, storeWith()), '/p/millwork/prd-1?thread=t%201')
+    assert.strictEqual(
+      notificationUrl(thread, storeWith(), 'ember-workbench'),
+      '/ember-workbench/p/millwork/prd-1?thread=t%201',
+    )
     const note = item('replied', { type: 'document', id: 'n1' }, {})
-    assert.strictEqual(notificationUrl(note, storeWith()), '/notes/n1')
+    assert.strictEqual(
+      notificationUrl(note, storeWith(), 'ember-workbench'),
+      '/ember-workbench/notes/n1',
+    )
+  })
+
+  test('the URL of a notification goes to the team that the server names', function (assert) {
+    const note = item('replied', { type: 'document', id: 'n1' }, { org: 'acme-labs' })
+    assert.strictEqual(notificationUrl(note, storeWith(), 'ember-workbench'), '/acme-labs/notes/n1')
   })
 })

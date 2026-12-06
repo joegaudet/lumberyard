@@ -122,6 +122,11 @@ export default class NoteView extends Component<NoteViewSignature> {
     return timeAgo(this.note?.updatedAt)
   }
 
+  /** True when the user cannot change the note: a member of the team. */
+  get readOnly(): boolean {
+    return !this.session.canEdit
+  }
+
   /** The name of a user id: the user, a user of the store, a person in the room, or "Someone". */
   nameOf = (userId: string): string => {
     const me = this.session.user
@@ -197,16 +202,19 @@ export default class NoteView extends Component<NoteViewSignature> {
                 · changed
                 {{this.changed}}
               </span>
-              {{#unless this.editingDetails}}
-                <Button
-                  @variant='outline'
-                  @size='sm'
-                  data-test-note-edit-details
-                  {{on 'click' this.editDetails}}
-                >
-                  Edit the details
-                </Button>
-              {{/unless}}
+              {{#if this.readOnly}}
+                <span class='kb-muted' data-test-note-read-only>You can read this note. Only an
+                  owner or an editor of the team can change it.</span>
+              {{else}}{{#unless this.editingDetails}}
+                  <Button
+                    @variant='outline'
+                    @size='sm'
+                    data-test-note-edit-details
+                    {{on 'click' this.editDetails}}
+                  >
+                    Edit the details
+                  </Button>
+                {{/unless}}{{/if}}
             </div>
           </header>
           <PublishPanel @note={{this.note}} />
@@ -237,7 +245,13 @@ export default class NoteView extends Component<NoteViewSignature> {
           <Typing @presence={{this.presence}} class='kb-margin-typing' />
         </div>
 
-        <LiveCursors @presence={{this.presence}} class='kb-note-cursors'>
+        {{! A member reads the note: the server refuses each change, so the text takes no input. }}
+        <LiveCursors
+          @presence={{this.presence}}
+          class='kb-note-cursors'
+          inert={{this.readOnly}}
+          data-test-note-body
+        >
           <Editor
             @room={{this.room}}
             @label='The text of the note'

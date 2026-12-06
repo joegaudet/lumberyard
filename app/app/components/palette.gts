@@ -79,7 +79,7 @@ export default class Palette extends Component {
         id: 'kb.new-note',
         title: 'New note',
         aliases: ['write', 'document'],
-        allowed: () => signedIn() && this.benchdog.enabled('kb.editing'),
+        allowed: () => this.session.canEdit && this.benchdog.enabled('kb.editing'),
         run: () => this.router.transitionTo('notes.new'),
       }),
       defineCommand({
@@ -93,7 +93,7 @@ export default class Palette extends Component {
         id: 'kb.resolve-thread',
         title: 'Resolve thread',
         needs: ['thread'],
-        allowed: () => signedIn() && this.benchdog.enabled('kb.comments'),
+        allowed: () => this.session.canComment && this.benchdog.enabled('kb.comments'),
         run: ({ context }) => this.comments.resolveThread(context['thread'] ?? ''),
         undo: (_value, { context }) => this.comments.reopenThread(context['thread'] ?? ''),
       }),

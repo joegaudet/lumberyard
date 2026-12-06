@@ -210,7 +210,13 @@ describe('the user routes', () => {
       meta: {
         editor: true,
         tenants: [
-          { org: 'ember-workbench', name: 'Ember Workbench', role: 'editor', kind: 'configured' },
+          {
+            org: 'ember-workbench',
+            name: 'Ember Workbench',
+            role: 'editor',
+            kind: 'configured',
+            publicComments: false,
+          },
         ],
         install: null,
       },
@@ -547,6 +553,8 @@ describe('readConfig', () => {
       [{ ...base, KB_WORKBENCH_DIR: 'a/../b' }, /KB_WORKBENCH_DIR/],
       [{ ...base, KB_WORKBENCH_REPO: 'nope' }, /owner\/name/],
       [{ ...base, GITHUB_CLIENT_ID: 'id' }, /together/],
+      [{ ...base, KB_TENANT: 'Not a login!' }, /KB_TENANT/],
+      [{ ...base, KB_TENANT: 'api' }, /KB_TENANT cannot be api/],
     ]
     for (const [env, message] of bad)
       assert.throws(() => readConfig(env), message, JSON.stringify(env))

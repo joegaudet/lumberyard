@@ -21,6 +21,7 @@ import { anchorOfSelection, placeAnchor, pageText } from 'kb/lib/anchor'
 import type { Anchor, PageText } from 'kb/lib/anchor'
 import { paint, pointAt, unpaint } from 'kb/lib/highlights'
 import type { IndexPage } from 'kb/lib/kb-index'
+import { orgApi } from 'kb/lib/org'
 import { anchorOf, pageRoom, withLinkage } from 'kb/lib/records'
 import type { StoreService } from 'kb/lib/records'
 import type ApiService from 'kb/services/api'
@@ -94,13 +95,14 @@ export default class PageReader extends Component<PageReaderSignature> {
     return pageRoom(this.args.page.id)
   }
 
-  /** True when the comments are on for the user: the flag, and a user. */
+  /** True when the comments are on for the user: the flag, and a user who can read them. */
   get live(): boolean {
-    return this.flags.comments && this.session.signedIn
+    return this.flags.comments && this.session.canRead
   }
 
   get notice(): string | null {
     if (!this.session.signedIn) return 'Sign in to read and write comments.'
+    if (!this.session.canRead) return 'Only the people of this team can read the comments.'
     return this.error
   }
 
@@ -109,7 +111,7 @@ export default class PageReader extends Component<PageReaderSignature> {
     this.loading = true
     try {
       const document = await this.api.json<JsonApiDocument>(
-        `/api/threads?page=${encodeURIComponent(this.args.page.id)}`,
+        orgApi(`/threads?page=${encodeURIComponent(this.args.page.id)}`),
       )
       const ledger = this.dovetail.sync?.ledger
       if (ledger) ledger.receive({ op: 'upsert', document })
@@ -188,7 +190,7 @@ export default class PageReader extends Component<PageReaderSignature> {
   get buttonStyle(): SafeString | null {
     void this.layout
     const { selected, frame } = this
-    if (!selected || !frame || !this.live) return null
+    if (!selected || !frame || !this.live || !this.session.canComment) return null
     const rect = selected.range.getBoundingClientRect()
     if (rect.bottom < 0 || rect.top > frame.clientHeight) return null
     const top = frame.offsetTop + rect.bottom + 6

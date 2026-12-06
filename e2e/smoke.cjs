@@ -2,15 +2,17 @@
 // server and the built app. It checks the live comments on a page, the live text and comments of
 // a note, the inbox and the toasts. It does not publish.
 //
-//   (cd ../app && npm run build)
-//   (cd ../server && npm run dev)        # the fixture index, the dev sign-in, no GitHub token
-//   node smoke.cjs [base URL]            # default http://127.0.0.1:8787
+//   pnpm build:app
+//   pnpm dev                             # the fixture index, the dev sign-in, no GitHub token
+//   node e2e/smoke.cjs [base URL]        # default http://127.0.0.1:8787
 //
 // It needs Playwright and Chromium (`npm i -g playwright && npx playwright install chromium`).
 // It stops at the first failed step, and at each error in a browser console.
 const { chromium } = require('playwright')
 
 const BASE = process.argv[2] ?? 'http://127.0.0.1:8787'
+/** The team of the dev run (KB_TENANT): each URL of the app starts with it. */
+const ORG = 'ember-workbench'
 const PAGE = 'millwork/prd/2026-11-20-codegen'
 const PAGE_TITLE = 'Codegen from one contract'
 const WAIT = 15000
@@ -30,7 +32,7 @@ async function person(browser, login) {
   })
   check(
     signIn.ok(),
-    `dev sign-in of ${login}: ${signIn.status()}. Is the server a dev run (npm run dev)?`,
+    `dev sign-in of ${login}: ${signIn.status()}. Is the server a dev run (pnpm dev)?`,
   )
   const page = await context.newPage()
   page.on(
@@ -50,7 +52,7 @@ async function person(browser, login) {
 
 async function pageFrame(page) {
   for (let i = 0; i < 200; i++) {
-    const frame = page.frames().find(f => f.url().includes('/api/pages/'))
+    const frame = page.frames().find(f => f.url().includes(`/api/orgs/${ORG}/pages/`))
     if (frame) return frame
     await page.waitForTimeout(100)
   }
@@ -65,7 +67,7 @@ const inboxCount = async who =>
 
 async function comments(ana, bo) {
   for (const who of [ana, bo]) {
-    await who.page.goto(`${BASE}/p/${PAGE}`)
+    await who.page.goto(`${BASE}/${ORG}/p/${PAGE}`)
     who.frame = await pageFrame(who.page)
     await who.frame.waitForSelector('main section#summary p', { timeout: WAIT })
   }
@@ -124,7 +126,9 @@ async function comments(ana, bo) {
   )
   check(highlights.length > 0, 'the page has no highlight for the thread')
   const threads = await (
-    await ana.context.request.get(`${BASE}/api/threads?page=${encodeURIComponent(PAGE)}`)
+    await ana.context.request.get(
+      `${BASE}/api/orgs/${ORG}/threads?page=${encodeURIComponent(PAGE)}`,
+    )
   ).json()
   const anchor = threads.data.at(-1)?.attributes.anchor
   check(
@@ -135,7 +139,7 @@ async function comments(ana, bo) {
 }
 
 async function notes(ana, bo) {
-  await ana.page.goto(`${BASE}/notes/new`)
+  await ana.page.goto(`${BASE}/${ORG}/notes/new`)
   const form = ana.page.locator('[data-test-new-note]')
   await form.getByLabel('Title').fill('Release checklist')
   await form.getByLabel('Project').selectOption({ label: 'Millwork' })
@@ -190,7 +194,7 @@ async function notes(ana, bo) {
   try {
     const ana = await person(browser, 'ana')
     const bo = await person(browser, 'bo')
-    const flags = await (await ana.context.request.get(`${BASE}/api/flags`)).json()
+    const flags = await (await ana.context.request.get(`${BASE}/api/orgs/${ORG}/flags`)).json()
     check(
       flags['kb.comments'] && flags['kb.editing'],
       `the flags for ana are ${JSON.stringify(flags)}: turn on kb.comments and kb.editing`,
