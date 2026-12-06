@@ -228,4 +228,13 @@ grant select, insert, update, delete on all tables in schema public to lumberyar
 grant usage, select on all sequences in schema public to lumberyard_app;
 revoke all on webhook_deliveries, kb_migrations from lumberyard_app;
 `,
+  `
+alter table tenant_repos add column commit_sha text;
+alter table tenant_repos add column built jsonb;
+alter table tenant_repos add column links jsonb;
+alter table tenant_repos add column indexed_at timestamptz;
+alter table pages add column repo_id bigint;
+alter table pages add column path text not null default '';
+create index pages_repo on pages (tenant_id, repo_id);
+`,
 ]

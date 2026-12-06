@@ -1,8 +1,7 @@
 // The Lumberyard GitHub App (WI-3): the app JWT, the install tokens, the roles from GitHub, the
 // check of a role each 10 minutes, the sign-in, and the links of the app from before the tenants.
 import assert from 'node:assert/strict'
-import { generateKeyPairSync, verify } from 'node:crypto'
-import type { KeyObject } from 'node:crypto'
+import { verify } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import type { Db } from '../src/db.ts'
 import { GitHubError } from '../src/github.ts'
@@ -10,85 +9,12 @@ import { GitHubApp } from '../src/github-app.ts'
 import { CHECK_MS, Memberships, githubIdOf } from '../src/memberships.ts'
 import { TenantStore } from '../src/tenants.ts'
 import type { Tenant, TenantRepo } from '../src/tenants.ts'
+import { APP_KEY, FakeAppGitHub } from './fake-github-app.ts'
 import { testDb } from './helpers.ts'
 import { sessionOf, testKb } from './kb.ts'
 import { ANA, world } from './world.ts'
 
-const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
-const PEM = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
-
-/** The routes of GitHub that the app calls, with the app JWT checked against `key`. */
-class FakeAppGitHub {
-  readonly calls: string[] = []
-  tokens = 0
-  /** The token of a sign-in to the ids of the installs that the person can see. */
-  readonly installs = new Map<string, number[]>()
-  /** `<org>/<login>` to a membership. */
-  readonly orgs = new Map<string, { role: 'admin' | 'member'; state: 'active' | 'pending' }>()
-  /** `<owner>/<repo>/<login>` to a permission. A missing one is `read`, as on a public repo. */
-  readonly permissions = new Map<string, string>()
-  /** The paths that answer 500. */
-  readonly failing = new Set<string>()
-
-  readonly key: KeyObject
-  readonly appId: string
-
-  constructor(key: KeyObject, appId: string) {
-    this.key = key
-    this.appId = appId
-  }
-
-  fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-    const url = new URL(input instanceof Request ? input.url : String(input))
-    const method = (init?.method ?? 'GET').toUpperCase()
-    const path = decodeURIComponent(url.pathname)
-    this.calls.push(`${method} ${path}`)
-    if (this.failing.has(path)) return Response.json({ message: 'down' }, { status: 500 })
-    const auth = new Headers(init?.headers).get('authorization')?.replace(/^Bearer /, '') ?? ''
-    let m = /^\/app\/installations\/(\d+)\/access_tokens$/.exec(path)
-    if (m && method === 'POST') {
-      if (!this.#validJwt(auth)) return Response.json({ message: 'bad JWT' }, { status: 401 })
-      this.tokens++
-      return Response.json(
-        {
-          token: `ghs_${m[1]}_${this.tokens}`,
-          expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-        },
-        { status: 201 },
-      )
-    }
-    if (path === '/user/installations') {
-      const ids = this.installs.get(auth) ?? []
-      return Response.json({ total_count: ids.length, installations: ids.map(id => ({ id })) })
-    }
-    if (!auth.startsWith('ghs_'))
-      return Response.json({ message: 'needs an install token' }, { status: 401 })
-    m = /^\/orgs\/([^/]+)\/memberships\/([^/]+)$/.exec(path)
-    if (m) {
-      const found = this.orgs.get(`${m[1]}/${m[2]}`)
-      return found ? Response.json(found) : Response.json({ message: 'Not Found' }, { status: 404 })
-    }
-    m = /^\/repos\/([^/]+\/[^/]+)\/collaborators\/([^/]+)\/permission$/.exec(path)
-    if (m) return Response.json({ permission: this.permissions.get(`${m[1]}/${m[2]}`) ?? 'read' })
-    return Response.json({ message: `No fake route ${method} ${path}` }, { status: 404 })
-  }
-
-  #validJwt(jwt: string): boolean {
-    const [head, body, signature] = jwt.split('.')
-    if (!head || !body || !signature) return false
-    if (
-      !verify(
-        'sha256',
-        Buffer.from(`${head}.${body}`),
-        this.key,
-        Buffer.from(signature, 'base64url'),
-      )
-    )
-      return false
-    const claims = JSON.parse(Buffer.from(body, 'base64url').toString()) as { iss: string }
-    return claims.iss === this.appId
-  }
-}
+const { publicKey, pem: PEM } = APP_KEY
 
 const ORG: Tenant = {
   id: 'gh-9001',

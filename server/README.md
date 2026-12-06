@@ -125,6 +125,9 @@ character of the page stays the same. A page that has a `<base>` with an `href` 
 - For a local page, the base is `/api/files/<page id>/`. This route serves the files of the page
   folder. It also serves the files of the docs folder of the project (the page folder without the
   key of the page), so a path such as `../../assets/site.js` resolves.
+- For a page of an installed tenant, the base is `/api/orgs/<slug>/files/<page id>/`. The HTML
+  comes from the database. The files come from GitHub at the commit of the index, with the install
+  token, so the assets of a private repo load too. The server keeps 300 files in a cache.
 
 `/api/files/` serves only files of a known type (HTML, CSS, JavaScript, JSON, images, fonts, text,
 Markdown, PDF). It does not serve a hidden file (a name that starts with `.`), a folder, or a file
@@ -216,6 +219,7 @@ request says so.
 | `src/tenants.ts`, `src/tenant-hub.ts`                             | The tenants, their repos and memberships, and the context of each tenant (ADR-0001).                  |
 | `src/webhook.ts`                                                  | `POST /api/github/webhook`: the installs of the Lumberyard GitHub App.                                |
 | `src/github-app.ts`, `src/memberships.ts`                         | The GitHub App (its JWT and install tokens) and the roles from GitHub, checked each 10 minutes.       |
+| `src/tenant-index.ts`, `src/repo-index.ts`, `src/tarball.ts`      | The index of each installed tenant: the repos from their tarballs, and the tree of `skillsaw tree`.   |
 | `src/writes.ts`                                                   | `handleWrite`: the rules of each record, and the notifications.                                       |
 | `src/anchor.ts`, `src/page-text.ts`, `src/reanchor.ts`            | The anchors of the threads.                                                                           |
 | `src/index-source.ts`, `src/base.ts`                              | `index.json`, the pages with their base, and the files route, with the host allow-list and the cache. |

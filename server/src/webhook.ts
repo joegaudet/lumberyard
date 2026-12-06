@@ -34,6 +34,8 @@ export interface WebhookOptions {
   hub: TenantHub
   /** The users (global), for the person who installs the app. */
   users: Repos
+  /** The indexer of the installed tenants (WI-4). Null with no GitHub App. */
+  indexer?: { refresh(tenant: Tenant, repoIds?: number[]): Promise<void> } | null
   log: (message: string) => void
   onError: (error: unknown) => void
 }
@@ -146,6 +148,8 @@ export class GitHubWebhook {
         return this.#installationTarget(payload)
       case 'repository':
         return this.#repository(payload)
+      case 'push':
+        return this.#push(payload)
       default:
         return 'ignored'
     }
@@ -173,6 +177,7 @@ export class GitHubWebhook {
         await store.setMembership(tenant.id, sender.id, 'owner')
       }
       hub.forget(tenant.slug)
+      this.#index(tenant)
       log(
         `The GitHub App is on ${install.account}: the tenant ${tenant.slug}, ${repos.length} repo(s).`,
       )
@@ -192,6 +197,8 @@ export class GitHubWebhook {
       if (tenant.kind === 'configured' || tenant.state === 'uninstalled') return 'ignored'
       await store.setState(tenant.id, action === 'suspend' ? 'suspended' : 'active')
       hub.forget(tenant.slug)
+      // The repos can have changed while the app was suspended.
+      if (action === 'unsuspend') this.#index({ ...tenant, state: 'active' })
       return action === 'suspend' ? 'suspended' : 'active'
     }
     return 'ignored'
@@ -200,12 +207,18 @@ export class GitHubWebhook {
   async #installationRepositories(payload: Json): Promise<string> {
     const { store, hub } = this.#o
     const tenant = await this.#tenant(installOf(payload['installation'], undefined))
-    await store.addRepos(tenant.id, reposOf(payload['repositories_added']))
+    const added = reposOf(payload['repositories_added'])
+    await store.addRepos(tenant.id, added)
     await store.removeRepoIds(
       tenant.id,
       reposOf(payload['repositories_removed']).map(r => r.repoId),
     )
     hub.forget(tenant.slug)
+    // Each run also drops the pages of the removed repos.
+    this.#index(
+      tenant,
+      added.map(r => r.repoId),
+    )
     return 'repos'
   }
 
@@ -237,15 +250,43 @@ export class GitHubWebhook {
       case 'publicized':
       case 'edited':
         await store.updateRepo(tenant.id, repo.repoId, { repo: repo.repo, private: repo.private })
+        // A new name is a new project slug, so the page ids change.
+        this.#index(tenant, payload['action'] === 'renamed' ? [repo.repoId] : [])
         break
       case 'deleted':
       case 'transferred':
         await store.removeRepoIds(tenant.id, [repo.repoId])
+        this.#index(tenant, [])
         break
       default:
         return 'ignored'
     }
     hub.forget(tenant.slug)
     return 'repo'
+  }
+
+  /** A push to the default branch of a repo of an install: the index of the repo changes. */
+  async #push(payload: Json): Promise<string> {
+    const tenant = await this.#o.store.byInstallation(installationId(payload))
+    // The configured tenant has its index from KB_INDEX.
+    if (!tenant || tenant.kind !== 'installed' || tenant.state !== 'active') return 'ignored'
+    const repository = payload['repository']
+    if (!isObject(repository) || typeof repository['id'] !== 'number')
+      throw new PayloadError('The payload has no repository.')
+    const branch = repository['default_branch']
+    if (typeof branch !== 'string' || payload['ref'] !== `refs/heads/${branch}`) return 'ignored'
+    if (!(await this.#o.store.repos(tenant.id)).some(r => r.repoId === repository['id']))
+      return 'ignored'
+    this.#index(tenant, [repository['id']])
+    return 'indexing'
+  }
+
+  /**
+   * Starts a refresh of the index of a tenant, and does not wait: GitHub waits 10 seconds at
+   * most for the answer. The indexer sends its errors to `onError`.
+   */
+  #index(tenant: Tenant, repoIds?: number[]): void {
+    if (tenant.kind !== 'installed') return
+    void this.#o.indexer?.refresh(tenant, repoIds)
   }
 }

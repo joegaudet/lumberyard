@@ -147,6 +147,20 @@ export interface IndexSourceOptions {
   cacheSize?: number
   /** An index in memory: `load` gives it, and reads no file. For a tenant with no index yet. */
   memory?: KbIndex
+  /** The index and the pages of an installed tenant, from the database (PRD FR-4). */
+  store?: PageStore
+}
+
+/**
+ * The index, the pages and the files of an installed tenant. Each page gets the files route as
+ * its base, so a private repo serves its assets through the server too.
+ */
+export interface PageStore {
+  index(): Promise<KbIndex>
+  /** The HTML of a page, or null when the store has none. */
+  html(id: string): Promise<string | null>
+  /** A file of the files route (the parts are checked), or null. */
+  file(path: string[]): Promise<Uint8Array | null>
 }
 
 /** An index with no project and no page. */
@@ -176,9 +190,11 @@ export class IndexSource {
   /** The files route of a local index: a URL path (`<project>` or `<page id>`) to its folder. */
   #mounts = new Map<string, string>()
   readonly #memory: KbIndex | null
+  readonly #store: PageStore | null
 
   constructor(options: IndexSourceOptions) {
     this.#memory = options.memory ?? null
+    this.#store = options.store ?? null
     this.#remote = HTTP.test(options.location)
     this.location = this.#remote ? options.location : resolve(options.location)
     this.#pagesRoot = options.pagesRoot ? resolve(options.pagesRoot) : null
@@ -213,13 +229,15 @@ export class IndexSource {
    * load). On an error, the old index stays.
    */
   async load(): Promise<string[]> {
-    const index = this.#memory
-      ? checkIndex(this.#memory)
-      : checkIndex(
-          JSON.parse(
-            this.#remote ? await this.#fetchIndex() : await readFile(this.location, 'utf8'),
-          ),
-        )
+    const index = this.#store
+      ? checkIndex(await this.#store.index())
+      : this.#memory
+        ? checkIndex(this.#memory)
+        : checkIndex(
+            JSON.parse(
+              this.#remote ? await this.#fetchIndex() : await readFile(this.location, 'utf8'),
+            ),
+          )
     const old = this.#pages
     const pages = new Map(index.pages.map(p => [p.id, p]))
     const changed = [...pages.values()]
@@ -228,7 +246,7 @@ export class IndexSource {
     this.#index = index
     this.#pages = pages
     this.#hosts = hostsOf(index, this.#remote ? this.location : null)
-    this.#mounts = this.#remote ? new Map() : this.#mountsOf(index)
+    this.#mounts = this.#remote || this.#store || this.#memory ? new Map() : this.#mountsOf(index)
     return changed
   }
 
@@ -273,6 +291,12 @@ export class IndexSource {
     if (!page) throw new PageError(404, `No page ${id} in the index.`)
     const cached = page.sha256 ? recall(this.#cache, page.sha256) : undefined
     if (cached !== undefined) return { html: cached, sha256: page.sha256 }
+    if (this.#store) {
+      const stored = await this.#store.html(id)
+      if (stored === null) throw new PageError(502, `No HTML for ${id}.`)
+      if (page.sha256) remember(this.#cache, page.sha256, stored, this.#cacheSize)
+      return { html: stored, sha256: page.sha256 }
+    }
     const bytes = await this.#read(page)
     const html = new TextDecoder().decode(bytes)
     const sha256 = page.sha256 || createHash('sha256').update(bytes).digest('hex')
@@ -288,11 +312,13 @@ export class IndexSource {
     const { html, sha256 } = await this.html(id)
     const page = this.#pages.get(id)
     if (!page) throw new PageError(404, `No page ${id} in the index.`)
-    const base = HTTP.test(page.url)
-      ? new URL(page.url).href
-      : this.#remote
-        ? new URL(page.url, this.location).href
-        : `${files}${page.id.split('/').map(encodeURIComponent).join('/')}/`
+    const base = this.#store
+      ? `${files}${page.id.split('/').map(encodeURIComponent).join('/')}/`
+      : HTTP.test(page.url)
+        ? new URL(page.url).href
+        : this.#remote
+          ? new URL(page.url, this.location).href
+          : `${files}${page.id.split('/').map(encodeURIComponent).join('/')}/`
     const key = `${sha256}\n${base}`
     const cached = page.sha256 ? recall(this.#served, key) : undefined
     if (cached !== undefined) return { html: cached, sha256, base }
@@ -314,6 +340,12 @@ export class IndexSource {
       )
     )
       throw missing
+    if (this.#store) {
+      const type = typeOf(path.at(-1) ?? '')
+      const bytes = type ? await this.#store.file(path) : null
+      if (!type || !bytes) throw missing
+      return { bytes, type }
+    }
     for (let i = path.length - 1; i >= 1; i--) {
       const folder = this.#mounts.get(path.slice(0, i).join('/'))
       if (folder !== undefined) return this.#mounted(folder, path.slice(i))

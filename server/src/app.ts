@@ -35,6 +35,7 @@ import { TenantStore } from './tenants.ts'
 import { GitHubWebhook, PURGE_DAYS } from './webhook.ts'
 import { GitHubApp } from './github-app.ts'
 import { Memberships } from './memberships.ts'
+import { TenantIndexer } from './tenant-index.ts'
 import { THREAD_STATES } from './types.ts'
 import type { KbUser, ThreadState } from './types.ts'
 
@@ -59,6 +60,8 @@ export interface Kb {
   dovetail: DovetailServer<KbUser>
   /** The tenants of the process (ADR-0001). */
   tenants: TenantHub
+  /** The indexer of the installed tenants (WI-4), or null with no GitHub App. */
+  indexer: TenantIndexer | null
   /** The repos, the index and the publish of the configured tenant (KB_TENANT). */
   repos: Repos
   index: IndexSource
@@ -108,8 +111,36 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     ? new GitHubApp({ ...config.githubApp, fetch: options.fetch, api: options.githubApi })
     : null
   const memberships = new Memberships({ store, app: githubApp, onError })
+  // The index of each installed tenant comes from its repos (WI-4). After a refresh, each loaded
+  // context of the tenant loads its index again and checks the anchors of the changed pages.
+  const indexer = githubApp
+    ? new TenantIndexer({
+        db,
+        store,
+        app: githubApp,
+        log,
+        onError,
+        onIndexed: async tenant => {
+          for (const context of await hub.loaded()) {
+            if (context.tenant.id !== tenant.id) continue
+            await context.index.load()
+            await context.reanchor.run()
+          }
+        },
+      })
+    : null
   const hub = new TenantHub({
     roleOf: (tenant, user) => memberships.role(tenant, user),
+    indexFor: indexer
+      ? async tenant => {
+          const source = new IndexSource({
+            location: `github:${tenant.slug}`,
+            store: indexer.pagesOf(tenant),
+          })
+          await source.load()
+          return source
+        }
+      : undefined,
     db,
     store,
     configured: {
@@ -263,6 +294,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     store,
     hub,
     users,
+    indexer,
     log,
     onError,
   })
@@ -496,6 +528,8 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   if (config.purgeSeconds > 0) await purge()
   // The index can have changed while the server was stopped.
   await home.reanchor.run()
+  // A repo that the indexer did not read (a stop in the middle of a read) is read now.
+  if (indexer) void indexer.catchUp()
 
   let http: ReturnType<typeof serve> | null = null
   let wss: WebSocketServer | null = null
@@ -504,6 +538,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     app,
     dovetail: server,
     tenants: hub,
+    indexer,
     repos: home.repos,
     index,
     publisher: home.publisher,

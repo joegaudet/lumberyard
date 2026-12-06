@@ -100,12 +100,52 @@ lower case. The slug is the URL segment and the room prefix.
   `gh-<account id>`. A user has a role in it: `owner`, `editor` or `member`. Its pages are public
   only when the owner leaves them public and each repo of the install is public.
 - An install on the account whose slug is `KB_TENANT` goes to the configured tenant. It keeps
-  its id and its data, and an uninstall leaves it active.
+  its id and its data, and an uninstall leaves it active. Its index stays `KB_INDEX`: a push to
+  one of its repos changes nothing.
 - An unknown, suspended or uninstalled tenant answers 404. So does a private tenant to a user
   with no role in it.
 - Some names are the first segment of a path of the server or the app: `api`, `assets`, `auth`,
   `comments`, `dovetail`, `notes` and `p`. A login with one of these names gets the slug
   `<login>-team`. `KB_TENANT` cannot be one of these names.
+
+### The index of an installed tenant
+
+The server makes the index of an installed tenant from its repos (PRD FR-4), with the install
+token. It reads each repo at the head of its default branch:
+
+1. The commit SHA, then `.skillsaw/config.json` at that commit. The config gives the docs folders
+   and the tree folder as Skillsaw does (default `docs/<kind folder>` and `docs`).
+2. The tarball of the commit. The server keeps only `<tree folder>/tree.json`, `links.json`,
+   `index.html` and each `<docs folder>/<name>/index.html`.
+3. The tree of `skillsaw tree`: the groups and the `place` of `tree.json`, the parents from the
+   links of the meta cells, and the order. A page with no h1, status or owner is not a page.
+
+The project of a repo has the slug of the repo name in lower case, so a page id is
+`<repo name>/<skillsaw key>`. Its `name` is the `title` of `tree.json` (the repo name when the
+title is `Knowledge base`). Its `docs` is the tree folder on GitHub. The `url` of a page is its
+`published` URL, else a URL under `tracker.pagesUrl`, else the file on GitHub.
+
+The server keeps the project and the pages of each repo in `tenant_repos`, and the HTML of each
+page in `pages`. All processes serve the same index. A repo that the server cannot read shows
+with 0 pages and a `problem`:
+
+| Repo                                    | `problem`                                                              |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| No `tree.json`                          | `The repo has no Skillsaw knowledge base: there is no docs/tree.json.` |
+| A bad `tree.json` or config             | The file and what is wrong, as Skillsaw says it.                       |
+| No commit                               | `The repo is empty.`                                                   |
+| The install cannot see it (403, 404)    | `Lumberyard cannot read the repo: …`                                   |
+| Not read yet (or the first read failed) | `Lumberyard did not read the repo yet.`                                |
+
+When GitHub fails (5xx, network), the last index of the repo stays, and the next push reads it
+again. At the start, the server reads each repo that it did not read yet. A repo at the same
+commit as its last read is not read again.
+
+A page of an installed tenant comes from the database, with the base
+`/api/orgs/<slug>/files/<page id>/`. The files route reads a file of the page folder from GitHub
+at the commit of the index, and caches it. `/api/orgs/<slug>/files/<project>/<path>` reads the
+folder above the docs folders, when each docs folder has the same one (not the root of the repo).
+`links.json` (version 1) stays in `tenant_repos.links`.
 
 | Role              | Pages       | Comments and notes                              | Comment | Write a note, publish |
 | ----------------- | ----------- | ----------------------------------------------- | ------- | --------------------- |
@@ -122,18 +162,20 @@ wrong. With no secret, the route answers 503. The server keeps the id of each de
 (`X-GitHub-Delivery`), so a resend changes nothing and gets `{ "status": "resent" }`. A payload
 with missing fields gets 422, and the server forgets its id, so GitHub can send it again.
 
-| Event                       | Action                                          | Change                                                                                                       |
-| --------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `installation`              | `created`                                       | Makes the tenant, or takes back an uninstalled one with its data. Sets its repos. The sender is its `owner`. |
-| `installation`              | `deleted`                                       | The tenant is `uninstalled`. Its data stays for 30 days, then the purge deletes it.                          |
-| `installation`              | `suspend`, `unsuspend`                          | The tenant is `suspended`, or `active` again.                                                                |
-| `installation_repositories` | `added`, `removed`                              | Adds or removes repos (by repo id).                                                                          |
-| `installation_target`       | `renamed`                                       | The new login is the new slug. The old slug answers 404.                                                     |
-| `repository`                | `renamed`, `edited`, `privatized`, `publicized` | Changes the name or the visibility of the repo.                                                              |
-| `repository`                | `deleted`, `transferred`                        | Removes the repo.                                                                                            |
-| `ping`                      |                                                 | `{ "status": "pong" }`.                                                                                      |
+| Event                       | Action                                          | Change                                                                                                                                                       |
+| --------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `installation`              | `created`                                       | Makes the tenant, or takes back an uninstalled one with its data. Sets its repos. The sender is its `owner`. Reads each repo.                                |
+| `installation`              | `deleted`                                       | The tenant is `uninstalled`. Its data stays for 30 days, then the purge deletes it.                                                                          |
+| `installation`              | `suspend`, `unsuspend`                          | The tenant is `suspended`, or `active` again.                                                                                                                |
+| `installation_repositories` | `added`, `removed`                              | Adds or removes repos (by repo id). Reads each added repo. A removed repo goes from the index with its pages.                                                |
+| `installation_target`       | `renamed`                                       | The new login is the new slug. The old slug answers 404.                                                                                                     |
+| `repository`                | `renamed`, `edited`, `privatized`, `publicized` | Changes the name or the visibility of the repo. A new name is a new project slug: the server reads the repo.                                                 |
+| `repository`                | `deleted`, `transferred`                        | Removes the repo.                                                                                                                                            |
+| `push`                      |                                                 | A push to the default branch of a repo of an installed tenant: `{ "status": "indexing" }`, and the server reads the repo. Another branch or repo: `ignored`. |
+| `ping`                      |                                                 | `{ "status": "pong" }`.                                                                                                                                      |
 
-Each other event gets `{ "status": "ignored" }`. The app subscribes to the `Repository` events.
+Each other event gets `{ "status": "ignored" }`. The app subscribes to the `Push` and
+`Repository` events, and has the permissions Contents (read) and Metadata (read).
 GitHub sends the `installation` and `installation_repositories` events with no subscription. The
 purge runs at the start and each `KB_PURGE_SECONDS` (default one day). It also deletes the ids of
 the deliveries after 30 days.
@@ -174,6 +216,8 @@ the deliveries after 30 days.
 
 The routes of a tenant are under `/api/orgs/<slug>/`. The same routes under `/api/` are the
 routes of the configured tenant. The base of a page of a tenant is `/api/orgs/<slug>/files/`.
+The index and the pages of an installed tenant come from the database (see "The index of an
+installed tenant").
 
 | Route                                                                                          | Answer                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

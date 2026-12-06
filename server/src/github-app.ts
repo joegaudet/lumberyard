@@ -28,6 +28,9 @@ export interface GitHubPerson {
 /** The repos that the role check reads at most, so one check makes a known number of calls. */
 export const MAX_ROLE_REPOS = 50
 
+/** The largest file that `contents` gives. */
+export const MAX_CONTENTS_BYTES = 20 * 1024 * 1024
+
 const b64url = (data: string | Buffer) => Buffer.from(data).toString('base64url')
 const segment = (value: string) => encodeURIComponent(value)
 const repoPath = (repo: string) => repo.split('/').map(segment).join('/')
@@ -65,11 +68,18 @@ export class GitHubApp {
     return `${head}.${body}.${b64url(signature)}`
   }
 
-  #request(method: string, route: string, token: string): Promise<Response> {
+  #request(
+    method: string,
+    route: string,
+    token: string,
+    accept = 'application/vnd.github+json',
+    redirect: RequestRedirect = 'follow',
+  ): Promise<Response> {
     return this.#fetch(`${this.#api}${route}`, {
       method,
+      redirect,
       headers: {
-        accept: 'application/vnd.github+json',
+        accept,
         authorization: `Bearer ${token}`,
         'x-github-api-version': '2022-11-28',
         'user-agent': 'lumberyard',
@@ -104,6 +114,80 @@ export class GitHubApp {
       expires: Number.isFinite(at) ? at : this.#now() + 3_600_000,
     })
     return token
+  }
+
+  /**
+   * The commit SHA of a ref of a repo (default: the head of the default branch), or null for an
+   * empty repo (409). A repo that the install cannot see gives a 404 GitHubError.
+   */
+  async commitOf(installationId: number, repo: string, ref = 'HEAD'): Promise<string | null> {
+    const response = await this.#request(
+      'GET',
+      `/repos/${repoPath(repo)}/commits/${segment(ref)}`,
+      await this.installationToken(installationId),
+      'application/vnd.github.sha',
+    )
+    if (response.status === 409) return null
+    if (!response.ok)
+      throw new GitHubError(response.status, `GitHub refused the commit (${response.status}).`)
+    const sha = (await response.text()).trim()
+    if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new GitHubError(502, 'GitHub gave no commit.')
+    return sha
+  }
+
+  /** The bytes of a file of a repo at a commit, or null when there is no such file. */
+  async contents(
+    installationId: number,
+    repo: string,
+    path: string,
+    ref: string,
+  ): Promise<Uint8Array | null> {
+    const file = path.split('/').map(segment).join('/')
+    const response = await this.#request(
+      'GET',
+      `/repos/${repoPath(repo)}/contents/${file}?ref=${segment(ref)}`,
+      await this.installationToken(installationId),
+      'application/vnd.github.raw',
+    )
+    if (response.status === 404) return null
+    if (!response.ok)
+      throw new GitHubError(response.status, `GitHub refused a file (${response.status}).`)
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (bytes.length > MAX_CONTENTS_BYTES) throw new GitHubError(502, 'The file is too large.')
+    return bytes
+  }
+
+  /**
+   * The tarball of a repo at a commit: a gzip stream. GitHub answers with a redirect to a
+   * download URL that has its own token, so the next request has no token of the app.
+   */
+  async tarball(
+    installationId: number,
+    repo: string,
+    ref: string,
+  ): Promise<ReadableStream<Uint8Array>> {
+    let response = await this.#request(
+      'GET',
+      `/repos/${repoPath(repo)}/tarball/${segment(ref)}`,
+      await this.installationToken(installationId),
+      'application/vnd.github+json',
+      'manual',
+    )
+    for (let hop = 0; hop < 3; hop++) {
+      const location = response.headers.get('location')
+      if (response.status < 300 || response.status >= 400 || !location) break
+      const next = new URL(location, this.#api)
+      if (next.protocol !== 'https:' && next.protocol !== 'http:')
+        throw new GitHubError(502, 'GitHub gave a bad tarball link.')
+      await response.body?.cancel()
+      response = await this.#fetch(next, {
+        redirect: 'manual',
+        headers: { 'user-agent': 'lumberyard' },
+      })
+    }
+    if (!response.ok || !response.body)
+      throw new GitHubError(response.status, `GitHub refused the tarball (${response.status}).`)
+    return response.body
   }
 
   /** The ids of the installs of the app that a person can see, with the token of the sign-in. */

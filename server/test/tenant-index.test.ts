@@ -1,0 +1,455 @@
+// The index of each installed tenant (PRD FR-4, WI-4), with two tenants on one server: Acme Labs
+// and Globex. Each has a repo `billing-api`, so their page ids are the same: each tenant must
+// see its own pages only. The fake GitHub has the repos, their commits and their tarballs.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { after, before, beforeEach, describe, it } from 'node:test'
+import type { Kb } from '../src/app.ts'
+import { createKb } from '../src/app.ts'
+import type { Config } from '../src/config.ts'
+import { tenantDb } from '../src/db.ts'
+import type { Db } from '../src/db.ts'
+import type { KbIndex } from '../src/index-source.ts'
+import { noTree } from '../src/repo-index.ts'
+import { EMPTY_REPO, NOT_READ } from '../src/tenant-index.ts'
+import type { KbUser } from '../src/types.ts'
+import { signatureOf } from '../src/webhook.ts'
+import { APP_KEY, FakeAppGitHub } from './fake-github-app.ts'
+import { testDb } from './helpers.ts'
+import { WEBHOOK_SECRET, sessionOf, testKb } from './kb.ts'
+import { pageHtml } from './skillsaw-pages.ts'
+import { ANA, BO, CY, anchorOf, commentOp, okData, threadOp } from './world.ts'
+
+const ORIGIN = 'http://kb.test'
+const APP_ENV = {
+  GITHUB_APP_ID: '12345',
+  GITHUB_APP_PRIVATE_KEY: APP_KEY.pem.replace(/\n/g, '\\n'),
+  GITHUB_APP_SLUG: 'lumberyard',
+}
+
+const ACME = { id: 501, account: { id: 9001, login: 'Acme-Labs', type: 'Organization' } }
+const GLOBEX = { id: 601, account: { id: 9002, login: 'Globex', type: 'Organization' } }
+const ACME_BILLING = {
+  id: 21,
+  name: 'billing-api',
+  full_name: 'Acme-Labs/billing-api',
+  private: true,
+}
+const ACME_WIDGETS = { id: 22, name: 'widgets', full_name: 'Acme-Labs/widgets', private: true }
+const GLOBEX_BILLING = {
+  id: 31,
+  name: 'billing-api',
+  full_name: 'Globex/billing-api',
+  private: true,
+}
+
+const PRD = 'billing-api/prd/2026-10-05-invoices'
+const ADR = 'billing-api/adr/0001-ledger'
+const TREE = JSON.stringify({
+  title: 'Billing API',
+  owner: 'Ana',
+  groups: [{ id: 'core', title: 'Core' }],
+  place: { 'prd/2026-10-05-invoices': { group: 'core' } },
+  published: {},
+})
+
+/** The files of a billing repo, with a PRD of this title and an ADR under it. */
+const billingFiles = (title: string) => ({
+  'README.md': '# Billing\n',
+  'docs/tree.json': TREE,
+  'docs/prd/2026-10-05-invoices/index.html': pageHtml({
+    title,
+    created: '2026-10-05',
+    lead: `${title}: the plan.`,
+  }),
+  'docs/prd/2026-10-05-invoices/flow.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  'docs/adr/0001-ledger/index.html': pageHtml({
+    title: 'A ledger',
+    created: '2026-10-07',
+    cites: ['../../prd/2026-10-05-invoices/index.html'],
+  }),
+  'docs/assets/site.css': 'body { color: black }',
+  'src/index.ts': 'export {}\n',
+})
+
+let db: Db
+let gh: FakeAppGitHub
+let kb: Kb
+let config: Config
+let errors: unknown[]
+
+before(async () => {
+  db = await testDb()
+})
+
+after(async () => {
+  await db.close()
+})
+
+beforeEach(async () => {
+  gh = new FakeAppGitHub()
+  // Each repo is private: a person reads it only with a permission.
+  gh.defaultPermission = 'none'
+  gh.push('Acme-Labs/billing-api', billingFiles('Acme invoices'))
+  gh.push('Acme-Labs/widgets', { 'README.md': '# Widgets\n' })
+  gh.push('Globex/billing-api', billingFiles('Globex invoices'))
+  ;({ kb, config, errors } = await testKb(db, APP_ENV, { fetch: gh.fetch }))
+})
+
+/** A delivery of GitHub, signed with the secret of the test server. */
+async function deliver(event: string, payload: unknown, server: Kb = kb) {
+  const body = JSON.stringify(payload)
+  const response = await server.app.request(`${ORIGIN}/api/github/webhook`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-github-event': event,
+      'x-github-delivery': randomUUID(),
+      'x-hub-signature-256': signatureOf(WEBHOOK_SECRET, body),
+    },
+    body,
+  })
+  return ((await response.json()) as { status?: string }).status
+}
+
+const sender = (user: KbUser) => ({ id: Number(user.id.slice(3)), login: user.login })
+
+/** Installs the app on Acme Labs (owner Ana) and on Globex (owner Bo), and waits for the reads. */
+async function installBoth() {
+  assert.equal(
+    await deliver('installation', {
+      action: 'created',
+      installation: ACME,
+      repositories: [ACME_BILLING, ACME_WIDGETS],
+      sender: sender(ANA),
+    }),
+    'installed',
+  )
+  assert.equal(
+    await deliver('installation', {
+      action: 'created',
+      installation: GLOBEX,
+      repositories: [GLOBEX_BILLING],
+      sender: sender(BO),
+    }),
+    'installed',
+  )
+  await kb.indexer?.idle()
+}
+
+const get = (path: string, user: KbUser | null) =>
+  kb.app.request(`${ORIGIN}${path}`, { headers: user ? { cookie: sessionOf(user) } : {} })
+
+async function indexOf(org: string, user: KbUser): Promise<KbIndex> {
+  const response = await get(`/api/orgs/${org}/index`, user)
+  assert.equal(response.status, 200, `the index of ${org}`)
+  return (await response.json()) as KbIndex
+}
+
+const push = (installation: { id: number }, repo: { id: number }, ref = 'refs/heads/main') =>
+  deliver('push', {
+    ref,
+    installation: { id: installation.id },
+    repository: { ...repo, default_branch: 'main' },
+  })
+
+const tarballs = () => gh.calls.filter(call => call.includes('/tarball/')).length
+
+describe('the index of an installed tenant', () => {
+  it('reads each repo of the install: its groups and pages, or why it has none', async () => {
+    await installBoth()
+    const index = await indexOf('acme-labs', ANA)
+    assert.equal(index.name, 'Acme-Labs')
+    assert.deepEqual(
+      index.projects.map(p => [p.slug, p.name, p.problem, p.groups.map(g => g.title)]),
+      [
+        ['billing-api', 'Billing API', '', ['Core']],
+        ['widgets', 'widgets', noTree('docs/tree.json'), []],
+      ],
+    )
+    assert.deepEqual(
+      index.pages.map(p => [p.id, p.title, p.parent]),
+      [
+        [PRD, 'Acme invoices', null],
+        [ADR, 'A ledger', PRD],
+      ],
+    )
+    assert.equal(
+      index.pages[0]?.url,
+      'https://github.com/Acme-Labs/billing-api/blob/HEAD/docs/prd/2026-10-05-invoices/index.html',
+    )
+    assert.deepEqual(errors, [])
+  })
+
+  it('serves the pages from the database, with the files route as their base', async () => {
+    await installBoth()
+    const calls = gh.calls.length
+    const response = await get(`/api/orgs/acme-labs/pages/${PRD}`, ANA)
+    assert.equal(response.status, 200)
+    const html = await response.text()
+    assert.match(html, /<h1>Acme invoices<\/h1>/)
+    assert.match(
+      html,
+      /<base href="\/api\/orgs\/acme-labs\/files\/billing-api\/prd\/2026-10-05-invoices\/">/,
+    )
+    assert.equal(gh.calls.length, calls, 'a page comes from the database, not from GitHub')
+  })
+
+  it('gives the files of a page from GitHub at the commit of the index', async () => {
+    await installBoth()
+    const svg = await get(
+      '/api/orgs/acme-labs/files/billing-api/prd/2026-10-05-invoices/flow.svg',
+      ANA,
+    )
+    assert.equal(svg.status, 200)
+    assert.equal(svg.headers.get('content-type'), 'image/svg+xml')
+    assert.equal(await svg.text(), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    // `../../assets/site.css` of a page: the folder above the docs folders.
+    const css = await get('/api/orgs/acme-labs/files/billing-api/assets/site.css', ANA)
+    assert.equal(css.status, 200)
+    assert.equal(await css.text(), 'body { color: black }')
+    const reads = gh.calls.filter(call => call.includes('/contents/docs/')).length
+    await get('/api/orgs/acme-labs/files/billing-api/assets/site.css', ANA)
+    assert.equal(
+      gh.calls.filter(call => call.includes('/contents/docs/')).length,
+      reads,
+      'the second read comes from the cache',
+    )
+    for (const path of [
+      'billing-api/assets/missing.css',
+      'billing-api/prd/2026-10-05-invoices/index.ts',
+      'billing-api/.git/config',
+      'widgets/README.md',
+      'other/x.css',
+    ])
+      assert.equal(
+        (await get(`/api/orgs/acme-labs/files/${path}`, ANA)).status,
+        404,
+        `no file ${path}`,
+      )
+    // The download of the tarball has its own token: the app token does not go there.
+    assert.ok(gh.downloads.length > 0)
+    assert.ok(gh.downloads.every(headers => headers.get('authorization') === null))
+  })
+
+  it('reads a repo again after a push to its default branch', async () => {
+    await installBoth()
+    const before = (await indexOf('acme-labs', ANA)).pages.find(p => p.id === PRD)
+    gh.push('Acme-Labs/billing-api', {
+      'docs/prd/2026-10-05-invoices/index.html': pageHtml({
+        title: 'Acme invoices, take two',
+        created: '2026-10-05',
+      }),
+    })
+    assert.equal(await push(ACME, ACME_BILLING), 'indexing')
+    await kb.indexer?.idle()
+    const now = (await indexOf('acme-labs', ANA)).pages.find(p => p.id === PRD)
+    assert.equal(now?.title, 'Acme invoices, take two')
+    assert.notEqual(now?.sha256, before?.sha256)
+    const page = await (await get(`/api/orgs/acme-labs/pages/${PRD}`, ANA)).text()
+    assert.match(page, /take two/)
+    // The files route reads the files at the new commit.
+    const svg = await get(
+      '/api/orgs/acme-labs/files/billing-api/prd/2026-10-05-invoices/flow.svg',
+      ANA,
+    )
+    assert.equal(svg.status, 200)
+  })
+
+  it('checks the anchors of the threads of a page that a push changes', async () => {
+    await installBoth()
+    const context = await kb.tenants.get('acme-labs')
+    assert.ok(context)
+    const sha256 = (await indexOf('acme-labs', ANA)).pages.find(p => p.id === PRD)?.sha256
+    const write = (op: ReturnType<typeof threadOp>) =>
+      context.writes.handle({
+        user: ANA,
+        session: 's-1',
+        id: randomUUID(),
+        room: `page:${PRD}`,
+        op,
+      })
+    const id = randomUUID()
+    const anchor = anchorOf('Acme invoices: the plan.', null, sha256)
+    okData(await write(threadOp(id, { page: PRD, anchor: { ...anchor } })))
+    okData(await write(commentOp(randomUUID(), id, { body: 'Which plan?' })))
+    assert.equal((await context.repos.threads({ page: PRD }))[0]?.state, 'open')
+    // The new page has no lead: the text of the thread is gone.
+    gh.push('Acme-Labs/billing-api', {
+      'docs/prd/2026-10-05-invoices/index.html': pageHtml({ title: 'Acme invoices' }),
+    })
+    await push(ACME, ACME_BILLING)
+    await kb.indexer?.idle()
+    const [thread] = await context.repos.threads({ page: PRD })
+    assert.equal(thread?.state, 'outdated')
+  })
+
+  it('does not read a repo again for another branch, another repo or the same commit', async () => {
+    await installBoth()
+    const read = tarballs()
+    assert.equal(await push(ACME, ACME_BILLING, 'refs/heads/feature'), 'ignored')
+    assert.equal(await push(ACME, { id: 99 }), 'ignored')
+    assert.equal(await push(ACME, ACME_BILLING), 'indexing')
+    await kb.indexer?.idle()
+    assert.equal(tarballs(), read, 'the commit did not change')
+  })
+
+  it('keeps the pages of each tenant apart', async () => {
+    await installBoth()
+    assert.equal(
+      (await indexOf('globex', BO)).pages.find(p => p.id === PRD)?.title,
+      'Globex invoices',
+    )
+    assert.equal(
+      (await indexOf('acme-labs', ANA)).pages.find(p => p.id === PRD)?.title,
+      'Acme invoices',
+    )
+    const globex = await (await get(`/api/orgs/globex/pages/${PRD}`, BO)).text()
+    assert.match(globex, /<h1>Globex invoices<\/h1>/)
+    // Each repo is private: a person with no role in a tenant does not see it.
+    assert.equal((await get('/api/orgs/globex/index', ANA)).status, 404)
+    assert.equal((await get(`/api/orgs/acme-labs/pages/${PRD}`, BO)).status, 404)
+    assert.equal((await get(`/api/orgs/acme-labs/pages/${PRD}`, CY)).status, 404)
+    // Row-level security: the database of one tenant has its own pages only.
+    for (const [id, title] of [
+      ['gh-9001', 'Acme invoices'],
+      ['gh-9002', 'Globex invoices'],
+    ] as const) {
+      const { rows } = await tenantDb(db, id).query<{ key: string; html: string }>(
+        'select key, html from pages order by key',
+      )
+      assert.deepEqual(
+        rows.map(r => r.key),
+        [ADR, PRD],
+      )
+      assert.ok(rows.find(r => r.key === PRD)?.html.includes(`<h1>${title}</h1>`))
+    }
+  })
+
+  it('drops a repo that leaves the install, with its pages', async () => {
+    await installBoth()
+    assert.equal(
+      await deliver('installation_repositories', {
+        action: 'removed',
+        installation: ACME,
+        repositories_added: [],
+        repositories_removed: [ACME_BILLING],
+      }),
+      'repos',
+    )
+    await kb.indexer?.idle()
+    const index = await indexOf('acme-labs', ANA)
+    assert.deepEqual(
+      index.projects.map(p => p.slug),
+      ['widgets'],
+    )
+    assert.deepEqual(index.pages, [])
+    const { rows } = await tenantDb(db, 'gh-9001').query('select key from pages')
+    assert.deepEqual(rows, [])
+    assert.equal((await get(`/api/orgs/acme-labs/pages/${PRD}`, ANA)).status, 404)
+  })
+
+  it('reads a repo that the install adds', async () => {
+    await installBoth()
+    gh.push('Acme-Labs/handbook', {
+      'docs/tree.json': '{"title":"Handbook"}',
+      'docs/walkthroughs/start/index.html': pageHtml({ title: 'Start here' }),
+    })
+    const handbook = { id: 23, name: 'handbook', full_name: 'Acme-Labs/handbook', private: true }
+    await deliver('installation_repositories', {
+      action: 'added',
+      installation: ACME,
+      repositories_added: [handbook],
+      repositories_removed: [],
+    })
+    await kb.indexer?.idle()
+    const index = await indexOf('acme-labs', ANA)
+    assert.deepEqual(
+      index.projects.map(p => p.slug),
+      ['billing-api', 'handbook', 'widgets'],
+    )
+    assert.equal(index.pages.find(p => p.id === 'handbook/walkthrough/start')?.title, 'Start here')
+  })
+
+  it('says why for an empty repo, a bad tree.json and a repo with no access', async () => {
+    gh.repos.set('Acme-Labs/empty', [])
+    gh.push('Acme-Labs/broken', { 'docs/tree.json': '{"groups":"x"}' })
+    const repos = [
+      { id: 41, name: 'empty', full_name: 'Acme-Labs/empty', private: true },
+      { id: 42, name: 'broken', full_name: 'Acme-Labs/broken', private: true },
+      { id: 43, name: 'gone', full_name: 'Acme-Labs/gone', private: true },
+    ]
+    await deliver('installation', {
+      action: 'created',
+      installation: ACME,
+      repositories: repos,
+      sender: sender(ANA),
+    })
+    await kb.indexer?.idle()
+    const problems = Object.fromEntries(
+      (await indexOf('acme-labs', ANA)).projects.map(p => [p.slug, p.problem]),
+    )
+    assert.deepEqual(problems, {
+      broken: 'docs/tree.json: groups must be a list of { id, title }',
+      empty: EMPTY_REPO,
+      gone: 'Lumberyard cannot read the repo: GitHub refused the commit (404).',
+    })
+  })
+
+  it('keeps the last index when GitHub fails, and reads the repo at the next start', async () => {
+    gh.failing.add(
+      '/repos/Acme-Labs/billing-api/tarball/' + gh.repos.get('Acme-Labs/billing-api')?.at(-1)?.sha,
+    )
+    await deliver('installation', {
+      action: 'created',
+      installation: ACME,
+      repositories: [ACME_BILLING],
+      sender: sender(ANA),
+    })
+    await kb.indexer?.idle()
+    assert.equal(errors.length, 1, 'the error goes to onError')
+    assert.equal((await indexOf('acme-labs', ANA)).projects[0]?.problem, NOT_READ)
+    // A new start reads each repo that has no index.
+    gh.failing.clear()
+    const again = await createKb({
+      config,
+      db,
+      fetch: gh.fetch,
+      log: () => {},
+      onError: e => void errors.push(e),
+    })
+    await again.indexer?.idle()
+    const response = await again.app.request(`${ORIGIN}/api/orgs/acme-labs/index`, {
+      headers: { cookie: sessionOf(ANA) },
+    })
+    const index = (await response.json()) as KbIndex
+    assert.equal(index.projects[0]?.problem, '')
+    assert.equal(index.pages.length, 2)
+    await again.close()
+    // A failure after a good read keeps the good index.
+    const sha = gh.push('Acme-Labs/billing-api', { 'docs/tree.json': '{' })
+    gh.failing.add(`/repos/Acme-Labs/billing-api/tarball/${sha}`)
+    await push(ACME, ACME_BILLING)
+    await kb.indexer?.idle()
+    assert.equal(errors.length, 2)
+    assert.equal((await indexOf('acme-labs', ANA)).pages.length, 2)
+  })
+
+  it('does not index the configured tenant from its repos', async () => {
+    const workbench = {
+      id: 701,
+      account: { id: 9003, login: 'ember-workbench', type: 'Organization' },
+    }
+    await deliver('installation', {
+      action: 'created',
+      installation: workbench,
+      repositories: [{ id: 51, full_name: 'ember-workbench/site', private: false }],
+      sender: sender(ANA),
+    })
+    assert.equal(await push(workbench, { id: 51 }), 'ignored')
+    await kb.indexer?.idle()
+    assert.ok(!gh.calls.some(call => call.includes('/tarball/')))
+    const response = await get('/api/orgs/ember-workbench/index', ANA)
+    assert.equal(((await response.json()) as KbIndex).projects[0]?.slug, 'millwork')
+  })
+})

@@ -1,0 +1,365 @@
+// The index of each installed tenant (PRD FR-4, WI-4). The indexer reads each repo of the
+// install with the install token: the commit of the default branch, `.skillsaw/config.json`, and
+// the tarball of that commit, of which it keeps only the files of the knowledge base. It keeps
+// the project and the pages of each repo in `tenant_repos.built`, and the HTML of each page in
+// `pages`. The index of a tenant comes from those rows, so each process serves the same index.
+//
+// A refresh runs one at a time for each tenant, and a refresh that waits takes the repos of each
+// later request. A repo at the same commit as its last read is not read again. When GitHub
+// fails, the last index of the repo stays and the error goes to `onError`.
+import { posix } from 'node:path'
+import { tenantDb } from './db.ts'
+import type { Db } from './db.ts'
+import { GitHubError } from './github.ts'
+import type { GitHubApp } from './github-app.ts'
+import type { IndexPage, IndexProject, KbIndex, PageStore } from './index-source.ts'
+import { CONFIG_PATH, RepoError, configOf, emptyProject, keepOf, repoIndex } from './repo-index.ts'
+import type { RepoConfig, RepoIndex, RepoRef } from './repo-index.ts'
+import { TarError, untarGzip } from './tarball.ts'
+import type { Tenant, TenantRepo, TenantStore } from './tenants.ts'
+
+/** What `tenant_repos.built` keeps of a repo. */
+export interface BuiltRepo {
+  project: IndexProject
+  pages: IndexPage[]
+  /** The path of the file of each page, by page id. */
+  paths: Record<string, string>
+  /** The folder above the docs folders (the files route of the project), or null. */
+  root: string | null
+}
+
+export interface TenantIndexerOptions {
+  db: Db
+  store: TenantStore
+  app: GitHubApp
+  /** After a refresh of a tenant: the server loads its index again. */
+  onIndexed?: (tenant: Tenant) => Promise<void>
+  log?: (message: string) => void
+  onError: (error: unknown) => void
+  /** The most bytes of a tarball after gzip. Default 512 MB. */
+  maxTarBytes?: number
+  /** The count of asset files that the cache keeps. Default 300. */
+  cacheSize?: number
+}
+
+/** The problem of a repo that the indexer did not read yet. */
+export const NOT_READ = 'Lumberyard did not read the repo yet.'
+/** The problem of a repo with no commit. */
+export const EMPTY_REPO = 'The repo is empty.'
+
+const MAX_CACHED_FILE = 2 * 1024 * 1024
+
+interface RepoRow {
+  repo: string
+  repo_id: string | number
+  project: string
+  commit_sha: string | null
+  built: BuiltRepo | null
+}
+
+/** The folder above the docs folders when each docs folder has the same one, else null. */
+function rootOf(config: RepoConfig): string | null {
+  const parents = new Set(Object.values(config.docs).map(dir => posix.dirname(dir)))
+  const [only] = parents
+  // A root of `.` would serve each file of the repo: only a folder of the docs is a root.
+  return parents.size === 1 && only !== undefined && only !== '.' ? only : null
+}
+
+function builtOf(index: RepoIndex, root: string | null): BuiltRepo {
+  return {
+    project: index.project,
+    pages: index.pages,
+    paths: Object.fromEntries([...index.sources].map(([id, source]) => [id, source.path])),
+    root,
+  }
+}
+
+const decode = (bytes: Uint8Array | null) => (bytes ? new TextDecoder().decode(bytes) : null)
+
+/** The newest dated change of the pages, or ''. */
+function changedOf(pages: IndexPage[]): string {
+  return (
+    pages
+      .flatMap(page => page.changes.map(c => c.date))
+      .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+      .sort()
+      .at(-1) ?? ''
+  )
+}
+
+export class TenantIndexer {
+  readonly #o: TenantIndexerOptions
+  /** The refresh of each tenant that runs or waits: the newest one. */
+  readonly #runs = new Map<string, Promise<void>>()
+  /** The repos of the refresh that waits, by tenant id: each repo, or some repo ids. */
+  readonly #waiting = new Map<string, { all: boolean; ids: Set<number> }>()
+  /** The asset files of the files route: `<repo id>@<commit>/<path>` to the bytes, or null. */
+  readonly #files = new Map<string, Uint8Array | null>()
+  /** The catch-up at the start, until it has started its refreshes. */
+  #catchingUp: Promise<void> | null = null
+
+  constructor(options: TenantIndexerOptions) {
+    this.#o = options
+  }
+
+  /**
+   * Reads the repos of a tenant again: each repo, or the repos with these ids. Each run also
+   * drops the pages of the repos that left the install. The promise ends with the run.
+   */
+  refresh(tenant: Tenant, repoIds?: number[]): Promise<void> {
+    const waiting = this.#waiting.get(tenant.id)
+    const want = waiting ?? { all: false, ids: new Set<number>() }
+    if (!repoIds) want.all = true
+    else for (const id of repoIds) want.ids.add(id)
+    const queued = this.#runs.get(tenant.id)
+    if (waiting && queued) return queued
+    this.#waiting.set(tenant.id, want)
+    const run = (queued ?? Promise.resolve())
+      .then(async () => {
+        this.#waiting.delete(tenant.id)
+        await this.#run(tenant.id, want)
+      })
+      .catch(error => this.#o.onError(error))
+    this.#runs.set(tenant.id, run)
+    void run.then(() => {
+      if (this.#runs.get(tenant.id) === run) this.#runs.delete(tenant.id)
+    })
+    return run
+  }
+
+  /** Waits until no refresh runs or waits. */
+  async idle(): Promise<void> {
+    await this.#catchingUp
+    while (this.#runs.size > 0) await Promise.all(this.#runs.values())
+  }
+
+  /**
+   * Reads each repo that the indexer did not read yet: after a stop in the middle of a read, or
+   * a failed first read. It does not wait for the reads.
+   */
+  catchUp(): Promise<void> {
+    this.#catchingUp = (async () => {
+      const { rows } = await this.#o.db.query<{ tenant_id: string }>(
+        'select distinct tenant_id from tenant_repos where built is null',
+      )
+      for (const row of rows) {
+        const tenant = await this.#o.store.byId(row.tenant_id)
+        if (tenant) void this.refresh(tenant)
+      }
+    })().catch(error => this.#o.onError(error))
+    return this.#catchingUp
+  }
+
+  async #run(tenantId: string, want: { all: boolean; ids: Set<number> }): Promise<void> {
+    const { store, log } = this.#o
+    const tenant = await store.byId(tenantId)
+    if (!tenant || tenant.kind !== 'installed' || tenant.state !== 'active') return
+    if (tenant.installationId === null) return
+    const db = tenantDb(this.#o.db, tenant.id)
+    const repos = await store.repos(tenant.id)
+    const { rows } = await db.query<RepoRow>(
+      'select repo, repo_id, project, commit_sha, built from tenant_repos',
+    )
+    const known = new Map(rows.map(r => [Number(r.repo_id), r]))
+    let read = 0
+    for (const repo of repos) {
+      if (!want.all && !want.ids.has(repo.repoId)) continue
+      if (await this.#refreshRepo(tenant.installationId, db, repo, known.get(repo.repoId))) read++
+    }
+    // The pages of a repo that left the install go.
+    await db.query('delete from pages where repo_id is not null and repo_id <> all($1::bigint[])', [
+      repos.map(r => r.repoId),
+    ])
+    if (read > 0) log?.(`Read ${read} repo(s) of the tenant ${tenant.slug}.`)
+    await this.#o.onIndexed?.(tenant)
+  }
+
+  /** Reads one repo and keeps its index. False when the repo did not change or GitHub failed. */
+  async #refreshRepo(
+    installationId: number,
+    db: Db,
+    repo: TenantRepo,
+    row: RepoRow | undefined,
+  ): Promise<boolean> {
+    const { app, onError } = this.#o
+    const ref: RepoRef = { repo: repo.repo, project: repo.project }
+    let commit: string | null
+    let index: RepoIndex
+    let root: string | null = null
+    try {
+      commit = await app.commitOf(installationId, repo.repo)
+      if (commit !== null && commit === row?.commit_sha && row.built?.project.slug === repo.project)
+        return false
+      if (commit === null) {
+        index = emptyProject(ref, EMPTY_REPO)
+      } else {
+        let config: RepoConfig | undefined
+        try {
+          config = configOf(
+            decode(await app.contents(installationId, repo.repo, CONFIG_PATH, commit)),
+          )
+          root = rootOf(config)
+          const { files } = await untarGzip(await app.tarball(installationId, repo.repo, commit), {
+            keep: keepOf(config),
+            maxTarBytes: this.#o.maxTarBytes ?? 512 * 1024 * 1024,
+          })
+          index = repoIndex(ref, config, files)
+        } catch (error) {
+          if (!(error instanceof RepoError || error instanceof TarError)) throw error
+          index = emptyProject(ref, error.message, config)
+        }
+      }
+    } catch (error) {
+      // No access to the repo is a problem of the repo. Another error can go: the old index stays.
+      if (error instanceof GitHubError && (error.status === 403 || error.status === 404)) {
+        commit = null
+        index = emptyProject(ref, `Lumberyard cannot read the repo: ${error.message}`)
+      } else {
+        onError(error)
+        return false
+      }
+    }
+    await this.#save(db, repo, commit, index, root)
+    return true
+  }
+
+  /** Keeps the index of a repo and the HTML of its pages, in one transaction. */
+  async #save(
+    db: Db,
+    repo: TenantRepo,
+    commit: string | null,
+    index: RepoIndex,
+    root: string | null,
+  ): Promise<void> {
+    await db.transaction(async tx => {
+      await tx.query(
+        `update tenant_repos set commit_sha = $2, built = $3, links = $4, indexed_at = now()
+         where repo_id = $1`,
+        [
+          repo.repoId,
+          commit,
+          JSON.stringify(builtOf(index, root)),
+          index.links ? JSON.stringify(index.links) : null,
+        ],
+      )
+      await tx.query('delete from pages where repo_id = $1 and key <> all($2::text[])', [
+        repo.repoId,
+        [...index.sources.keys()],
+      ])
+      for (const [id, source] of index.sources) {
+        await tx.query(
+          `insert into pages (key, html, sha256, repo_id, path) values ($1, $2, $3, $4, $5)
+           on conflict (tenant_id, key) do update
+             set html = excluded.html, sha256 = excluded.sha256, repo_id = excluded.repo_id,
+                 path = excluded.path, updated_at = now()
+           where pages.sha256 <> excluded.sha256 or pages.repo_id is distinct from excluded.repo_id
+             or pages.path <> excluded.path`,
+          [id, source.html, source.sha256, repo.repoId, source.path],
+        )
+      }
+    })
+  }
+
+  /** The index of a tenant from its rows: each repo in the order of its name. */
+  async index(tenant: Tenant): Promise<KbIndex> {
+    return (await this.#read(tenant)).index
+  }
+
+  async #read(tenant: Tenant) {
+    const db = tenantDb(this.#o.db, tenant.id)
+    const { rows } = await db.query<RepoRow>(
+      'select repo, repo_id, project, commit_sha, built from tenant_repos order by repo',
+    )
+    const mounts = new Map<
+      string,
+      { repo: string; repoId: number; commit: string; folder: string }
+    >()
+    const projects: IndexProject[] = []
+    const pages: IndexPage[] = []
+    for (const row of rows) {
+      const built = row.built
+      if (!built) {
+        projects.push(emptyProject({ repo: row.repo, project: row.project }, NOT_READ).project)
+        continue
+      }
+      projects.push(built.project)
+      pages.push(...built.pages)
+      if (!row.commit_sha) continue
+      const at = { repo: row.repo, repoId: Number(row.repo_id), commit: row.commit_sha }
+      for (const [id, path] of Object.entries(built.paths))
+        mounts.set(id, { ...at, folder: posix.dirname(path) })
+      if (built.root !== null && !mounts.has(built.project.slug))
+        mounts.set(built.project.slug, { ...at, folder: built.root })
+    }
+    const index: KbIndex = {
+      version: 1,
+      name: tenant.account,
+      url: null,
+      changed: changedOf(pages),
+      projects,
+      pages,
+    }
+    return { index, mounts }
+  }
+
+  /** The pages of a tenant for its IndexSource: the index and the HTML from the database. */
+  pagesOf(tenant: Tenant): PageStore {
+    let mounts = new Map<string, { repo: string; repoId: number; commit: string; folder: string }>()
+    const db = tenantDb(this.#o.db, tenant.id)
+    return {
+      index: async () => {
+        const read = await this.#read(tenant)
+        mounts = read.mounts
+        return read.index
+      },
+      html: async id => {
+        const { rows } = await db.query<{ html: string }>('select html from pages where key = $1', [
+          id,
+        ])
+        return rows[0]?.html ?? null
+      },
+      file: async path => {
+        for (let i = path.length - 1; i >= 1; i--) {
+          const mount = mounts.get(path.slice(0, i).join('/'))
+          if (mount) return this.#file(tenant, mount, posix.join(mount.folder, ...path.slice(i)))
+        }
+        return null
+      },
+    }
+  }
+
+  /** A file of a repo at the commit of its index, from GitHub, with a cache. */
+  async #file(
+    tenant: Tenant,
+    mount: { repo: string; repoId: number; commit: string },
+    path: string,
+  ): Promise<Uint8Array | null> {
+    const key = `${mount.repoId}@${mount.commit}/${path}`
+    if (this.#files.has(key)) {
+      const cached = this.#files.get(key) ?? null
+      this.#files.delete(key)
+      this.#files.set(key, cached)
+      return cached
+    }
+    // The install can change: the tenant row has the install of today.
+    const now = await this.#o.store.byId(tenant.id)
+    if (!now?.installationId) return null
+    let bytes: Uint8Array | null
+    try {
+      bytes = await this.#o.app.contents(now.installationId, mount.repo, path, mount.commit)
+    } catch (error) {
+      // The route answers 404, and the next request asks GitHub again.
+      if (!(error instanceof GitHubError && error.status < 500)) this.#o.onError(error)
+      return null
+    }
+    if (!bytes || bytes.length <= MAX_CACHED_FILE) {
+      this.#files.set(key, bytes)
+      while (this.#files.size > (this.#o.cacheSize ?? 300)) {
+        const oldest = this.#files.keys().next().value
+        if (oldest === undefined) break
+        this.#files.delete(oldest)
+      }
+    }
+    return bytes
+  }
+}
