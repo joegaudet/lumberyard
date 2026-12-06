@@ -25,6 +25,15 @@ export interface Config {
   publicComments: boolean
   devLogin: boolean
   databaseUrl: string | null
+  /**
+   * `KB_DATABASE_LISTEN_URL`, else `DATABASE_URL_UNPOOLED` (Neon on Vercel): a direct connection
+   * for the LISTEN of the bus. Null: `DATABASE_URL`.
+   */
+  databaseListenUrl: string | null
+  /** `KB_BUS=1`: the instances share the changes of the rooms and of the index (ADR-0007). */
+  bus: boolean
+  /** `CRON_SECRET`: the bearer token of the cron routes. Null: no cron routes. */
+  cronSecret: string | null
   dataDir: string | null
   github: { clientId: string | null; clientSecret: string | null }
   githubToken: string | null
@@ -158,6 +167,9 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     publicComments: flag(env['KB_PUBLIC_COMMENTS']),
     devLogin,
     databaseUrl: text(env['DATABASE_URL']),
+    databaseListenUrl: text(env['KB_DATABASE_LISTEN_URL']) ?? text(env['DATABASE_URL_UNPOOLED']),
+    bus: flag(env['KB_BUS']),
+    cronSecret: text(env['CRON_SECRET']),
     dataDir: text(env['KB_DATA_DIR']),
     github,
     githubToken,

@@ -7,6 +7,11 @@
 // A refresh runs one at a time for each tenant, and a refresh that waits takes the repos of each
 // later request. A repo at the same commit as its last read is not read again. When GitHub
 // fails, the last index of the repo stays and the error goes to `onError`.
+//
+// More than one instance can serve the tenants (ADR-0007). A refresh first writes `wanted_at` on
+// its repos, and a read writes `indexed_at`: the time at which it started. A run takes a lease on
+// the tenant row, so one instance reads a tenant at a time. Another instance skips the tenant,
+// and `catchUp` reads each repo with `wanted_at` after `indexed_at` later.
 import { posix } from 'node:path'
 import { tenantDb } from './db.ts'
 import type { Db } from './db.ts'
@@ -46,6 +51,8 @@ export interface TenantIndexerOptions {
 export const NOT_READ = 'Lumberyard did not read the repo yet.'
 /** The problem of a repo with no commit. */
 export const EMPTY_REPO = 'The repo is empty.'
+/** The time of the lease of a run on a tenant. It is longer than a run of a function. */
+export const LEASE_MINUTES = 15
 
 const MAX_CACHED_FILE = 2 * 1024 * 1024
 
@@ -107,6 +114,14 @@ export class TenantIndexer {
    * drops the pages of the repos that left the install. The promise ends with the run.
    */
   refresh(tenant: Tenant, repoIds?: number[]): Promise<void> {
+    // The want stays in the database, so a run that stops or skips does not lose it.
+    const marked = tenantDb(this.#o.db, tenant.id)
+      .query(
+        `update tenant_repos set wanted_at = now()
+         where $1::bigint[] is null or repo_id = any($1::bigint[])`,
+        [repoIds ?? null],
+      )
+      .catch(error => this.#o.onError(error))
     const waiting = this.#waiting.get(tenant.id)
     const want = waiting ?? { all: false, ids: new Set<number>() }
     if (!repoIds) want.all = true
@@ -114,7 +129,7 @@ export class TenantIndexer {
     const queued = this.#runs.get(tenant.id)
     if (waiting && queued) return queued
     this.#waiting.set(tenant.id, want)
-    const run = (queued ?? Promise.resolve())
+    const run = Promise.all([queued, marked])
       .then(async () => {
         this.#waiting.delete(tenant.id)
         await this.#run(tenant.id, want)
@@ -134,17 +149,20 @@ export class TenantIndexer {
   }
 
   /**
-   * Reads each repo that the indexer did not read yet: after a stop in the middle of a read, or
-   * a failed first read. It does not wait for the reads.
+   * Reads each repo that the indexer did not read yet, and each repo that a request wants after
+   * its last read: after a stop in the middle of a read, a failed read, or a run that another
+   * instance had the lease for. It does not wait for the reads.
    */
   catchUp(): Promise<void> {
     this.#catchingUp = (async () => {
-      const { rows } = await this.#o.db.query<{ tenant_id: string }>(
-        'select distinct tenant_id from tenant_repos where built is null',
+      const { rows } = await this.#o.db.query<{ tenant_id: string; ids: (string | number)[] }>(
+        `select tenant_id, array_agg(repo_id) as ids from tenant_repos
+         where built is null or wanted_at > indexed_at or (wanted_at is not null and indexed_at is null)
+         group by tenant_id`,
       )
       for (const row of rows) {
         const tenant = await this.#o.store.byId(row.tenant_id)
-        if (tenant) void this.refresh(tenant)
+        if (tenant) void this.refresh(tenant, row.ids.map(Number))
       }
     })().catch(error => this.#o.onError(error))
     return this.#catchingUp
@@ -154,6 +172,25 @@ export class TenantIndexer {
     const { store, log } = this.#o
     const tenant = await store.byId(tenantId)
     if (!tenant || tenant.kind !== 'installed' || tenant.state !== 'active') return
+    if (tenant.installationId === null) return
+    const leased = await this.#o.db.query(
+      `update tenants set index_lease = now() + make_interval(mins => $2)
+       where id = $1 and (index_lease is null or index_lease < now()) returning id`,
+      [tenant.id, LEASE_MINUTES],
+    )
+    if (leased.rows.length === 0) {
+      log?.(`Another instance reads the tenant ${tenant.slug}: the catch-up reads it later.`)
+      return
+    }
+    try {
+      await this.#leasedRun(tenant, want)
+    } finally {
+      await this.#o.db.query('update tenants set index_lease = null where id = $1', [tenant.id])
+    }
+  }
+
+  async #leasedRun(tenant: Tenant, want: { all: boolean; ids: Set<number> }): Promise<void> {
+    const { store, log } = this.#o
     if (tenant.installationId === null) return
     const db = tenantDb(this.#o.db, tenant.id)
     const repos = await store.repos(tenant.id)
@@ -183,13 +220,24 @@ export class TenantIndexer {
   ): Promise<boolean> {
     const { app, onError } = this.#o
     const ref: RepoRef = { repo: repo.repo, project: repo.project }
+    // The time of the start: a want after it needs one more read.
+    const started = await this.#now()
     let commit: string | null
     let index: RepoIndex
     let root: string | null = null
     try {
       commit = await app.commitOf(installationId, repo.repo)
-      if (commit !== null && commit === row?.commit_sha && row.built?.project.slug === repo.project)
+      if (
+        commit !== null &&
+        commit === row?.commit_sha &&
+        row.built?.project.slug === repo.project
+      ) {
+        await db.query('update tenant_repos set indexed_at = $2 where repo_id = $1', [
+          repo.repoId,
+          started,
+        ])
         return false
+      }
       if (commit === null) {
         index = emptyProject(ref, EMPTY_REPO)
       } else {
@@ -219,8 +267,14 @@ export class TenantIndexer {
         return false
       }
     }
-    await this.#save(db, repo, commit, index, root)
+    await this.#save(db, repo, commit, index, root, started)
     return true
+  }
+
+  async #now(): Promise<string> {
+    const { rows } = await this.#o.db.query<{ now: string | Date }>('select now() as now')
+    const now = rows[0]?.now
+    return now instanceof Date ? now.toISOString() : String(now)
   }
 
   /** Keeps the index of a repo and the HTML of its pages, in one transaction. */
@@ -230,16 +284,18 @@ export class TenantIndexer {
     commit: string | null,
     index: RepoIndex,
     root: string | null,
+    started: string,
   ): Promise<void> {
     await db.transaction(async tx => {
       await tx.query(
-        `update tenant_repos set commit_sha = $2, built = $3, links = $4, indexed_at = now()
+        `update tenant_repos set commit_sha = $2, built = $3, links = $4, indexed_at = $5
          where repo_id = $1`,
         [
           repo.repoId,
           commit,
           JSON.stringify(builtOf(index, root)),
           index.links ? JSON.stringify(index.links) : null,
+          started,
         ],
       )
       await tx.query('delete from pages where repo_id = $1 and key <> all($2::text[])', [

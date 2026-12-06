@@ -1,6 +1,6 @@
 // The database: a tiny interface with two implementations. `DATABASE_URL` set: Postgres through
 // `pg`. Not set: PGlite, in memory or in `KB_DATA_DIR`. The SQL is the same for both.
-import { PGlite } from '@electric-sql/pglite'
+import type { PGlite } from '@electric-sql/pglite'
 import pg from 'pg'
 import { MIGRATIONS } from './migrations.ts'
 
@@ -12,6 +12,11 @@ export interface Db {
   /** Runs `work` in one transaction. A throw rolls it back. */
   transaction<T>(work: (tx: Db) => Promise<T>): Promise<T>
   close(): Promise<void>
+  /**
+   * LISTENs on a channel, and gives each payload to `onPayload`. Gives a function that stops it.
+   * Only the plain database has it, not a transaction or a tenant database.
+   */
+  listen?(channel: string, onPayload: (payload: string) => void): Promise<() => Promise<void>>
 }
 
 interface Queryable {
@@ -22,10 +27,71 @@ const run = async <R>(target: Queryable, sql: string, params: unknown[] = []) =>
   rows: (await target.query(sql, params)).rows as R[],
 })
 
+/**
+ * LISTEN on one connection of its own, which `listenUrl` gives. A pooler in transaction mode
+ * (as the pooled URL of Neon) cannot LISTEN, so give the direct URL. When the connection
+ * drops, it connects again after one second. A NOTIFY in the gap is lost.
+ */
+function pgListen(listenUrl: string, onError: (error: unknown) => void): NonNullable<Db['listen']> {
+  return async (channel, onPayload) => {
+    if (!/^[a-z_][a-z0-9_]*$/.test(channel)) throw new Error('A channel is a lower-case SQL name.')
+    let client: pg.Client | null = null
+    let stopped = false
+    let retry: NodeJS.Timeout | null = null
+    const again = (error?: unknown) => {
+      if (error) onError(error)
+      if (stopped || retry) return
+      void client?.end().catch(() => {})
+      client = null
+      retry = setTimeout(() => {
+        retry = null
+        connect().catch(again)
+      }, 1000)
+      retry.unref()
+    }
+    const connect = async () => {
+      const next = new pg.Client({ connectionString: listenUrl })
+      next.on('notification', note => {
+        if (note.channel === channel) onPayload(note.payload ?? '')
+      })
+      next.on('error', again)
+      next.on('end', () => {
+        if (client === next) again()
+      })
+      await next.connect()
+      await next.query(`listen ${channel}`)
+      client = next
+    }
+    await connect()
+    return async () => {
+      stopped = true
+      if (retry) clearTimeout(retry)
+      const last = client
+      client = null
+      await last?.end()
+    }
+  }
+}
+
+export interface PostgresOptions {
+  /** The URL for LISTEN: a direct connection. Default: the URL of the queries. */
+  listenUrl?: string | null
+  /** The most connections of the pool. Default 10. */
+  max?: number
+  onError?: (error: unknown) => void
+  /** Gets the pool, for example to close its idle connections before a function sleeps. */
+  onPool?: (pool: pg.Pool) => void
+}
+
 /** A Db on a `pg` pool. */
-export function postgresDb(connectionString: string): Db {
-  const pool = new pg.Pool({ connectionString })
+export function postgresDb(connectionString: string, options: PostgresOptions = {}): Db {
+  const pool = new pg.Pool({ connectionString, max: options.max ?? 10 })
+  const onError = options.onError ?? (error => console.error(error))
+  // An idle client that the server drops must not stop the process.
+  pool.on('error', onError)
+  options.onPool?.(pool)
   return {
+    listen: pgListen(options.listenUrl ?? connectionString, onError),
     query: (sql, params) => run(pool, sql, params),
     async transaction(work) {
       const client = await pool.connect()
@@ -52,13 +118,15 @@ export function postgresDb(connectionString: string): Db {
 
 /** A Db on PGlite: in memory when `dataDir` is undefined. */
 export async function pgliteDb(dataDir?: string): Promise<Db> {
+  // A dynamic import: the Vercel bundle has Postgres only, with no PGlite.
+  const { PGlite } = await import('@electric-sql/pglite')
   const lite = await PGlite.create(dataDir)
   const wrap = (target: Pick<PGlite, 'query'>): Db => ({
     query: (sql, params) => run(target, sql, params),
     transaction: work => lite.transaction(tx => work(wrap(tx))),
     close: () => lite.close(),
   })
-  return wrap(lite)
+  return { ...wrap(lite), listen: (channel, onPayload) => lite.listen(channel, onPayload) }
 }
 
 /** The role that row-level security applies to (migration 2). */
@@ -93,12 +161,16 @@ export function tenantDb(db: Db, tenantId: string): Db {
 }
 
 /** Opens the database of the config and brings its tables up to date. */
-export async function openDb(options: {
-  databaseUrl: string | null
-  dataDir: string | null
-}): Promise<Db> {
+export async function openDb(
+  options: {
+    databaseUrl: string | null
+    dataDir: string | null
+    databaseListenUrl?: string | null
+  },
+  postgres: PostgresOptions = {},
+): Promise<Db> {
   const db = options.databaseUrl
-    ? postgresDb(options.databaseUrl)
+    ? postgresDb(options.databaseUrl, { listenUrl: options.databaseListenUrl, ...postgres })
     : await pgliteDb(options.dataDir ?? undefined)
   await migrate(db)
   return db

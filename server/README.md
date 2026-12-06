@@ -95,6 +95,9 @@ node ../e2e/smoke.cjs
 | `KB_DEV_LOGIN`                             | off (`1` in dev)                | `1`: adds `POST /auth/dev`. Never set it in production. The server does not start with it when `NODE_ENV=production`.                                                                                                  |
 | `KB_DEV_GITHUB_TOKEN`                      | none                            | `pnpm dev` only: the token of a publish. A dev run does not use `GITHUB_TOKEN`, so the token of your shell cannot open a real pull request by mistake.                                                                 |
 | `DATABASE_URL`                             | none                            | The Postgres URL. Without it, the server uses PGlite.                                                                                                                                                                  |
+| `KB_DATABASE_LISTEN_URL`                   | `DATABASE_URL_UNPOOLED`         | A direct Postgres URL for the LISTEN of the bus. A pooled URL in transaction mode cannot LISTEN. Neon on Vercel sets `DATABASE_URL_UNPOOLED`. Without both, the bus uses `DATABASE_URL`.                               |
+| `KB_BUS`                                   | off (on in `vercel.ts`)         | `1`: the instances share a bus on Postgres (ADR-0007). Use it when more than one instance runs on one database. It needs `DATABASE_URL`.                                                                               |
+| `CRON_SECRET`                              | none                            | The bearer token of the cron routes `GET /api/cron/<job>`. Vercel sets it and sends it. Without it, the cron routes are not there.                                                                                     |
 | `KB_DATA_DIR`                              | none                            | The folder of the PGlite data. Without it and without `DATABASE_URL`, the data is in memory only.                                                                                                                      |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | none                            | The client of the Lumberyard GitHub App, for the sign-in.                                                                                                                                                              |
 | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`  | none                            | The Lumberyard GitHub App: its id and its PEM key (`\n` in one line is a new line). The roles of the installed tenants come from GitHub with it. Without it, they come from the database only.                         |
@@ -161,29 +164,68 @@ server compares the hashes in constant time.
 
 ## Deploy
 
-Run one Node process and one Postgres database.
+You can deploy in two ways: one Node process, or a Vercel Function (ADR-0007). Both need one
+Postgres database.
+
+These steps are the same for both:
 
 1. Make a Postgres database. Set `DATABASE_URL`. The server makes and updates its tables at the
    start.
-2. Make a GitHub OAuth app with the name Lumberyard. Set its callback URL to `<KB_PUBLIC_URL>/auth/github/callback`. Set
-   `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+2. Make the Lumberyard GitHub App. Give it the repository permissions Contents (read) and
+   Metadata (read), and the organization permission Members (read). Subscribe it to the `Push`
+   and `Repository` events. Set its callback URL to `<KB_PUBLIC_URL>/auth/github/callback`, and
+   its webhook URL to `<KB_PUBLIC_URL>/api/github/webhook`. Set `GITHUB_CLIENT_ID`,
+   `GITHUB_CLIENT_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_SLUG` and
+   `GITHUB_APP_WEBHOOK_SECRET`.
 3. Make a fine-grained GitHub token for the publish. Give it these permissions on the repo of each
    project and on the Workbench repo: Contents (read and write) and Pull requests (read and
    write). Set `GITHUB_TOKEN`.
 4. Set `KB_PUBLIC_URL`, `KB_SECRET` (for example `openssl rand -base64 48`), `KB_INDEX`,
    `KB_EDITORS` and `NODE_ENV=production`.
-5. Build the app in `../app/`. Then start the server with `pnpm start`.
+
+### One Node process
+
+Build the app in `../app/`. Then start the server with `pnpm start`. The timers do the timed
+work.
+
+### A Vercel Function
+
+`pnpm build:vercel` (at the root) builds the app, then writes `.vercel/output` with the Build
+Output API of Vercel (`scripts/vercel-build.mjs`):
+
+- `static/`: the files of the app. The CDN of Vercel serves them.
+- `functions/index.func/`: one Node function, `src/vercel.ts` in one file. It serves the API,
+  `/dovetail` and the routes of the app.
+- `config.json`: the routes, and the jobs of Vercel Cron (see "More than one instance" in
+  `../CONTRACT.md`).
+
+Do these steps on Vercel:
+
+1. Make a project with the build command `pnpm build:vercel`. Turn on Fluid compute: the
+   WebSockets need it.
+2. Add Neon Postgres from the Vercel Marketplace. It sets `DATABASE_URL` and
+   `DATABASE_URL_UNPOOLED`. The bus listens on `DATABASE_URL_UNPOOLED`.
+3. Set the variables of the steps above, and `CRON_SECRET`. Set `KB_INDEX_RELOAD_SECONDS`,
+   `KB_PR_CHECK_SECONDS` and `KB_PURGE_SECONDS` to `0`: the cron jobs do that work.
+4. Add the domain.
+
+`vercel.ts` turns on the bus, and gives the work after an answer to `waitUntil`. A function has
+no disk, so it needs `DATABASE_URL`.
+
+### Rules
 
 Obey these rules:
 
-- **Keep WebSockets open.** The live rooms use a WebSocket at `/dovetail/ws`. Use a host that
-  runs a long-lived Node process, for example a VM, a container service, Fly.io, Render or
-  Railway. Vercel serverless functions do not keep a WebSocket open, so they cannot run this
-  server.
+- **Keep WebSockets open.** The live rooms use a WebSocket at `/dovetail/ws`. A host must keep a
+  WebSocket open. On Vercel, a WebSocket closes at the longest run of the function (800 seconds
+  on the Pro plan). The Dovetail client then connects again and gets the changes that it did not
+  see.
 - **Use one origin.** The app, the API and `/dovetail` must have the same origin. Dovetail sets no
   CORS headers, and the session cookie is `SameSite=Lax`.
-- **Run one process.** The Dovetail rooms are in the memory of the process. Two processes do not
-  share the live changes.
+- **Use the bus for more than one instance.** With more than one instance on one database, set
+  `KB_BUS=1` (`vercel.ts` does this). Without the bus, an instance does not load the index that
+  another instance read. The Dovetail rooms are in the memory of each instance: until the bus of
+  Dovetail is on npm, two instances do not share the live changes of a room.
 - **Pass the upgrade.** If a proxy is in front of the server, it must pass the `Upgrade` and
   `Connection` headers to `/dovetail/ws`, and keep idle connections open for at least 60 seconds.
 - **Use HTTPS.** With an `https:` value in `KB_PUBLIC_URL`, the cookies get the `Secure` flag.
@@ -228,4 +270,6 @@ request says so.
 | `src/db.ts`, `src/migrations.ts`, `src/repos.ts`, `src/stores.ts` | The tables, and the Dovetail stores on them.                                                          |
 | `src/publish.ts`, `src/note-page.ts`, `src/github.ts`             | The publish of a note.                                                                                |
 | `src/flags.ts`                                                    | `GET /api/flags`, with the Benchdog evaluator.                                                        |
+| `src/bus.ts`                                                      | The bus between the instances, on Postgres LISTEN/NOTIFY (ADR-0007).                                  |
+| `src/vercel.ts`, `scripts/vercel-build.mjs`                       | The Vercel Function, and the build of `.vercel/output`.                                               |
 | `src/static.ts`                                                   | The built app.                                                                                        |

@@ -11,7 +11,8 @@
     "dev": "node --watch src/dev.ts",
     "test": "node --test --test-reporter=spec \"test/*.test.ts\"",
     "typecheck": "tsc -p .",
-    "token": "node src/token.ts"
+    "token": "node src/token.ts",
+    "build:vercel": "node scripts/vercel-build.mjs"
   },
   "dependencies": {
     "@benchdog-ts/core": "^0.5.0",
@@ -24,6 +25,7 @@
     "@tiptap/starter-kit": "^3.35.1",
     "@tiptap/static-renderer": "^3.35.1",
     "@tiptap/y-tiptap": "^3.3.1",
+    "@vercel/functions": "^3.12.1",
     "hono": "^4.13.23",
     "parse5": "^8.1.1",
     "pg": "^8.23.1",
@@ -37,6 +39,7 @@
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
     "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   }
 }

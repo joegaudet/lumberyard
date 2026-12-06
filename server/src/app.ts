@@ -1,8 +1,9 @@
 // The server: the API, the sign-in, the Dovetail routes and the built app, on one origin
 // (CONTRACT.md, "HTTP routes").
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
-import { serve } from '@hono/node-server'
+import { createAdaptorServer } from '@hono/node-server'
+import type { ServerType } from '@hono/node-server'
 import { createDovetailServer, dovetailRoutes } from '@dovetail-ts/server'
 import type { DovetailServer } from '@dovetail-ts/server'
 import { fromBase64, toBase64 } from '@dovetail-ts/protocol'
@@ -37,6 +38,8 @@ import { GitHubApp } from './github-app.ts'
 import { Memberships } from './memberships.ts'
 import { TenantIndexer } from './tenant-index.ts'
 import { THREAD_STATES } from './types.ts'
+import { PgBus } from './bus.ts'
+import type { Bus } from './bus.ts'
 import type { KbUser, ThreadState } from './types.ts'
 
 export interface KbOptions {
@@ -48,7 +51,20 @@ export interface KbOptions {
   githubApi?: string
   log?: (message: string) => void
   onError?: (error: unknown) => void
+  /**
+   * The bus between the instances (ADR-0007), open. The server sends the changes of the index
+   * on it, and gets the changes of the other instances. Null: one process.
+   */
+  bus?: Bus | null
+  /**
+   * Keeps a function alive until the work ends, after its answer (`waitUntil` of Vercel). The
+   * server gives it the reads of a webhook and the work of a publish. Default: none.
+   */
+  waitUntil?: (work: Promise<unknown>) => void
 }
+
+/** A message of the bus of Lumberyard. `from` is the instance that sent it. */
+type BusNote = { from: string; kind: 'index'; tenant: string } | { from: string; kind: 'reload' }
 
 export interface Listening {
   port: number
@@ -69,9 +85,16 @@ export interface Kb {
   auth: Auth
   /** Loads the index, people.json and the flags again, and checks the anchors of changed pages. */
   reload(): Promise<void>
+  /**
+   * The HTTP server of the app, with the WebSocket of Dovetail, before it listens. The Vercel
+   * Function exports it (ADR-0007).
+   */
+  httpServer(): ServerType
   /** Serves the app on a port (0 for a free port), with the WebSocket of Dovetail. */
   listen(port?: number, host?: string): Promise<Listening>
-  /** Stops the timers, each connection and the HTTP server. The database stays open. */
+  /** The id of this instance on the bus. */
+  instance: string
+  /** Stops the timers, each connection, the HTTP server and the listener of the bus. The database and the bus stay open. */
   close(): Promise<void>
 }
 
@@ -80,6 +103,12 @@ const PREFIXES = ['/api/', '/auth/', '/dovetail/']
 const LEGACY = /^\/(?:p\/.+|comments|notes(?:\/.*)?)?$/
 /** The route of the files of the local pages. */
 const FILES = '/api/files/'
+
+/** True when two secrets are the same, in a time that does not tell where they differ. */
+const sameSecret = (given: string, wanted: string) => {
+  const digest = (text: string) => createHash('sha256').update(text).digest()
+  return timingSafeEqual(digest(given), digest(wanted))
+}
 
 /** The JSON:API answer of an error. */
 const fail = (
@@ -93,6 +122,13 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   const { config, db } = options
   const log = options.log ?? (message => console.log(message))
   const onError = options.onError ?? (error => console.error(error))
+  const bus = options.bus ?? null
+  const instance = randomUUID()
+  const background = (work: Promise<unknown>) => options.waitUntil?.(work)
+  /** Sends a note to the other instances. An error goes to onError. */
+  const tell = (note: BusNote) => {
+    if (bus) background(bus.publish(note).catch(onError))
+  }
   const index = new IndexSource({
     location: config.index,
     pagesRoot: config.pagesRoot,
@@ -121,11 +157,8 @@ export async function createKb(options: KbOptions): Promise<Kb> {
         log,
         onError,
         onIndexed: async tenant => {
-          for (const context of await hub.loaded()) {
-            if (context.tenant.id !== tenant.id) continue
-            await context.index.load()
-            await context.reanchor.run()
-          }
+          await reindex(tenant.id)
+          tell({ from: instance, kind: 'index', tenant: tenant.id })
         },
       })
     : null
@@ -250,6 +283,43 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   })
   hub.attach(server)
 
+  /** Loads the index of each loaded context of a tenant again, and checks its anchors. */
+  async function reindex(tenantId: string): Promise<void> {
+    for (const context of await hub.loaded()) {
+      if (context.tenant.id !== tenantId) continue
+      await context.index.load()
+      await context.reanchor.run()
+    }
+  }
+
+  /** Checks the open pull requests of the notes of each loaded context. */
+  async function checkPulls(): Promise<void> {
+    for (const context of await hub.loaded()) await context.publisher.checkPulls()
+  }
+
+  /** Deletes the data of a tenant that is uninstalled for PURGE_DAYS, the old deliveries, and the old large messages of the bus. */
+  async function purge(): Promise<void> {
+    const before = new Date(Date.now() - PURGE_DAYS * 86_400_000)
+    const gone = await store.purge(before)
+    await store.purgeDeliveries(before)
+    await PgBus.purge(db)
+    if (gone.length > 0) log(`Deleted the data of ${gone.length} uninstalled tenant(s).`)
+  }
+
+  // The notes of the other instances: a tenant with a new index, or a reload of the configured
+  // index.
+  const unsubscribe = bus?.subscribe(message => {
+    const note = message as Partial<BusNote>
+    if (note.from === instance) return
+    const work =
+      note.kind === 'index' && typeof note.tenant === 'string'
+        ? reindex(note.tenant)
+        : note.kind === 'reload'
+          ? reload()
+          : null
+    if (work) background(work.catch(onError))
+  })
+
   async function reload(): Promise<void> {
     const changed = await index.load()
     people = await loadPeople(config.people)
@@ -288,17 +358,49 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     return c.json(auth.token(user))
   })
 
-  // The webhook of the Lumberyard GitHub App: the installs make and change the tenants.
+  // The webhook of the Lumberyard GitHub App: the installs make and change the tenants. The
+  // reads of the repos continue after the answer.
   const webhook = new GitHubWebhook({
     secret: config.githubAppWebhookSecret,
     store,
     hub,
     users,
-    indexer,
+    indexer: indexer && {
+      refresh: (tenant, repoIds) => {
+        const read = indexer.refresh(tenant, repoIds)
+        background(read)
+        return read
+      },
+    },
     log,
     onError,
   })
   app.route('/api/github', webhook.routes())
+
+  // The jobs of Vercel Cron (ADR-0007). Each job ends before the answer.
+  const cronSecret = config.cronSecret
+  if (cronSecret) {
+    const jobs: Record<string, () => Promise<unknown>> = {
+      pulls: checkPulls,
+      index: async () => {
+        await reload()
+        tell({ from: instance, kind: 'reload' })
+        if (!indexer) return
+        await indexer.catchUp()
+        await indexer.idle()
+      },
+      purge,
+    }
+    app.get('/api/cron/:job', async c => {
+      const given = c.req.header('authorization') ?? ''
+      if (!sameSecret(given, `Bearer ${cronSecret}`)) return fail(c, 401, 'Not authorized')
+      const job = jobs[c.req.param('job')]
+      if (!job) return fail(c, 404, 'Not found')
+      await job()
+      c.header('cache-control', 'no-store')
+      return c.json({ status: 'done' })
+    })
+  }
 
   // The routes of one tenant, at /api/orgs/<org>/ and, for the configured tenant, at /api/.
   app.route(
@@ -486,6 +588,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       if (!isUuid(id)) return fail(c, 404, 'Not found')
       try {
         const note = await t.publisher.start(id, user)
+        background(t.publisher.settled())
         return c.json(await noteDocument(t.repos, note), 202, { 'content-type': JSON_API })
       } catch (error) {
         if (error instanceof PublishError)
@@ -514,16 +617,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     timers.push(timer)
   }
   every(config.indexReloadSeconds, reload)
-  every(config.prCheckSeconds, async () => {
-    for (const context of await hub.loaded()) await context.publisher.checkPulls()
-  })
-  // The data of a tenant that is uninstalled for PURGE_DAYS goes, with the old deliveries.
-  const purge = async () => {
-    const before = new Date(Date.now() - PURGE_DAYS * 86_400_000)
-    const gone = await store.purge(before)
-    await store.purgeDeliveries(before)
-    if (gone.length > 0) log(`Deleted the data of ${gone.length} uninstalled tenant(s).`)
-  }
+  every(config.prCheckSeconds, checkPulls)
   every(config.purgeSeconds, purge)
   if (config.purgeSeconds > 0) await purge()
   // The index can have changed while the server was stopped.
@@ -531,7 +625,13 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   // A repo that the indexer did not read (a stop in the middle of a read) is read now.
   if (indexer) void indexer.catchUp()
 
-  let http: ReturnType<typeof serve> | null = null
+  let http: ServerType | null = null
+  const httpServer = (): ServerType => {
+    if (http) return http
+    wss = new WebSocketServer({ noServer: true, maxPayload: server.limits.maxMessageBytes })
+    http = createAdaptorServer({ fetch: app.fetch, websocket: { server: wss as WebSocketServer } })
+    return http
+  }
   let wss: WebSocketServer | null = null
 
   return {
@@ -544,26 +644,26 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     publisher: home.publisher,
     auth,
     reload,
+    httpServer,
     listen(port = config.port, host = config.host) {
-      wss = new WebSocketServer({ noServer: true, maxPayload: server.limits.maxMessageBytes })
+      const open = httpServer()
       return new Promise<Listening>((done, failed) => {
-        http = serve(
-          { fetch: app.fetch, port, hostname: host, websocket: { server: wss as WebSocketServer } },
-          info => {
-            const address = info as AddressInfo
-            const shown =
-              host === '0.0.0.0' || host === '::'
-                ? 'localhost'
-                : host.includes(':')
-                  ? `[${host}]`
-                  : host
-            done({ port: address.port, url: `http://${shown}:${address.port}` })
-          },
-        )
-        http.once('error', failed)
+        open.once('error', failed)
+        open.listen(port, host, () => {
+          const address = open.address() as AddressInfo
+          const shown =
+            host === '0.0.0.0' || host === '::'
+              ? 'localhost'
+              : host.includes(':')
+                ? `[${host}]`
+                : host
+          done({ port: address.port, url: `http://${shown}:${address.port}` })
+        })
       })
     },
+    instance,
     async close() {
+      unsubscribe?.()
       for (const timer of timers) clearInterval(timer)
       server.close()
       wss?.close()

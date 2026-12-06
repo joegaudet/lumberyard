@@ -126,7 +126,8 @@ title is `Knowledge base`). Its `docs` is the tree folder on GitHub. The `url` o
 `published` URL, else a URL under `tracker.pagesUrl`, else the file on GitHub.
 
 The server keeps the project and the pages of each repo in `tenant_repos`, and the HTML of each
-page in `pages`. All processes serve the same index. A repo that the server cannot read shows
+page in `pages`. All instances serve the same index: after a read, the instance tells the other
+instances on the bus (see "More than one instance"). A repo that the server cannot read shows
 with 0 pages and a `problem`:
 
 | Repo                                    | `problem`                                                              |
@@ -138,8 +139,19 @@ with 0 pages and a `problem`:
 | Not read yet (or the first read failed) | `Lumberyard did not read the repo yet.`                                |
 
 When GitHub fails (5xx, network), the last index of the repo stays, and the next push reads it
-again. At the start, the server reads each repo that it did not read yet. A repo at the same
-commit as its last read is not read again.
+again. A repo at the same commit as its last read is not read again.
+
+Each read has these steps, so that two instances do not read one tenant at the same time:
+
+1. The server marks the repos to read: `tenant_repos.wanted_at` is the time of the request.
+2. The server takes the lease of the tenant (`tenants.index_lease`, 15 minutes). When another
+   instance has the lease, the server does not read. The repo stays marked.
+3. The server reads each repo. `tenant_repos.indexed_at` is the time at the start of the read.
+   So a push during the read keeps the repo marked.
+4. The server frees the lease.
+
+At the start, and at each `index` cron job, the catch-up reads each repo that it did not read
+yet, and each repo with a `wanted_at` after its `indexed_at`.
 
 A page of an installed tenant comes from the database, with the base
 `/api/orgs/<slug>/files/<page id>/`. The files route reads a file of the page folder from GitHub
@@ -175,7 +187,9 @@ with missing fields gets 422, and the server forgets its id, so GitHub can send 
 | `ping`                      |                                                 | `{ "status": "pong" }`.                                                                                                                                      |
 
 Each other event gets `{ "status": "ignored" }`. The app subscribes to the `Push` and
-`Repository` events, and has the permissions Contents (read) and Metadata (read).
+`Repository` events. It has the repository permissions Contents (read) and Metadata (read), and
+the organization permission Members (read). The roles need Members: the server reads the
+membership of a person in the organization.
 GitHub sends the `installation` and `installation_repositories` events with no subscription. The
 purge runs at the start and each `KB_PURGE_SECONDS` (default one day). It also deletes the ids of
 the deliveries after 30 days.
@@ -232,6 +246,7 @@ installed tenant").
 | `POST /api/documents/<id>/publish`                                                             | Starts the publish of a note. 202 with the `document`.                                                                                                                                                                                                                                                                                               |
 | `GET /api/flags`                                                                               | `{ "kb.comments": true, "kb.editing": false }` for the current user (Benchdog).                                                                                                                                                                                                                                                                      |
 | `GET /`, `GET /p/<page id>`, `GET /comments`, `GET /notes…`                                    | 302 to the same path under `/<KB_TENANT>`: the links of the app from before the tenants. So `p`, `comments` and `notes` are not slugs (see "Tenants").                                                                                                                                                                                               |
+| `GET /api/cron/<job>`                                                                          | The timed work, for Vercel Cron (ADR-0007). Only with `CRON_SECRET`, and only with the header `Authorization: Bearer <CRON_SECRET>` (else 401). The jobs are `pulls`, `index` and `purge` (see "More than one instance"). Another job gets 404. The answer is `{ "status": "done" }` when the work of the job is done.                               |
 | `POST /api/github/webhook`                                                                     | The webhook of the Lumberyard GitHub App. See "The GitHub App webhook".                                                                                                                                                                                                                                                                              |
 | `GET /auth/github`, `GET /auth/github/callback`, `POST /auth/logout`, `POST /auth/dev`         | Sign-in.                                                                                                                                                                                                                                                                                                                                             |
 | `/dovetail/ws`, `/dovetail/sse`, `/dovetail/notifications`, `/dovetail/notifications/read-all` | `dovetailRoutes` of `@dovetail-ts/server`.                                                                                                                                                                                                                                                                                                           |
@@ -390,6 +405,43 @@ transaction that sets `app.tenant_id` (`tenantDb` in `db.ts`). The users, the te
 install webhook use the owner role, which skips the policies. The ids of the records are unique
 in all tenants: a write with the id of a record of another tenant gets 409. The server gives Dovetail its own `DocPersistence` and `NotificationStore` on these
 tables. The memory stores of Dovetail are for tests only.
+
+## More than one instance
+
+ADR-0007. Many instances of the server can run on one database: for example the instances of a
+Vercel Function. With `KB_BUS=1`, the instances share a bus. The bus is Postgres LISTEN/NOTIFY on
+the channel `lumberyard` (`bus.ts`).
+
+- The LISTEN needs a direct connection: `KB_DATABASE_LISTEN_URL`, else `DATABASE_URL_UNPOOLED`,
+  else `DATABASE_URL`. A pooled URL in transaction mode cannot LISTEN.
+- A message of more than 7000 bytes goes into the table `bus_messages`, and the NOTIFY has
+  `#<id>`. The `purge` job deletes those rows after one hour.
+- A NOTIFY with no listener is lost. The bus carries only live changes. The data is always in
+  the tables.
+- Each instance has a random id. An instance does not use its own notes.
+
+| Note                              | Sent when                               | The other instances                                                              |
+| --------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------- |
+| `{ from, kind: "index", tenant }` | The instance read the repos of a tenant | Load the index of the tenant again, and check the anchors.                       |
+| `{ from, kind: "reload" }`        | The `index` cron job                    | Load the configured index, `people.json` and the flags again, and check anchors. |
+
+A function stops when it gives its answer. So the server gives the work after an answer to
+`waitUntil` of Vercel: the reads of a webhook, the publish of a note, and the notes of the bus.
+
+The cron jobs do the work of the timers. On Vercel, set the timers to `0`.
+
+| Job     | Schedule (`vercel-build.mjs`) | Work                                                                                                                           |
+| ------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `pulls` | each 5 minutes                | Checks the open pull requests of the notes.                                                                                    |
+| `index` | each 5 minutes                | Loads the configured index again, tells the other instances, and reads each repo that the catch-up finds. Waits for the reads. |
+| `purge` | each day at 03:17             | Deletes the tenants that are uninstalled for 30 days, the old deliveries, and the large messages of the bus.                   |
+
+The `pulls` job checks the tenants that the instance has loaded. Only the configured tenant
+publishes today, and each instance loads it at the start.
+
+The Dovetail rooms are in the memory of each instance. Until the bus of Dovetail is on npm
+(Dovetail ADR 0027), two people in one room on two instances do not see the live changes of each
+other. They see the changes when they load the page again.
 
 ## Publish a note
 

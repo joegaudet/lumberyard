@@ -17,7 +17,8 @@
     "test": "node --test scripts/*.test.mjs && pnpm --filter lumberyard-server test",
     "test:ember": "pnpm --filter kb test",
     "dev": "pnpm --filter lumberyard-server dev",
-    "release": "pnpm build && node scripts/release-kit/publish.mjs"
+    "release": "pnpm build && node scripts/release-kit/publish.mjs",
+    "build:vercel": "pnpm build:app && pnpm --filter lumberyard-server build:vercel"
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",

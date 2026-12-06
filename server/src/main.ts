@@ -1,5 +1,6 @@
 // `npm start`: the server with the settings of the environment (README.md has the table).
 import { createKb } from './app.ts'
+import { PgBus } from './bus.ts'
 import { readConfig } from './config.ts'
 import { openDb } from './db.ts'
 
@@ -9,7 +10,9 @@ async function main(): Promise<void> {
   console.log(
     `kb: database ${config.databaseUrl ? 'Postgres' : config.dataDir ? `PGlite in ${config.dataDir}` : 'PGlite in memory'}`,
   )
-  const kb = await createKb({ config, db })
+  // KB_BUS=1: more than one process serves the rooms (ADR-0007).
+  const bus = config.bus ? await PgBus.open({ db, onError: error => console.error(error) }) : null
+  const kb = await createKb({ config, db, bus })
   const { url } = await kb.listen()
   console.log(`kb: index ${config.index} (${kb.index.index.pages.length} pages)`)
   console.log(`kb: listening on ${url}`)
@@ -26,6 +29,7 @@ async function main(): Promise<void> {
     stopping = true
     console.log('kb: stopping')
     kb.close()
+      .then(() => bus?.close())
       .then(() => db.close())
       .then(
         () => process.exit(0),

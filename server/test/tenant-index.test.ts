@@ -435,6 +435,43 @@ describe('the index of an installed tenant', () => {
     assert.equal((await indexOf('acme-labs', ANA)).pages.length, 2)
   })
 
+  it('reads a tenant on one instance at a time, and the catch-up reads what it skipped', async () => {
+    await installBoth()
+    const before = tarballs()
+    // Another instance reads Acme Labs now: it holds the lease of the tenant (ADR-0007).
+    await db.query(
+      "update tenants set index_lease = now() + interval '15 minutes' where id = 'gh-9001'",
+    )
+    gh.push('Acme-Labs/billing-api', billingFiles('Acme invoices 2'))
+    assert.equal(await push(ACME, ACME_BILLING), 'indexing')
+    await kb.indexer?.idle()
+    assert.equal(tarballs(), before, 'this instance skips the tenant')
+    assert.equal(
+      (await indexOf('acme-labs', ANA)).pages.find(p => p.id === PRD)?.title,
+      'Acme invoices',
+    )
+    // The catch-up reads the repo that a push wants, when the lease is free.
+    await kb.indexer?.catchUp()
+    await kb.indexer?.idle()
+    assert.equal(tarballs(), before, 'the lease is still valid')
+    await db.query("update tenants set index_lease = now() - interval '1 second'")
+    await kb.indexer?.catchUp()
+    await kb.indexer?.idle()
+    assert.equal(tarballs(), before + 1, 'only the wanted repo')
+    assert.equal(
+      (await indexOf('acme-labs', ANA)).pages.find(p => p.id === PRD)?.title,
+      'Acme invoices 2',
+    )
+    const { rows } = await db.query<{ index_lease: string | null }>(
+      "select index_lease from tenants where id = 'gh-9001'",
+    )
+    assert.equal(rows[0]?.index_lease, null, 'the read frees the lease')
+    // Each repo is read: the catch-up has nothing to do.
+    await kb.indexer?.catchUp()
+    await kb.indexer?.idle()
+    assert.equal(tarballs(), before + 1)
+  })
+
   it('does not index the configured tenant from its repos', async () => {
     const workbench = {
       id: 701,

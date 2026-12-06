@@ -237,4 +237,12 @@ alter table pages add column repo_id bigint;
 alter table pages add column path text not null default '';
 create index pages_repo on pages (tenant_id, repo_id);
 `,
+  // 4: more than one instance (ADR-0007). A repo to read stays in the database until a read
+  // ends, one instance reads a tenant at a time, and the bus keeps its large messages.
+  `
+alter table tenant_repos add column wanted_at timestamptz;
+alter table tenants add column index_lease timestamptz;
+create table bus_messages (id bigserial primary key, body text not null, created_at timestamptz not null default now());
+revoke all on bus_messages from lumberyard_app;
+`,
 ]
