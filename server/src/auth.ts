@@ -295,8 +295,11 @@ export class Auth {
 
 /** A path on this site to go back to after the sign-in, or `/`. */
 export function safeReturn(value: string | undefined): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/'
-  return value
+  // A browser removes tabs and new lines from a URL, so `/\t/x.com` is `//x.com`: refuse them all.
+  if (!value || !value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(value)) return '/'
+  const base = 'http://kb.invalid'
+  const url = new URL(value, base)
+  return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : '/'
 }
 
 function sameText(a: string, b: string): boolean {

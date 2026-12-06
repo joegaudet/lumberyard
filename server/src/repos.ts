@@ -266,6 +266,31 @@ export class Repos {
     )
   }
 
+  /** Saves the publish state and the pull request only, so a change of the note at the same time stays. */
+  async updatePublish(
+    id: string,
+    fields: Pick<KbDocument, 'publish' | 'prRepo' | 'prNumber' | 'prBranch' | 'baseHash'>,
+  ): Promise<void> {
+    await this.db.query(
+      `update documents set publish = $2::jsonb, pr_repo = $3, pr_number = $4, pr_branch = $5, base_hash = $6
+       where id = $1`,
+      [id, JSON.stringify(fields.publish), fields.prRepo, fields.prNumber, fields.prBranch, fields.baseHash],
+    )
+  }
+
+  /**
+   * Sets the end state of the pull request of a note that is `open` now. False when the state is
+   * not `open` any more (a new publish started), so that publish keeps its state.
+   */
+  async settlePull(id: string, publish: PublishState, baseHash: string | null): Promise<boolean> {
+    const { rows } = await this.db.query(
+      `update documents set publish = $2::jsonb, base_hash = $3
+       where id = $1 and publish->>'state' = 'open' returning id`,
+      [id, JSON.stringify(publish), baseHash],
+    )
+    return rows.length > 0
+  }
+
   /**
    * Sets the publish state to `pending` when it is not `pending` now. False when another publish
    * of the document is in progress.
