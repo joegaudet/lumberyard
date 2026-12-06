@@ -1,0 +1,94 @@
+// The way to the knowledge base server (CONTRACT.md, "HTTP routes"): its HTTP routes, the URL of
+// a page for the frame, and the Dovetail transport. The app and the server have one origin.
+//
+// Tests and stories replace this service with one on an in-page fake of the server
+// (app/fake/backend.ts), so they need no Node server.
+import Service from '@ember/service'
+import type { DovetailConfig } from '@dovetail-ts/ember'
+import type { ClientTransport } from '@dovetail-ts/protocol'
+import { WebSocketTransport } from '@dovetail-ts/transport-ws'
+
+/** An answer of the server that is not 2xx. */
+export class ApiError extends Error {
+  readonly status: number
+  readonly body: unknown
+
+  constructor(status: number, body: unknown, message = `The server answered ${status}.`) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.body = body
+  }
+}
+
+/** The path of a page id in a URL: each part encoded, the slashes kept. */
+export function pagePath(id: string): string {
+  return id.split('/').map(encodeURIComponent).join('/')
+}
+
+/** The first error detail or title of a JSON:API error body, or null. */
+function errorText(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null) return null
+  const errors = (body as { errors?: unknown }).errors
+  if (!Array.isArray(errors)) return null
+  const first = errors[0] as { detail?: unknown; title?: unknown } | undefined
+  const text = first?.detail ?? first?.title
+  return typeof text === 'string' ? text : null
+}
+
+export default class ApiService extends Service {
+  /** A request to the server, with the session cookie. */
+  fetch(path: string, init: RequestInit = {}): Promise<Response> {
+    return globalThis.fetch(path, { credentials: 'same-origin', ...init })
+  }
+
+  /** The JSON answer of a request. A status that is not 2xx throws an `ApiError`. */
+  async json<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const response = await this.fetch(path, {
+      ...init,
+      headers: { accept: 'application/vnd.api+json, application/json', ...init.headers },
+    })
+    const type = response.headers.get('content-type') ?? ''
+    const body: unknown =
+      response.status === 204 || !type.includes('json') ? null : await response.json()
+    if (!response.ok) throw new ApiError(response.status, body, errorText(body) ?? undefined)
+    return body as T
+  }
+
+  /** Sends JSON with `POST`, and gives the JSON answer. */
+  post<T>(path: string, body?: unknown): Promise<T> {
+    return this.json<T>(path, {
+      method: 'POST',
+      ...(body === undefined
+        ? {}
+        : { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
+    })
+  }
+
+  /** The URL of a page in the frame: Skillsaw embed mode (`?kb=1`). */
+  frameUrl(pageId: string): string {
+    return `/api/pages/${pagePath(pageId)}?kb=1`
+  }
+
+  /** A new Dovetail transport, for each attempt of the connection. */
+  transport(): ClientTransport {
+    const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    return new WebSocketTransport({ url: `${scheme}//${location.host}/dovetail/ws` })
+  }
+
+  /** More options for `dovetail.configure()`. The fake gives each test its own database. */
+  dovetailOptions(): Partial<DovetailConfig> {
+    return {}
+  }
+
+  /** Loads the app again, at `url`. A sign-out needs it: the Dovetail client is made once. */
+  reload(url = '/'): void {
+    window.location.assign(url)
+  }
+}
+
+declare module '@ember/service' {
+  interface Registry {
+    api: ApiService
+  }
+}

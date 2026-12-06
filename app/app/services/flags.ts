@@ -1,0 +1,57 @@
+// The feature flags of the user (CONTRACT.md: `GET /api/flags`, Benchdog). The server evaluates
+// them and gives the values. They go to the `benchdog` service as its payload, so templates use
+// `<Flag @key="kb.comments">` and `(enabled "kb.editing")` of `@benchdog-ts/ember`.
+import Service, { service } from '@ember/service'
+import type BenchdogService from '@benchdog-ts/ember/services/benchdog'
+import { defineFlags } from '@benchdog-ts/client'
+import type ApiService from './api.ts'
+
+/** The flags of the app. */
+export const flags = defineFlags({
+  'kb.comments': { type: 'boolean' },
+  'kb.editing': { type: 'boolean' },
+})
+
+declare module '@benchdog-ts/ember' {
+  interface BenchdogRegistry {
+    flags: typeof flags
+  }
+}
+
+export type FlagValues = Record<keyof typeof flags, boolean>
+
+export default class FlagsService extends Service {
+  @service declare api: ApiService
+  @service declare benchdog: BenchdogService
+
+  /** Reads the flags of the user and gives them to Benchdog. With no answer, each flag is off. */
+  async load(): Promise<void> {
+    let values: Record<string, unknown> = {}
+    try {
+      values = await this.api.json<Record<string, unknown>>('/api/flags')
+    } catch {
+      values = {}
+    }
+    const payload = {
+      generatedAt: new Date().toISOString(),
+      flags: Object.fromEntries(
+        Object.keys(flags).map(key => [key, { value: values[key] === true, variation: null }]),
+      ),
+    }
+    this.benchdog.configure({ flags, payload, live: false })
+  }
+
+  get comments(): boolean {
+    return this.benchdog.enabled('kb.comments')
+  }
+
+  get editing(): boolean {
+    return this.benchdog.enabled('kb.editing')
+  }
+}
+
+declare module '@ember/service' {
+  interface Registry {
+    flags: FlagsService
+  }
+}

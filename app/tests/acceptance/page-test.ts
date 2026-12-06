@@ -1,0 +1,55 @@
+// A page in the frame: the embed messages of Skillsaw between the app and the page.
+import { module, test } from 'qunit'
+import { setupApplicationTest } from 'ember-qunit'
+import { currentURL, visit } from '@ember/test-helpers'
+import { ember } from '@harnessed-ts/ember'
+import { setupKb } from '../helpers/kb.ts'
+import { MissingPageHarness, PageViewHarness } from '../harnesses/page.ts'
+import { CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
+
+module('Acceptance | page', function (hooks) {
+  setupApplicationTest(hooks)
+  const kb = setupKb(hooks)
+
+  test('the app answers ready with its theme, then goes to the section of the URL', async function (assert) {
+    await visit(`/p/${CODEGEN}?section=design`)
+    const view = new PageViewHarness(ember())
+    await view.title.should.equal('Codegen from one contract')
+    await view.isReady.should.equal(true)
+    await view.frame.theme.should.equal('light')
+    await view.frame.went.should.equal('design')
+    assert.true(kb.backend.requests.includes('GET /api/index'), 'the index came from the server')
+  })
+
+  test('a link to a section of the same page changes the section of the URL', async function (assert) {
+    await visit(`/p/${ONE_CONTRACT}`)
+    const view = new PageViewHarness(ember())
+    await view.isReady.should.equal(true)
+    await view.frame.clickLink('the decision')
+    await view.title.should.equal('One contract for the client and the server')
+    assert.strictEqual(currentURL(), `/p/${ONE_CONTRACT}?section=decision`)
+  })
+
+  test('a link to another page of the index opens it in the app', async function (assert) {
+    await visit(`/p/${ONE_CONTRACT}`)
+    const view = new PageViewHarness(ember())
+    await view.isReady.should.equal(true)
+    await view.frame.clickLink('the codegen PRD')
+    await view.title.should.equal('Codegen from one contract')
+    await view.pageId.should.equal(CODEGEN)
+    assert.strictEqual(currentURL(), `/p/${CODEGEN}`)
+  })
+
+  test('a link to a page that the index does not have shows a notice', async function () {
+    await visit(`/p/${ONE_CONTRACT}`)
+    const view = new PageViewHarness(ember())
+    await view.isReady.should.equal(true)
+    await view.frame.clickLink('an old page')
+    await view.notice.should.contain('No page of the knowledge base has the link')
+  })
+
+  test('a page id that the index does not have shows the missing page', async function () {
+    await visit('/p/millwork/prd/nope')
+    await new MissingPageHarness(ember()).text.should.contain('The index has no page millwork/prd/nope')
+  })
+})
