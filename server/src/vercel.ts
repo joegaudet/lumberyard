@@ -12,6 +12,7 @@ import { openDb } from './db.ts'
 const onError = (error: unknown) => console.error(error)
 // The build puts a copy of the built app next to the bundle.
 process.env['KB_APP_DIST'] ??= fileURLToPath(new URL('./dist', import.meta.url))
+process.env['KB_LOAD_FIXTURES'] ??= fileURLToPath(new URL('./fixtures', import.meta.url))
 const config = readConfig(process.env, message => console.warn(`kb: ${message}`))
 if (!config.databaseUrl) throw new Error('Set DATABASE_URL: a function has no disk for PGlite.')
 const db = await openDb(config, { max: 5, onError, onPool: pool => attachDatabasePool(pool) })

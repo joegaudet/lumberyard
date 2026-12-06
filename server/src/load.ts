@@ -25,7 +25,8 @@ export const SEED_USER = 'seed:'
 /** The name of the repo of each seeded tenant. */
 export const SEED_REPO = 'millwork'
 
-const PREFIX = /^[a-z][a-z0-9]{0,19}$/
+/** A prefix of a seed: 1 to 20 lower-case letters and digits, with a letter first. */
+export const SEED_PREFIX = /^[a-z][a-z0-9]{0,19}$/
 const LOGIN = /^[a-z0-9][a-z0-9-]{0,38}$/
 
 export interface SeedOptions {
@@ -59,7 +60,7 @@ export interface Seed {
 }
 
 function checkPrefix(prefix: string): void {
-  if (!PREFIX.test(prefix))
+  if (!SEED_PREFIX.test(prefix))
     throw new Error('The prefix is 1 to 20 lower-case letters and digits, with a letter first.')
 }
 

@@ -34,6 +34,13 @@ export interface Config {
   bus: boolean
   /** `CRON_SECRET`: the bearer token of the cron routes. Null: no cron routes. */
   cronSecret: string | null
+  /**
+   * `KB_LOAD_SECRET`: the bearer token of the seed routes of the load test (`/api/load/*`). Null:
+   * no seed routes. Remove it after the test.
+   */
+  loadSecret: string | null
+  /** `KB_LOAD_FIXTURES`: the fixture folder of the seed. Null: `test/fixtures`. */
+  loadFixtures: string | null
   dataDir: string | null
   github: { clientId: string | null; clientSecret: string | null }
   githubToken: string | null
@@ -114,6 +121,10 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
   }
   if (secret.length < 32) throw new Error('KB_SECRET must have at least 32 characters.')
 
+  const loadSecret = text(env['KB_LOAD_SECRET'])
+  if (loadSecret !== null && loadSecret.length < 32)
+    throw new Error('KB_LOAD_SECRET must have at least 32 characters.')
+
   const index = text(env['KB_INDEX'])
   if (index === null) throw new Error('Set KB_INDEX: the path or the URL of index.json.')
 
@@ -170,6 +181,8 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     databaseListenUrl: text(env['KB_DATABASE_LISTEN_URL']) ?? text(env['DATABASE_URL_UNPOOLED']),
     bus: flag(env['KB_BUS']),
     cronSecret: text(env['CRON_SECRET']),
+    loadSecret,
+    loadFixtures: text(env['KB_LOAD_FIXTURES']),
     dataDir: text(env['KB_DATA_DIR']),
     github,
     githubToken,

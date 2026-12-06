@@ -2,6 +2,7 @@
 // (CONTRACT.md, "HTTP routes").
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
+import { fileURLToPath } from 'node:url'
 import { createAdaptorServer } from '@hono/node-server'
 import type { ServerType } from '@hono/node-server'
 import { createDovetailServer, dovetailRoutes } from '@dovetail-ts/server'
@@ -20,6 +21,7 @@ import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { noteDocument, notesDocument, threadsDocument } from './documents.ts'
 import { flagsFor, loadFlagSet, mayInstall } from './flags.ts'
+import { SEED_PREFIX, fixtureRepo, removeSeed, seed } from './load.ts'
 import { GitHub } from './github.ts'
 import { IndexSource, PageError } from './index-source.ts'
 import { JSON_API, apiError, isObject, userResource } from './jsonapi.ts'
@@ -64,6 +66,9 @@ export interface KbOptions {
 }
 
 /** A message of the bus of Lumberyard. `from` is the instance that sent it. */
+/** The fixture folder of the seed routes, when KB_LOAD_FIXTURES is not set. */
+const LOAD_FIXTURES = fileURLToPath(new URL('../test/fixtures', import.meta.url))
+
 /** The shortest time between two loads of a configured index that did not load. */
 const INDEX_RETRY_MS = 30_000
 
@@ -425,6 +430,48 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       await job()
       c.header('cache-control', 'no-store')
       return c.json({ status: 'done' })
+    })
+  }
+
+  // The seed of the load test and of the smoke test on a deploy (load.ts, NFR-6). Only with
+  // KB_LOAD_SECRET. A deploy has no way to the database from outside, so the seed runs here.
+  const loadSecret = config.loadSecret
+  if (loadSecret) {
+    app.post('/api/load/:action', async c => {
+      const given = c.req.header('authorization') ?? ''
+      if (!sameSecret(given, `Bearer ${loadSecret}`)) return fail(c, 401, 'Not authorized')
+      const action = c.req.param('action')
+      if (action !== 'seed' && action !== 'remove') return fail(c, 404, 'Not found')
+      const body: unknown = await c.req.json().catch(() => null)
+      const prefix = isObject(body) ? body['prefix'] : null
+      if (!isObject(body) || typeof prefix !== 'string' || !SEED_PREFIX.test(prefix))
+        return fail(c, 400, 'The prefix is 1 to 20 lower-case letters and digits.')
+      c.header('cache-control', 'no-store')
+      if (action === 'remove') return c.json({ removed: await removeSeed(db, prefix) })
+      const tenants = body['tenants']
+      const people = body['people'] ?? 10
+      const logins = body['logins']
+      if (typeof tenants !== 'number' || typeof people !== 'number')
+        return fail(c, 400, 'tenants and people are numbers.')
+      if (
+        logins !== undefined &&
+        !(Array.isArray(logins) && logins.every(l => typeof l === 'string'))
+      )
+        return fail(c, 400, 'logins is a list of logins.')
+      const files = await fixtureRepo(config.loadFixtures ?? LOAD_FIXTURES)
+      const made = await seed(db, {
+        prefix,
+        tenants,
+        people,
+        ...(logins && { logins: logins as string[] }),
+        files,
+      })
+      for (const tenant of made.tenants) hub.forget(tenant.slug)
+      return c.json({
+        tenants: made.tenants.map(t => t.slug),
+        people: made.tenants.reduce((n, t) => n + t.people.length, 0),
+        pages: made.pages,
+      })
     })
   }
 

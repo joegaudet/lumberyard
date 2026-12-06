@@ -2,7 +2,8 @@
 //
 // - `static/`: the files of the built app (`app/dist`), with no `index.html`. The CDN serves them.
 // - `functions/index.func/`: one Node function. `index.mjs` is `src/vercel.ts` with its packages,
-//   in one file, and `dist/` is a copy of the built app for the routes of the app.
+//   in one file, and `dist/` is a copy of the built app for the routes of the app. `fixtures/`
+//   has the pages of the seed of the load test (`KB_LOAD_SECRET`, src/load.ts).
 // - `config.json`: the routes (a file first, else the function) and the jobs of Vercel Cron.
 //
 // Build the app first: `pnpm build:app`. Then `pnpm --filter lumberyard-server build:vercel`.
@@ -57,6 +58,9 @@ async function main() {
     logLevel: 'warning',
   })
   await cp(dist, join(fn, 'dist'), { recursive: true })
+  await cp(join(server, 'test', 'fixtures', 'pages'), join(fn, 'fixtures', 'pages'), {
+    recursive: true,
+  })
   await writeFile(
     join(fn, '.vc-config.json'),
     JSON.stringify(

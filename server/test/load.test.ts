@@ -3,6 +3,7 @@
 // deletes it all.
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
+import type { Kb } from '../src/app.ts'
 import type { Db } from '../src/db.ts'
 import { tenantDb } from '../src/db.ts'
 import { fixtureRepo, percentile, removeSeed, runLoad, seed, sessionCookie } from '../src/load.ts'
@@ -150,5 +151,46 @@ describe('the load clients', () => {
     assert.equal(percentile(values, 50), 50)
     assert.equal(percentile([7], 99), 7)
     assert.ok(Number.isNaN(percentile([], 95)))
+  })
+})
+
+describe('the load routes', () => {
+  const LOAD_SECRET = 'a-load-secret-with-more-than-32-characters'
+  const post = (kb: Kb, path: string, body: unknown, token: string | null = LOAD_SECRET) =>
+    kb.app.request(`http://kb.test/api/load/${path}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(token === null ? {} : { authorization: `Bearer ${token}` }),
+      },
+      body: JSON.stringify(body),
+    })
+
+  it('seed and remove the test tenants with the bearer token KB_LOAD_SECRET', async t => {
+    const env = { ...ENV, KB_LOAD_SECRET: LOAD_SECRET, KB_LOAD_FIXTURES: FIXTURES }
+    const { kb } = await testKb(db, env, { fetch: noGitHub })
+    t.after(() => kb.close())
+    const body = { prefix: 'smoke', tenants: 1, logins: ['ana', 'bo'] }
+    assert.equal((await post(kb, 'seed', body, null)).status, 401)
+    assert.equal((await post(kb, 'seed', body, 'wrong')).status, 401)
+    const seeded = await post(kb, 'seed', body)
+    assert.equal(seeded.status, 200)
+    const answer = (await seeded.json()) as { tenants: string[]; people: number; pages: string[] }
+    assert.deepEqual([answer.tenants, answer.people], [['smoke-01'], 2])
+    assert.deepEqual(answer.pages.toSorted(), ['millwork/adr/0001-one-contract', PAGE])
+    const cookie = sessionCookie(SECRET, 'seed:smoke-01.ana')
+    const index = await kb.app.request('http://kb.test/api/orgs/smoke-01/index', {
+      headers: { cookie },
+    })
+    assert.equal(index.status, 200)
+    assert.equal((await post(kb, 'seed', { prefix: 'Bad Prefix', tenants: 1 })).status, 400)
+    const removed = await post(kb, 'remove', { prefix: 'smoke' })
+    assert.deepEqual(await removed.json(), { removed: 1 })
+  })
+
+  it('are not there with no KB_LOAD_SECRET', async t => {
+    const { kb } = await testKb(db, ENV, { fetch: noGitHub })
+    t.after(() => kb.close())
+    assert.equal((await post(kb, 'seed', { prefix: 'load', tenants: 1 })).status, 404)
   })
 })

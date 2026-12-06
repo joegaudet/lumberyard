@@ -1,14 +1,15 @@
 // `pnpm load <command>`: the load test of NFR-6 and the test tenants of the smoke test on a deploy
 // (WI-5). See "The load test" in ../README.md.
 //
-//   pnpm load seed [--prefix load] [--tenants 50] [--people 10] [--logins ana,bo]
+//   pnpm load seed [--origin <url>] [--prefix load] [--tenants 50] [--people 10] [--logins ana,bo]
 //   pnpm load run --origin <url> [--prefix load] [--tenants 50] [--people 10]
 //                 [--every 10] [--for 600] [--ramp 30] [--p95 200] [--out result.json]
-//   pnpm load sessions --origin <url> --prefix smoke --logins ana,bo --out sessions.json
-//   pnpm load remove [--prefix load]
+//   pnpm load sessions --prefix smoke --logins ana,bo --out sessions.json
+//   pnpm load remove [--origin <url>] [--prefix load]
 //
-// `seed` and `remove` need DATABASE_URL: the database of the deploy. `run` and `sessions` need
-// KB_SECRET: the secret of the deploy, which signs the session cookies.
+// `seed` and `remove` need DATABASE_URL, or `--origin` and KB_LOAD_SECRET: then the server of the
+// deploy seeds its own database. `run` and `sessions` need KB_SECRET: the secret of the deploy,
+// which signs the session cookies.
 import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -67,6 +68,25 @@ async function main(command: string | undefined): Promise<number> {
   switch (command) {
     case 'seed':
     case 'remove': {
+      if (values.origin) {
+        // A deploy: the seed routes of the server, with the bearer token KB_LOAD_SECRET.
+        const body =
+          command === 'remove'
+            ? { prefix }
+            : { prefix, tenants, people: Number(values.people), ...(logins && { logins }) }
+        const response = await fetch(`${values.origin.replace(/\/$/, '')}/api/load/${command}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${need('KB_LOAD_SECRET')}`,
+          },
+          body: JSON.stringify(body),
+        })
+        const answer = await response.text()
+        if (!response.ok) throw new Error(`POST /api/load/${command}: ${response.status} ${answer}`)
+        console.log(answer)
+        return 0
+      }
       const db = await openDb({ databaseUrl: need('DATABASE_URL'), dataDir: null })
       try {
         if (command === 'remove') {
