@@ -1,0 +1,231 @@
+// The SQL migrations, in order. Never change one that is released: add a new one.
+// Each statement ends with `;` at the end of a line.
+
+export const MIGRATIONS: readonly string[] = [
+  `
+create table users (
+  id text primary key,
+  login text not null,
+  name text not null default '',
+  avatar_url text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index users_login on users (lower(login));
+
+create table threads (
+  id text primary key,
+  page text not null,
+  anchor jsonb not null,
+  state text not null check (state in ('open', 'resolved', 'outdated')),
+  anchor_lost boolean not null default false,
+  checked_hash text not null default '',
+  author_id text not null references users (id),
+  resolved_by_id text references users (id),
+  created_at timestamptz not null,
+  resolved_at timestamptz
+);
+create index threads_page on threads (page, created_at);
+
+create table comments (
+  id text primary key,
+  thread_id text not null references threads (id),
+  body text not null,
+  deleted boolean not null default false,
+  author_id text not null references users (id),
+  created_at timestamptz not null,
+  edited_at timestamptz
+);
+create index comments_thread on comments (thread_id, created_at);
+
+create table documents (
+  id text primary key,
+  title text not null,
+  kind text not null default 'note',
+  project text not null,
+  grp text not null default '',
+  parent text,
+  status text not null,
+  owner_id text not null references users (id),
+  created_at timestamptz not null,
+  updated_at timestamptz not null,
+  publish jsonb not null,
+  pr_repo text,
+  pr_number integer,
+  pr_branch text,
+  base_hash text
+);
+
+create table comment_events (
+  id text primary key,
+  document_id text not null references documents (id),
+  thread_id text not null,
+  comment_id text not null,
+  kind text not null,
+  author_id text not null references users (id),
+  created_at timestamptz not null
+);
+create index comment_events_document on comment_events (document_id, thread_id, created_at);
+
+create table doc_updates (
+  seq bigserial primary key,
+  room text not null,
+  doc text not null,
+  data text not null
+);
+create index doc_updates_doc on doc_updates (room, doc, seq);
+
+create table notifications (
+  seq bigserial primary key,
+  user_id text not null,
+  id text not null,
+  resource jsonb not null,
+  read_at text,
+  archived_at text,
+  unique (user_id, id)
+);
+create index notifications_user on notifications (user_id, seq);
+`,
+  // 2: many tenants (ADR-0001). Each table of tenant data gets tenant_id, and row-level security
+  // checks it for the role lumberyard_app. A tenant transaction (db.ts, tenantDb) takes that role
+  // and sets app.tenant_id. The owner of the tables (the system queries) skips the policies.
+  `
+do $$ begin create role lumberyard_app nologin; exception when duplicate_object then null; end $$;
+do $$ begin execute format('grant lumberyard_app to %I', current_user); exception when others then null; end $$;
+
+create table tenants (
+  id text primary key,
+  slug text not null unique check (slug ~ '^[a-z0-9][a-z0-9-]{0,38}$'),
+  account text not null,
+  account_id bigint unique,
+  account_type text not null default 'Organization' check (account_type in ('Organization', 'User')),
+  kind text not null default 'installed' check (kind in ('configured', 'installed')),
+  installation_id bigint unique,
+  public_read boolean not null default true,
+  state text not null default 'active' check (state in ('active', 'suspended', 'uninstalled')),
+  uninstalled_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+insert into tenants (id, slug, account, kind, account_type) values ('ember-workbench', 'ember-workbench', 'ember-workbench', 'configured', 'Organization');
+
+create table memberships (
+  tenant_id text not null default current_setting('app.tenant_id') references tenants (id) on delete cascade,
+  user_id text not null references users (id),
+  role text not null check (role in ('owner', 'editor', 'member')),
+  checked_at timestamptz not null default now(),
+  primary key (tenant_id, user_id)
+);
+create index memberships_user on memberships (user_id);
+
+create table tenant_repos (
+  tenant_id text not null default current_setting('app.tenant_id') references tenants (id) on delete cascade,
+  repo text not null,
+  repo_id bigint not null,
+  private boolean not null,
+  project text not null,
+  primary key (tenant_id, repo)
+);
+
+create table pages (
+  tenant_id text not null default current_setting('app.tenant_id') references tenants (id) on delete cascade,
+  key text not null,
+  html text not null,
+  sha256 text not null,
+  claude_url text,
+  updated_at timestamptz not null default now(),
+  primary key (tenant_id, key)
+);
+
+create table tenant_tokens (
+  id text primary key,
+  tenant_id text not null default current_setting('app.tenant_id') references tenants (id) on delete cascade,
+  kind text not null check (kind in ('notify', 'sync')),
+  hash text not null unique,
+  name text not null default '',
+  created_at timestamptz not null default now(),
+  revoked_at timestamptz
+);
+
+create table sync_cursors (
+  tenant_id text not null default current_setting('app.tenant_id') references tenants (id) on delete cascade,
+  direction text not null check (direction in ('to-claude', 'from-claude')),
+  cursor text not null default '',
+  last_run timestamptz,
+  primary key (tenant_id, direction)
+);
+
+create table record_history (
+  seq bigserial primary key,
+  tenant_id text not null default current_setting('app.tenant_id') references tenants (id) on delete cascade,
+  record_type text not null,
+  record_id text not null,
+  version integer not null,
+  copy jsonb not null,
+  reason text not null,
+  created_at timestamptz not null default now()
+);
+
+create table webhook_deliveries (
+  id text primary key,
+  event text not null,
+  received_at timestamptz not null default now()
+);
+
+alter table threads add column tenant_id text not null default 'ember-workbench' references tenants (id) on delete cascade;
+alter table comments add column tenant_id text not null default 'ember-workbench' references tenants (id) on delete cascade;
+alter table documents add column tenant_id text not null default 'ember-workbench' references tenants (id) on delete cascade;
+alter table comment_events add column tenant_id text not null default 'ember-workbench' references tenants (id) on delete cascade;
+alter table doc_updates add column tenant_id text not null default 'ember-workbench' references tenants (id) on delete cascade;
+alter table notifications add column tenant_id text references tenants (id) on delete cascade;
+alter table threads add column version integer not null default 1;
+alter table threads add column sync_state text not null default 'local';
+alter table comments add column version integer not null default 1;
+alter table comments add column sync_state text not null default 'local';
+alter table documents add column version integer not null default 1;
+alter table documents add column sync_state text not null default 'local';
+alter table documents add column claude_url text;
+create index threads_tenant_page on threads (tenant_id, page, created_at);
+create index doc_updates_tenant on doc_updates (tenant_id, room, doc, seq);
+
+alter table threads alter column tenant_id set default current_setting('app.tenant_id');
+alter table comments alter column tenant_id set default current_setting('app.tenant_id');
+alter table documents alter column tenant_id set default current_setting('app.tenant_id');
+alter table comment_events alter column tenant_id set default current_setting('app.tenant_id');
+alter table doc_updates alter column tenant_id set default current_setting('app.tenant_id');
+alter table threads add constraint threads_tenant_set check (tenant_id <> '');
+alter table comments add constraint comments_tenant_set check (tenant_id <> '');
+alter table documents add constraint documents_tenant_set check (tenant_id <> '');
+alter table comment_events add constraint comment_events_tenant_set check (tenant_id <> '');
+alter table doc_updates add constraint doc_updates_tenant_set check (tenant_id <> '');
+
+alter table tenants enable row level security;
+create policy tenant_isolation on tenants using (id = current_setting('app.tenant_id', true)) with check (id = current_setting('app.tenant_id', true));
+alter table threads enable row level security;
+create policy tenant_isolation on threads using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+alter table comments enable row level security;
+create policy tenant_isolation on comments using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+alter table documents enable row level security;
+create policy tenant_isolation on documents using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+alter table comment_events enable row level security;
+create policy tenant_isolation on comment_events using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+alter table doc_updates enable row level security;
+create policy tenant_isolation on doc_updates using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+alter table memberships enable row level security;
+create policy tenant_isolation on memberships using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+alter table tenant_repos enable row level security;
+create policy tenant_isolation on tenant_repos using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+alter table pages enable row level security;
+create policy tenant_isolation on pages using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+alter table tenant_tokens enable row level security;
+create policy tenant_isolation on tenant_tokens using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+alter table sync_cursors enable row level security;
+create policy tenant_isolation on sync_cursors using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+alter table record_history enable row level security;
+create policy tenant_isolation on record_history using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+
+grant select, insert, update, delete on all tables in schema public to lumberyard_app;
+grant usage, select on all sequences in schema public to lumberyard_app;
+revoke all on webhook_deliveries, kb_migrations from lumberyard_app;
+`,
+]

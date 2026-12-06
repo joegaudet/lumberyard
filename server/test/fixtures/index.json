@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "generator": "workbench-tree",
+  "name": "Ember Workbench",
+  "url": null,
+  "changed": "2026-11-22",
+  "projects": [
+    {
+      "slug": "millwork",
+      "repo": "joegaudet/millwork",
+      "name": "Millwork",
+      "docs": "https://joegaudet.com/millwork/",
+      "pagesUrl": "https://joegaudet.com/millwork/docs/",
+      "kb": "pages/millwork/index.html",
+      "problem": "",
+      "groups": [
+        {
+          "id": "codegen",
+          "title": "Codegen",
+          "summary": "Models, serializers and the API client from one contract.",
+          "pages": ["millwork/prd/2026-11-20-codegen", "millwork/adr/0001-one-contract"]
+        }
+      ]
+    },
+    {
+      "slug": "benchdog",
+      "repo": "joegaudet/benchdog",
+      "name": "Benchdog",
+      "docs": "",
+      "pagesUrl": "",
+      "kb": "",
+      "problem": "no checkout at ~/dev/benchdog",
+      "groups": []
+    }
+  ],
+  "pages": [
+    {
+      "id": "millwork/prd/2026-11-20-codegen",
+      "project": "millwork",
+      "key": "prd/2026-11-20-codegen",
+      "kind": "prd",
+      "title": "Codegen from one contract",
+      "status": "Draft",
+      "state": "draft",
+      "owner": "Bo Lund",
+      "summary": "Millwork makes the models, the serializers and the API client from one OpenAPI contract, so the three never drift.",
+      "date": "2026-11-20",
+      "url": "pages/millwork/prd/2026-11-20-codegen/index.html",
+      "parent": null,
+      "group": "Codegen",
+      "sections": [
+        { "id": "summary", "title": "Summary" },
+        { "id": "problem", "title": "Problem and context" },
+        { "id": "goals", "title": "Goals and non-goals" },
+        { "id": "requirements", "title": "Requirements" },
+        { "id": "changelog", "title": "Changelog" }
+      ],
+      "sha256": "80faf6e8745179dc21ed02afc2bd6a374909dbef5a228d5fc7078a6754cc62d0",
+      "changes": [
+        { "date": "2026-11-20", "author": "Bo Lund", "change": "First version." },
+        { "date": "2026-11-22", "author": "Bo Lund", "change": "Added the requirements." }
+      ]
+    },
+    {
+      "id": "millwork/adr/0001-one-contract",
+      "project": "millwork",
+      "key": "adr/0001-one-contract",
+      "kind": "adr",
+      "title": "Use one contract for the codegen",
+      "status": "Accepted",
+      "state": "accepted",
+      "owner": "Ana Lima, Bo Lund",
+      "summary": "The codegen reads one OpenAPI file, contract/openapi.json, and nothing else.",
+      "date": "2026-11-21",
+      "url": "pages/millwork/adr/0001-one-contract/index.html",
+      "parent": "millwork/prd/2026-11-20-codegen",
+      "group": "Codegen",
+      "sections": [
+        { "id": "context", "title": "Context" },
+        { "id": "decision", "title": "Decision" },
+        { "id": "consequences", "title": "Consequences" },
+        { "id": "changelog", "title": "Changelog" }
+      ],
+      "sha256": "2ec9593bdf54dd6458ee475ca2f24346d6d0c246bd47ddc086abd9f3dcad1722",
+      "changes": [{ "date": "2026-11-21", "author": "Ana Lima", "change": "Accepted." }]
+    }
+  ]
+}

@@ -1,0 +1,288 @@
+# Lumberyard: the contract
+
+This file is the contract between the server (`server/`) and the Ember app (`app/`) of
+Lumberyard, the live Workbench knowledge base. Change it first, then change the code on the two
+sides. The code keeps the short name `kb`: the `_kb` folder, the `KB_*` settings, the `kb/`
+modules of the app and the `kb` room.
+
+Lumberyard runs at `https://lumberyard.ember-workbench.dev` (planned).
+
+The app adds two things to the Workbench knowledge base:
+
+1. Comment threads on each Skillsaw page. Each signed-in editor can write, reply, edit, delete,
+   resolve and reopen. The other readers of the page see the changes live, with presence.
+2. Notes: documents that a person writes in the app, not documents that an agent skill
+   generates. Many people can edit a note at the same time. A note goes to git as a Skillsaw
+   `note` page through a pull request.
+
+Git stays the source of truth for each published page. The app keeps the comments, the drafts and
+the notifications. Jekyll and the `publish-workbench` workflow do not publish folders that start
+with `_`, so this folder is not on the public site.
+
+## Layout
+
+```
+_kb/
+  CONTRACT.md        this file
+  contract/          openapi.json: the JSON:API resources below. Millwork codegen reads it.
+  server/            Node 22 (type stripping), Hono and @dovetail-ts/server. `node --test`.
+  app/               Ember app (Vite, Embroider, TypeScript, .gts). QUnit in headless Chrome.
+```
+
+The server serves the app, the API and the Dovetail routes from one origin. Dovetail's server
+sets no CORS headers, so one origin is necessary.
+
+## The index: `index.json` (version 1)
+
+`workbench-tree build` writes `index.json` next to the page that it builds:
+`_tree/out/index.json`, or `ember-workbench/knowledge-base/index.json` with `--public`. The
+server reads it from `KB_INDEX` (a path or a URL).
+
+```jsonc
+{
+  "version": 1,
+  "name": "Ember Workbench",
+  "url": "https://ember-workbench.dev/knowledge-base/",   // null for a local build
+  "changed": "2026-12-05",                                // newest change; no build time, so a build is the same each day
+  "projects": [
+    {
+      "slug": "millwork", "repo": "joegaudet/millwork", "name": "Millwork",
+      "docs": "https://joegaudet.com/millwork/",          // family.json url, or ""
+      "pagesUrl": "https://joegaudet.com/millwork/docs/", // tracker.pagesUrl, or ""
+      "kb": "https://…/docs/index.html",                  // the knowledge base of the project, or ""
+      "problem": "",                                       // why the project was not read, or ""
+      "groups": [{ "id": "codegen", "title": "Codegen", "summary": "", "pages": ["millwork/prd/2026-11-20-codegen"] }]
+    }
+  ],
+  "pages": [
+    {
+      "id": "millwork/prd/2026-11-20-codegen",            // <project slug>/<skillsaw key>
+      "project": "millwork",
+      "key": "prd/2026-11-20-codegen",
+      "kind": "prd",                                       // one-pager | prd | design-review | adr | walkthrough | quality | triage | note
+      "title": "Codegen from one contract",
+      "status": "Draft",                                   // the label of the status tag
+      "state": "draft",                                    // data-status
+      "owner": "Bo",
+      "summary": "…",
+      "date": "2026-11-20",                                // created or date, or ""
+      "url": "https://joegaudet.com/millwork/docs/prd/2026-11-20-codegen/index.html", // relative to index.json in a local build
+      "parent": null,                                      // the id of the parent page, or null for a root page
+      "group": "Codegen",
+      "sections": [{ "id": "summary", "title": "Summary" }], // each main section[id] with its h2
+      "sha256": "…",                                       // of the page file, for the anchors
+      "changes": [{ "date": "2026-11-20", "author": "Bo", "change": "First version" }]
+    }
+  ]
+}
+```
+
+## Tenants
+
+A tenant is one team (ADR-0001). Each tenant has a slug: the GitHub login of its account, in
+lower case. The slug is the URL segment and the room prefix.
+
+- The configured tenant has the id `ember-workbench`. Its slug is `KB_TENANT` (default
+  `ember-workbench`), and its index is `KB_INDEX`. `KB_EDITORS` are its editors, and its pages
+  are public.
+- An install of the Lumberyard GitHub App makes an installed tenant, with the id
+  `gh-<account id>`. A user has a role in it: `owner`, `editor` or `member`. Its pages are public
+  only when the owner leaves them public and each repo of the install is public.
+- An unknown, suspended or uninstalled tenant answers 404. So does a private tenant to a user
+  with no role in it.
+
+| Role | Pages | Comments and notes | Comment | Write a note, publish |
+|---|---|---|---|---|
+| `owner`, `editor` | yes | yes | yes | yes |
+| `member` | yes | yes | yes | no |
+| none, signed in | when public | with `KB_PUBLIC_COMMENTS=1` (configured tenant) | no | no |
+| nobody | when public | no | no | no |
+
+## Identity and sign-in
+
+- A user signs in with GitHub (OAuth app: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`). The id of
+  a user is `gh:<numeric GitHub id>`. A user has `login`, `name` and `avatarUrl`.
+- `KB_EDITORS` is a comma list of GitHub logins. Only an editor can write. An empty list
+  refuses all writes.
+- Reading the comments needs an editor too, unless `KB_PUBLIC_COMMENTS=1`. The pages and the
+  index are public, as on the static site.
+- `KB_DEV_LOGIN=1` adds `POST /auth/dev` with `{ "login": "…" }`, for local runs and tests. Never
+  set it in production. The id of a dev user is `gh:dev-<login>`.
+- An agent reads with a token: `KB_API_TOKENS` is a comma list of `<name>:<sha256 of the token>`.
+  `Authorization: Bearer <token>` gives read access to `GET /api/threads` and `GET /api/documents`
+  as the user `agent:<name>`. A token never writes and never opens Dovetail.
+- The session is a signed, HTTP-only, `SameSite=Lax` cookie (`KB_SECRET`). The Dovetail client
+  gets a short-lived token from `GET /api/token`; `authenticate` checks it.
+- `people.json` (path in `KB_PEOPLE`) maps the owner names of the Skillsaw pages to GitHub
+  logins: `{ "Joe Gaudet": "joegaudet" }`. The notifications use it.
+
+## HTTP routes
+
+The routes of a tenant are under `/api/orgs/<slug>/`. The same routes under `/api/` are the
+routes of the configured tenant. The base of a page of a tenant is `/api/orgs/<slug>/files/`.
+
+| Route | Answer |
+|---|---|
+| `GET /api/index` | `index.json`. |
+| `GET /api/pages/<page id>` | The HTML of the page, from its `url`, with a `<base href>` so that its relative files load. Only the hosts of the URLs in the index. A local `url` is read from the disk, in `KB_PAGES_ROOT` (default: the folder of `index.json`). Cached by `sha256`. |
+| `GET /api/files/<page id>/<path>` | A file in the folder of a local page (the `<base href>` of a local page). |
+| `GET /api/me` | `{ data: user, meta: { editor, tenants } }`, or 401. `editor` is for the configured tenant. `tenants` is a list of `{ org, name, role, kind }`: the configured tenant, then each installed tenant where the user has a role. |
+| `GET /api/token` | `{ token, expiresAt }` for the Dovetail client, or 401. |
+| `GET /api/threads?page=<page id>&state=open` | JSON:API: `comment-thread` records, with their `comment` records and users in `included`. `page` and `state` are optional. Agents use this route too. |
+| `GET /api/documents` | JSON:API: the `document` records. |
+| `GET /api/documents/<id>` | JSON:API: one `document`. It also reads the state of an open pull request. |
+| `POST /api/documents/<id>/publish` | Starts the publish of a note. 202 with the `document`. |
+| `GET /api/flags` | `{ "kb.comments": true, "kb.editing": false }` for the current user (Benchdog). |
+| `GET /auth/github`, `GET /auth/github/callback`, `POST /auth/logout`, `POST /auth/dev` | Sign-in. |
+| `/dovetail/ws`, `/dovetail/sse`, `/dovetail/notifications`, `/dovetail/notifications/read-all` | `dovetailRoutes` of `@dovetail-ts/server`. |
+| everything else | The built app (`app/dist`), with `index.html` for each app route. |
+
+## Dovetail rooms
+
+A room of a tenant starts with its slug: `<slug>/page:<page id>`, `<slug>/doc:<id>`, `<slug>/kb`.
+The `user:` room has no slug, because the inbox of a user spans tenants. The tables below name
+the rooms with no slug.
+
+| Room | Store feed | Presence | Doc |
+|---|---|---|---|
+| `page:<page id>` | `comment-thread`, `comment`, `user` of the page | readers of the page | none |
+| `doc:<document id>` | the `document`, `comment-event` | editors of the note | `body`: the Tiptap document (Yjs) |
+| `kb` | each `document` and each `comment-thread` (for the lists) | none | none |
+| `user:<user id>` | notifications (Dovetail) | none | none |
+
+`authorize(user, room, action)` uses the role of the user in the tenant of the room. An owner
+or an editor can `join` and `write` each room. A member can `join` each room, and `write` in a
+`page:` room. With `KB_PUBLIC_COMMENTS=1`, each signed-in user can `join` a `page:` room and
+`kb` of the configured tenant. A user joins only their own `user:` room. A room with no tenant is
+refused.
+
+## Records
+
+A write is a Dovetail `write` of a `StoreOp`: `{ op: 'upsert', document: { data } }` or
+`{ op: 'delete', ref: { type, id } }`. The client makes the ids (UUID v4). `handleWrite` is the
+authority: it sets the author and the times, checks the rules, saves, and gives back the saved
+record. The server also feeds the record to `kb` when the table says so.
+
+### `comment-thread` (rooms `page:<page id>` and `kb`)
+
+| Attribute | Type | Rule |
+|---|---|---|
+| `page` | page id | Must be the page of the room. Fixed after create. |
+| `anchor` | `Anchor` | Fixed after create. |
+| `state` | `'open' \| 'resolved' \| 'outdated'` | An editor can resolve and reopen. The server sets `outdated` when the text of an open thread is gone, and `open` again when the text comes back. To reopen a thread whose text is gone gives `outdated`. |
+| `anchorLost` | boolean | Set by the server: the text of the anchor is not in the page. |
+| `createdAt`, `resolvedAt` | ISO time | Set by the server. |
+
+Relationships: `author` (`user`, set by the server), `resolvedBy` (`user`, set by the server).
+
+`Anchor`: `{ section: string | null, exact: string, prefix: string, suffix: string, pageHash: string }`.
+`section` is the id of the `main section[id]` of the selection, or null for the whole page.
+`exact` is the selected text (at most 1000 characters); `prefix` and `suffix` are the 32
+characters before and after it, in the text of the section.
+
+The text of a section is its `textContent` with each run of whitespace changed to one space, and
+trimmed. The text of the whole page is the same for `main`. The client and the server use this
+same rule, so an anchor that the client makes is found again by the server. To find an anchor,
+look for `prefix + exact + suffix` first, then for `exact` alone; when `exact` occurs more than
+once, take the occurrence whose prefix and suffix match the most characters.
+
+Use the HTML that `/api/pages` sends, not the live page: the Skillsaw runtime and Mermaid change
+the live page. The client parses the HTML with `DOMParser`, finds the selected text in the
+section text of that HTML, and takes `prefix` and `suffix` from it. When the selected text is not
+in that HTML (for example the label of a diagram), the client makes no anchor. `pageHash` is the `sha256` of the
+page in the index when the thread was made. When the hash of a page changes and `exact` is not in
+its section any more, the thread state is `outdated`. It stays on its section.
+
+A thread with no comment is not shown. The client writes the thread, then its first comment.
+
+### `comment` (room `page:<page id>`)
+
+| Attribute | Type | Rule |
+|---|---|---|
+| `body` | plain text, 1 to 10000 characters | Only the author can change it. |
+| `createdAt`, `editedAt` | ISO time | Set by the server. `editedAt` is null until an edit. |
+| `deleted` | boolean | Only the author can delete. A delete keeps the record, with `body: ''` and `deleted: true`. |
+
+Relationships: `thread` (`comment-thread`), `author` (`user`, set by the server).
+
+### `user` (fed with each record that names it)
+
+`login`, `name`, `avatarUrl`.
+
+### `document` (rooms `doc:<id>` and `kb`)
+
+| Attribute | Type | Rule |
+|---|---|---|
+| `title` | string, 1 to 200 characters | |
+| `kind` | `'note'` | |
+| `project` | project slug, or `'workbench'` | Where the note goes. |
+| `group` | string | The group of the tree, or `''`. |
+| `parent` | page id, or null | The page above the note in the tree. |
+| `status` | `'draft' \| 'in-review' \| 'current' \| 'superseded'` | |
+| `createdAt`, `updatedAt` | ISO time | Set by the server. |
+| `publish` | `{ state: 'none' \| 'pending' \| 'open' \| 'merged' \| 'failed', prUrl, key, hash, error }` | Set by the server only. |
+
+Relationships: `owner` (`user`). The body of the note is the Yjs document `body` of the room
+`doc:<id>`, not an attribute.
+
+### `comment-event` (room `doc:<id>`)
+
+A comment on a note is a Dovetail thread inside the Yjs document (`features.threads`). The
+server cannot read the Yjs document, so the client also writes a `comment-event`
+(`{ document, threadId, commentId, kind: 'commented' | 'replied' | 'resolved' }`). The server
+uses it only to send notifications.
+
+## Notifications
+
+`server.notify(userId, { verb, actor, target, attributes })`, in the `user:` room. The app shows
+them with `<Dovetail::InboxButton>`, `<Dovetail::Inbox>` and `<Dovetail::ToastBridge>`.
+
+Each notification has these attributes: `actorName` (the name of the actor, or the login when
+the name is empty) and `actorLogin`. The app uses them when it has no `user` record for the actor.
+A notification about a page also has `page` and `title` (the page title), and the comment ones
+have `excerpt` (at most 140 characters). A notification about a note has `title` (the note
+title) and `threadId`.
+
+| Event | Verb | To | Target |
+|---|---|---|---|
+| New thread on a page | `commented` | the page owner (through `people.json`) | `comment-thread` |
+| Reply | `replied` | the author of each earlier comment of the thread | `comment-thread` |
+| Resolve | `resolved` | the author of the thread | `comment-thread` |
+| `comment-event` on a note | its `kind` | the note owner and the earlier authors | `document` |
+
+Nobody gets a notification about their own action. Each notification also has `org` (the slug
+of the tenant) and `tenant` (its id).
+
+## Storage
+
+`DATABASE_URL` set: Postgres through `pg`. Not set: PGlite, in memory, or in `KB_DATA_DIR`. The
+tables hold the users, threads, comments, documents and notifications, and the Yjs updates of
+the notes.
+
+Each table of tenant data has `tenant_id` and the row-level security policy `tenant_isolation`
+(ADR-0001). The server runs each query of a tenant as the role `lumberyard_app`, in a
+transaction that sets `app.tenant_id` (`tenantDb` in `db.ts`). The users, the tenants list and the
+install webhook use the owner role, which skips the policies. The ids of the records are unique
+in all tenants: a write with the id of a record of another tenant gets 409. The server gives Dovetail its own `DocPersistence` and `NotificationStore` on these
+tables. The memory stores of Dovetail are for tests only.
+
+## Publish a note
+
+`POST /api/documents/<id>/publish`:
+
+1. Load the Yjs updates of `doc:<id>`, make the Tiptap JSON, and make HTML with the
+   extensions of the editor (StarterKit).
+2. Fill the Skillsaw `note` page: the `h1`, `dd[data-meta=status]` with a `span.tag`,
+   `dd[data-meta=owner]`, `dd[data-meta=date]`, a `p.lead`, the body as `section`s with ids, a
+   `#changelog`, and `<meta name="note:source" content="kb:doc:<id>">`.
+3. Write `docs/notes/<yyyy-mm-dd>-<slug>/index.html` on a new branch of the repo of the project,
+   and open a pull request (GitHub REST, `GITHUB_TOKEN`). The publish state is `open`, then
+   `merged` or `failed`. For the project `workbench`, the repo is `KB_WORKBENCH_REPO` and
+   `KB_WORKBENCH_DIR` goes before `docs/`.
+4. The server never writes over a change in git. When a pull request of the note is open, a new
+   publish writes to its branch, and stops with `failed` when the file on that branch is not the
+   last file that it wrote. Else, it compares the file on the base branch with the `hash` of the
+   last merged publish, and stops with `failed` when they differ.
+
+Until Skillsaw has the `note` kind on npm, `skillsaw tree` does not find `docs/notes/`. The pull
+request says so.

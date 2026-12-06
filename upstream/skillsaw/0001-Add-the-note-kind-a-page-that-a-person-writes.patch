@@ -1,0 +1,1701 @@
+From 0e82b5dc6644d26440a17cc20339aa0f8bc08082 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 04:17:49 +0000
+Subject: [PATCH 1/3] Add the note kind: a page that a person writes
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A note is a page with no skill. A person writes it by hand, for example in a
+knowledge base app. It is in docs/notes/<yyyy-mm-dd>-<slug>/index.html, and its
+key is note/<folder>.
+
+- src/core/kinds.ts: the note kind (Note / Notes, docs/notes, no skill).
+  The kind index of a kind with no skill names its command, not a skill.
+- src/note/note.ts and src/commands/note.ts: `note new <title>` (--owner,
+  default the user.name of git; --date; --related <page>; --slug),
+  `note build <file>…` and `note check <file>…`.
+- The check: the h1, a lead or a summary, the status (draft, in-review,
+  current, superseded; a superseded note links its replacement), the owner,
+  the date, an optional Related link to a page of the repo, an optional
+  note:source meta, each section with an id and an h2, one content section,
+  the changelog rows, unique ids, no placeholders and a current runtime.
+  Text that is not ASD-STE100 gives a warning line, and the check passes.
+- assets/note/: the template (Summary and Changelog) and note.css.
+- The tree: rank 3, nouns note/notes, the facts line counts the sections.
+  A note goes under the page that its Related cell links, else in its group.
+- Tests: tests/note/ (command, check rules, tree), tests/bundle/note.test.ts,
+  and the share, Markdown, docs and export tests have a note too.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01E3gV83BmEBBcAAwezgxmwj
+---
+ packages/cli/assets/note/note.css           |   3 +
+ packages/cli/assets/note/template.html      |  46 ++
+ packages/cli/assets/runtime/index-page.html |   4 +-
+ packages/cli/src/cli.ts                     |   2 +
+ packages/cli/src/commands/docs.ts           |   2 +-
+ packages/cli/src/commands/note.ts           | 100 ++++
+ packages/cli/src/core/index-page.ts         |  11 +-
+ packages/cli/src/core/kinds.ts              |   7 +-
+ packages/cli/src/index.ts                   |   9 +
+ packages/cli/src/note/note.ts               | 268 ++++++++++
+ packages/cli/src/prd/check.ts               |   7 +-
+ packages/cli/src/prd/cli.ts                 |   2 +-
+ packages/cli/src/tree/core.ts               |   2 +
+ packages/cli/src/tree/facts.ts              |   9 +
+ packages/cli/tests/bundle/note.test.ts      |  88 ++++
+ packages/cli/tests/cli.test.ts              |   2 +
+ packages/cli/tests/index.test.ts            |   1 +
+ packages/cli/tests/markdown/page.test.ts    |   2 +
+ packages/cli/tests/note/helpers.ts          |  51 ++
+ packages/cli/tests/note/note.test.ts        | 523 ++++++++++++++++++++
+ packages/cli/tests/note/tree.test.ts        | 158 ++++++
+ packages/cli/tests/share/helpers.ts         |   4 +-
+ packages/cli/tests/share/kinds.test.ts      |   4 +-
+ packages/cli/tests/tree/command.test.ts     |  21 +
+ 24 files changed, 1311 insertions(+), 15 deletions(-)
+ create mode 100644 packages/cli/assets/note/note.css
+ create mode 100644 packages/cli/assets/note/template.html
+ create mode 100644 packages/cli/src/commands/note.ts
+ create mode 100644 packages/cli/src/note/note.ts
+ create mode 100644 packages/cli/tests/bundle/note.test.ts
+ create mode 100644 packages/cli/tests/note/helpers.ts
+ create mode 100644 packages/cli/tests/note/note.test.ts
+ create mode 100644 packages/cli/tests/note/tree.test.ts
+
+diff --git a/packages/cli/assets/note/note.css b/packages/cli/assets/note/note.css
+new file mode 100644
+index 0000000..53e43e0
+--- /dev/null
++++ b/packages/cli/assets/note/note.css
+@@ -0,0 +1,3 @@
++/* Note styles. `skillsaw note build` inlines this file after base.css. A note has no fixed parts:
++   base.css styles its sections. The status "current" is the status of a note that the team uses. */
++[data-status="current"] .tag{background:var(--ok-bg);color:var(--ok)}
+diff --git a/packages/cli/assets/note/template.html b/packages/cli/assets/note/template.html
+new file mode 100644
+index 0000000..a3ff3dc
+--- /dev/null
++++ b/packages/cli/assets/note/template.html
+@@ -0,0 +1,46 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
++<title>{{TITLE}}</title>
++<!-- skillsaw:style --><!-- /skillsaw:style -->
++</head>
++<body>
++<div class="shell">
++<nav class="toc" aria-label="Contents"></nav>
++<main class="sheet">
++
++<header>
++  <div class="overline">Note</div>
++  <h1>{{TITLE}}</h1>
++  <p class="lead">{{One or two sentences: the subject of the note and the main point.}}</p>
++  <dl class="meta">
++    <div><dt>Status</dt><dd data-meta="status" data-status="draft"><span class="tag">Draft</span></dd></div>
++    <div><dt>Owner</dt><dd data-meta="owner">{{OWNER}}</dd></div>
++    <div><dt>Date</dt><dd data-meta="date"><time>{{DATE}}</time></dd></div>
++    <div><dt>Related</dt><dd data-meta="related">{{RELATED}}</dd></div>
++  </dl>
++</header>
++
++<section id="summary">
++  <h2>Summary</h2>
++  <p>{{The facts, the decisions or the steps that the reader must know. For each other subject, add a section with an id and an h2.}}</p>
++</section>
++
++<section id="changelog">
++  <h2>Changelog</h2>
++  <div class="table-wrap"><table>
++    <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
++    <tbody>
++      <tr><td>{{DATE}}</td><td>{{OWNER}}</td><td>Made the first draft.</td></tr>
++    </tbody>
++  </table></div>
++</section>
++
++<p class="foot">A person wrote this note. The HTML in this file is the source of truth. After each change, run <code>npx @skillsaw/cli note build</code> and <code>note check</code> on it.</p>
++</main>
++</div>
++<!-- skillsaw:script --><!-- /skillsaw:script -->
++</body>
++</html>
+diff --git a/packages/cli/assets/runtime/index-page.html b/packages/cli/assets/runtime/index-page.html
+index 2cadccf..122a17a 100644
+--- a/packages/cli/assets/runtime/index-page.html
++++ b/packages/cli/assets/runtime/index-page.html
+@@ -38,7 +38,7 @@ td.last .clamp{font-size:13px}
+     </table>
+     <div class="empty" id="empty" hidden></div>
+   </div>
+-  <p class="foot">The <code>__SKILL__</code> skill of skillsaw writes this index. Do not edit it by hand: run <code>skillsaw index __KIND__</code>.</p>
++  <p class="foot">The <code>__SKILL__</code> __BY__ of skillsaw writes this index. Do not edit it by hand: run <code>skillsaw index __KIND__</code>.</p>
+ </main>
+ </div>
+ <script type="application/json" id="records">__ROWS__</script>
+@@ -66,7 +66,7 @@ td.last .clamp{font-size:13px}
+       return tr;
+     }));
+     count.textContent = `${records.length} ${records.length === 1 ? 'record' : 'records'}` + (f ? `, ${shown.length} shown` : '');
+-    empty.textContent = records.length ? '' : 'No records yet. The __SKILL__ skill adds a row each time it writes a page.';
++    empty.textContent = records.length ? '' : 'No records yet. The __SKILL__ __BY__ adds a row each time it writes a page.';
+     empty.hidden = records.length > 0;
+   }
+   q.addEventListener('input', render);
+diff --git a/packages/cli/src/cli.ts b/packages/cli/src/cli.ts
+index 3f00cb0..e8af67f 100644
+--- a/packages/cli/src/cli.ts
++++ b/packages/cli/src/cli.ts
+@@ -12,6 +12,7 @@ import { command as install } from './commands/install'
+ import { command as local } from './commands/local'
+ import { command as markdown } from './commands/markdown'
+ import { command as livery } from './commands/livery'
++import { command as note } from './commands/note'
+ import { command as onePager } from './commands/one-pager'
+ import { command as polish } from './commands/polish'
+ import { command as prd } from './commands/prd'
+@@ -42,6 +43,7 @@ export const COMMANDS: Command[] = [
+   walkthrough,
+   review,
+   triage,
++  note,
+   tree,
+   markdown,
+   publish,
+diff --git a/packages/cli/src/commands/docs.ts b/packages/cli/src/commands/docs.ts
+index c731bec..9910969 100644
+--- a/packages/cli/src/commands/docs.ts
++++ b/packages/cli/src/commands/docs.ts
+@@ -17,7 +17,7 @@ const USAGE = `skillsaw docs <action>
+                              each value comes from: the config, the folder of the other kinds (a
+                              kind with no key in a docs section), or the default.
+   set [--adr DIR] [--prd DIR] [--one-pager DIR] [--walkthrough DIR] [--quality DIR] [--design-review DIR]
+-      [--triage DIR] [--tree DIR]
++      [--triage DIR] [--note DIR] [--tree DIR]
+                              Write the folders into .skillsaw/config.json. One flag or more is necessary.
+                              --tree is the folder of the knowledge base page and tree.json; it is
+                              not a kind. Default: the common parent of the kind folders.
+diff --git a/packages/cli/src/commands/note.ts b/packages/cli/src/commands/note.ts
+new file mode 100644
+index 0000000..a5e7df9
+--- /dev/null
++++ b/packages/cli/src/commands/note.ts
+@@ -0,0 +1,100 @@
++import { readFileSync, writeFileSync } from 'node:fs'
++import { relative } from 'node:path'
++import { flag, parseArgs, type Args } from '../core/args'
++import { printCheck } from '../core/check'
++import { UsageError, type Command, type IO } from '../core/command'
++import { updateIndex } from '../core/index-page'
++import { today } from '../core/repo'
++import { buildNote, checkNoteFile, gitOwner, newNote } from '../note/note'
++import { pagePath } from '../prd/cli'
++
++const USAGE = `skillsaw note <action>
++
++  new <title> [--owner O] [--date YYYY-MM-DD] [--related DIR] [--slug S]
++                    Make docs/notes/<date>-<slug>/index.html and print its path. The slug comes
++                    from the title. The runtime blocks are empty until the build.
++  build <file>…     Fill the runtime blocks of each page and write the note index again.
++  check <file>…     Print one line for each problem. Exit code 1: a page has a problem. Text that
++                    is not ASD-STE100 gets a warning line on stderr, and the page can still pass.
++
++  <title>    The title of the note. The words after "new" are the title.
++  <file>     A page or its folder, relative to the repo root.
++  --owner    The person who owns the note. Default: user.name of the git config.
++  --date     The date in the folder name and in the page. Default: today.
++  --related  The folder of a page of the repo that the note is about, for example a PRD. The
++             knowledge base puts the note under that page.
++  --slug     Lower case words with hyphens for the folder name. Default: from the title.`
++
++const HINT = 'use `note new`, `note build` or `note check`; run `skillsaw note --help`'
++
++/** What an action reads: the arguments after the action name, the flags and the I/O. */
++interface Call {
++  args: Args
++  rest: string[]
++  io: IO
++}
++
++function runNew({ args, rest, io }: Call): number {
++  const title = rest.join(' ')
++  if (!title.trim())
++    throw new UsageError('note new needs a title, for example `note new "Hold queue"`')
++  const owner = flag(args, 'owner') ?? gitOwner(io.cwd)
++  if (!owner)
++    throw new UsageError('--owner is necessary: git has no user.name for the owner of the note')
++  const path = newNote(io.cwd, {
++    title,
++    owner,
++    date: flag(args, 'date') ?? today(),
++    slug: flag(args, 'slug'),
++    related: flag(args, 'related'),
++  })
++  io.out(relative(io.cwd, path))
++  return 0
++}
++
++function runBuild({ rest, io }: Call): number {
++  if (!rest.length) throw new UsageError('note build needs one file or more')
++  for (const file of rest) {
++    const path = pagePath(io.cwd, file)
++    writeFileSync(path, buildNote(readFileSync(path, 'utf8'), io.cwd))
++    io.out(`built ${file}`)
++  }
++  updateIndex(io.cwd, 'note')
++  return 0
++}
++
++function runCheck({ rest, io }: Call): number {
++  if (!rest.length) throw new UsageError('note check needs one file or more')
++  // No `some`: each page must print its result.
++  const failed = rest.map(file => {
++    const { errors, warnings } = checkNoteFile(pagePath(io.cwd, file), io.cwd)
++    for (const w of warnings) io.err(`warning: ${file}: ${w}`)
++    return printCheck(io, file, errors)
++  })
++  return failed.includes(true) ? 1 : 0
++}
++
++const ACTIONS = new Map<string | undefined, (call: Call) => number>([
++  ['new', runNew],
++  ['build', runBuild],
++  ['check', runCheck],
++])
++
++export const command: Command = {
++  name: 'note',
++  usage: USAGE,
++  summary:
++    'Make, build or check a note that a person writes: note new <title> [--owner O] [--related DIR] | note build <file>… | note check <file>…',
++  run(argv, io) {
++    let args: Args
++    try {
++      args = parseArgs(argv)
++    } catch (e) {
++      throw new UsageError((e as Error).message)
++    }
++    const [action, ...rest] = args.positionals
++    const handler = ACTIONS.get(action)
++    if (!handler) throw new UsageError(HINT)
++    return handler({ args, rest, io })
++  },
++}
+diff --git a/packages/cli/src/core/index-page.ts b/packages/cli/src/core/index-page.ts
+index 9b69f40..0d7e9cc 100644
+--- a/packages/cli/src/core/index-page.ts
++++ b/packages/cli/src/core/index-page.ts
+@@ -142,11 +142,14 @@ export function updateIndex(
+     }
+   }
+   rows.sort((a, b) => b.id.localeCompare(a.id))
+-  const { label, title, skill } = KINDS[kind]
++  const type = KINDS[kind]
++  // The writer of the pages: the skill of the kind, or the command of a kind that a person writes.
++  const [writer, by] = 'skill' in type ? [type.skill, 'skill'] : [kind, 'command']
+   const text = readFileSync(assetDir('runtime', 'index-page.html'), 'utf8')
+-    .replaceAll('__LABEL__', label)
+-    .replaceAll('__TITLE__', title)
+-    .replaceAll('__SKILL__', skill)
++    .replaceAll('__LABEL__', type.label)
++    .replaceAll('__TITLE__', type.title)
++    .replaceAll('__SKILL__', writer)
++    .replaceAll('__BY__', by)
+     .replaceAll('__KIND__', kind)
+     .replace('__ROWS__', () => inlineJson(rows))
+   mkdirSync(dir, { recursive: true })
+diff --git a/packages/cli/src/core/kinds.ts b/packages/cli/src/core/kinds.ts
+index 66c42eb..01ceb80 100644
+--- a/packages/cli/src/core/kinds.ts
++++ b/packages/cli/src/core/kinds.ts
+@@ -1,4 +1,8 @@
+-/** The artifact types that skillsaw builds. Each type has one folder of pages and one index. */
++/**
++ * The artifact types that skillsaw builds. Each type has one folder of pages and one index.
++ * `skill` is the skill that writes the pages of the type. A type with no skill has pages that a
++ * person writes: its command makes and builds them.
++ */
+ export const KINDS = {
+   adr: { label: 'ADR', title: 'Architecture decision records', dir: 'docs/adr', skill: 'adr' },
+   prd: { label: 'PRD', title: 'Product requirements', dir: 'docs/prd', skill: 'prd' },
+@@ -27,6 +31,7 @@ export const KINDS = {
+     skill: 'design-review',
+   },
+   triage: { label: 'Triage', title: 'Triage runs', dir: 'docs/triage', skill: 'triage' },
++  note: { label: 'Note', title: 'Notes', dir: 'docs/notes' },
+ } as const
+ 
+ export type Kind = keyof typeof KINDS
+diff --git a/packages/cli/src/index.ts b/packages/cli/src/index.ts
+index e204141..283c2ff 100644
+--- a/packages/cli/src/index.ts
++++ b/packages/cli/src/index.ts
+@@ -28,6 +28,15 @@ export {
+   newOnePager,
+   newUi,
+ } from './one-pager/one-pager'
++export {
++  buildNote,
++  checkNote,
++  checkNoteFile,
++  newNote,
++  noteSlug,
++  type NewNote,
++  type NoteCheck,
++} from './note/note'
+ export { buildPage as buildPrd, type PageKind } from './prd/build'
+ export { checkFile as checkPrdFile, checkText as checkPrd } from './prd/check'
+ export { addCellLink, linkErrors, type LinkEnd } from './prd/links'
+diff --git a/packages/cli/src/note/note.ts b/packages/cli/src/note/note.ts
+new file mode 100644
+index 0000000..2ef275f
+--- /dev/null
++++ b/packages/cli/src/note/note.ts
+@@ -0,0 +1,268 @@
++// Notes: `<docs folder>/<date>-<slug>/index.html`. A person writes a note by hand, for example in a
++// knowledge base app, so a note has no fixed list of sections: it has the header of each page, its
++// own sections in any order, and a changelog. The CLI makes it, builds its runtime and checks it.
++import { execFileSync } from 'node:child_process'
++import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
++import { basename, dirname, join, relative, resolve } from 'node:path'
++import { UsageError } from '../core/command'
++import { docsDir, loadConfig } from '../core/config'
++import { escapeHtml, parse, type Node } from '../core/html'
++import { leadSummary, updateIndex } from '../core/index-page'
++import { KINDS, type Kind } from '../core/kinds'
++import { assetDir } from '../core/paths'
++import { DATE } from '../core/repo'
++import { buildText } from '../core/runtime'
++import { proseErrors } from '../prose/prose'
++import { SCRIPT_BLOCK, STYLE_BLOCK } from '../prd/build'
++import { duplicateIdErrors, placeholderErrors } from '../prd/check'
++import { sectionBody } from '../prd/check-base'
++import { inside } from '../prd/diagrams'
++import { linkedFile } from '../prd/links'
++import { checkNames, pageLink } from '../prd/new'
++
++/** The life of a note. A superseded note links the page that replaced it in its status cell. */
++export const STATUSES = ['draft', 'in-review', 'current', 'superseded']
++
++/** The longest slug that `noteSlug` makes from a title. */
++const MAX_SLUG = 60
++
++const flat = (text: string) => text.split(/\s+/).filter(Boolean).join(' ')
++const asset = (name: string) => readFileSync(assetDir('note', name), 'utf8')
++
++/**
++ * The slug of a title: its letters and digits in lower case, with a hyphen between the words, at
++ * most 60 characters, cut at a word. An accent goes ("Café" gives `cafe`). A title with no Latin
++ * letter or digit gives '', so the caller asks for a slug.
++ */
++export function noteSlug(title: string): string {
++  const words =
++    title
++      .normalize('NFKD')
++      .replace(/\p{M}/gu, '')
++      .toLowerCase()
++      .match(/[a-z0-9]+/g) ?? []
++  let slug = ''
++  for (const word of words) {
++    const next = slug ? `${slug}-${word}` : word
++    if (next.length > MAX_SLUG) break
++    slug = next
++  }
++  return slug || (words[0]?.slice(0, MAX_SLUG) ?? '')
++}
++
++/** `user.name` of the git config of the repo, or '' when git has none. */
++export function gitOwner(root: string): string {
++  try {
++    return execFileSync('git', ['-C', root, 'config', 'user.name'], {
++      encoding: 'utf8',
++      stdio: ['ignore', 'pipe', 'ignore'],
++    }).trim()
++  } catch {
++    return ''
++  }
++}
++
++/** The kind of the page at `file`: an `index.html` in a page folder of a kind, else undefined. */
++function pageKind(root: string, file: string): Kind | undefined {
++  if (basename(file) !== 'index.html') return undefined
++  const config = loadConfig(root)
++  const folder = dirname(dirname(resolve(file)))
++  return (Object.keys(KINDS) as Kind[]).find(k => resolve(root, config.docs[k]) === folder)
++}
++
++/** The related cell of a new note: the link to the page at `target` (a folder or its `index.html`). */
++function relatedLink(root: string, target: string, from: string): string {
++  const dir = target.endsWith('.html') ? dirname(target) : target
++  const file = resolve(root, dir, 'index.html')
++  if (!inside(file, root) || !existsSync(file) || !pageKind(root, file)) {
++    throw new UsageError(
++      `--related ${target} is not a page of the repo: give the folder of a page, such as docs/prd/2026-12-01-billing-export`,
++    )
++  }
++  return pageLink(root, dir, from, 'page')
++}
++
++export interface NewNote {
++  title: string
++  owner: string
++  /** YYYY-MM-DD. It names the folder and goes into the page. */
++  date: string
++  /** The folder name after the date. Default: `noteSlug(title)`. */
++  slug?: string
++  /** The folder (or the `index.html`) of a page of the repo that the note is about. */
++  related?: string
++}
++
++/** Returns a note with its two runtime blocks filled: the livery, the base assets and note.css. */
++export function buildNote(text: string, root: string): string {
++  return buildText(text, { root, css: [asset('note.css')] })
++}
++
++/**
++ * Makes `<docs folder>/<date>-<slug>/index.html` from the template, with empty runtime blocks, and
++ * writes the note index and the knowledge base again. Returns the path of the new page.
++ *
++ * @throws UsageError when the title, the owner, the slug or the date is bad, the page exists, or
++ *   the related page is not a page of the repo.
++ */
++export function newNote(root: string, opts: NewNote): string {
++  const title = flat(opts.title)
++  const owner = flat(opts.owner)
++  if (!title) throw new UsageError('a note needs a title')
++  if (!owner) throw new UsageError('a note needs an owner: give --owner')
++  const slug = opts.slug ?? noteSlug(title)
++  if (!slug)
++    throw new UsageError(
++      `the title ${JSON.stringify(title)} gives no slug: give one with --slug, such as --slug hold-queue`,
++    )
++  checkNames({ slug, title, owner, date: opts.date })
++  const path = join(root, docsDir(loadConfig(root), 'note'), `${opts.date}-${slug}`, 'index.html')
++  if (existsSync(path)) throw new UsageError(`${relative(root, path)} exists`)
++  const related = opts.related ? relatedLink(root, opts.related, path) : 'None'
++  const text = asset('template.html')
++    .replaceAll('{{TITLE}}', () => escapeHtml(title))
++    .replaceAll('{{OWNER}}', () => escapeHtml(owner))
++    .replaceAll('{{DATE}}', opts.date)
++    .replace('{{RELATED}}', () => related)
++  buildNote(text, root) // before mkdir: an error leaves no folder
++  mkdirSync(dirname(path), { recursive: true })
++  // The runtime blocks stay empty, so the first file that the author reads is small. `build` fills them.
++  writeFileSync(path, text)
++  updateIndex(root, 'note')
++  return path
++}
++
++/** The problems and the warnings of a note. A warning does not fail the check. */
++export interface NoteCheck {
++  errors: string[]
++  /** The prose problems: a person writes a note, so text that is not ASD-STE100 is a warning. */
++  warnings: string[]
++}
++
++function runtimeErrors(text: string, root: string): string[] {
++  if (!STYLE_BLOCK.test(text) || !SCRIPT_BLOCK.test(text))
++    return ['missing runtime markers; start from the template of `skillsaw note new`']
++  return buildNote(text, root) !== text
++    ? ['runtime is missing or not current; run `skillsaw note build` on this file']
++    : []
++}
++
++/** The files that the links of a header cell point to. A link to no file gives undefined. */
++const cellLinks = (cell: Node, path: string, root: string) =>
++  cell.findAll('a').map(a => {
++    const href = a.attrs.href ?? ''
++    return { href, file: linkedFile(href, path, root) }
++  })
++
++/** True when the file is the `index.html` of a page of the repo, other than the note itself. */
++const isPage = (file: string | undefined, path: string, root: string) =>
++  !!file && resolve(file) !== resolve(path) && !!pageKind(root, file)
++
++function statusErrors(status: Node | undefined, path: string, root: string): string[] {
++  const state = status?.attrs['data-status'] ?? ''
++  if (!status || !STATUSES.includes(state) || !flat(status.findAll('span', 'tag')[0]?.text() ?? ''))
++    return [
++      `dd[data-meta="status"] must have a span.tag and a data-status from: ${STATUSES.join(', ')}`,
++    ]
++  if (
++    state === 'superseded' &&
++    !cellLinks(status, path, root).some(l => isPage(l.file, path, root))
++  )
++    return ['a superseded note links the page that replaced it in the status cell']
++  return []
++}
++
++function relatedErrors(related: Node | undefined, path: string, root: string): string[] {
++  if (!related) return [] // the cell is optional
++  const links = cellLinks(related, path, root)
++  if (!links.length)
++    return flat(related.text()) === 'None'
++      ? []
++      : ['dd[data-meta="related"] must link a page of the repo or say None']
++  return links
++    .filter(l => !isPage(l.file, path, root))
++    .map(l => `the related link ${l.href} does not point to the index.html of a page of the repo`)
++}
++
++/** The header contract: the h1, the summary and the cells that the index and the tree read. */
++function headerErrors(doc: Node, path: string, root: string): string[] {
++  const out: string[] = []
++  const cells = doc.findAll('dd').filter(dd => dd.attrs['data-meta'])
++  const meta = (name: string) => cells.find(dd => dd.attrs['data-meta'] === name)
++  if (!flat(doc.findAll('h1')[0]?.text() ?? '')) out.push('the header has no h1')
++  if (!flat(leadSummary(doc)))
++    out.push(
++      'the note has no summary: write a p.lead in the header, or a first paragraph in section#summary',
++    )
++  out.push(...statusErrors(meta('status'), path, root))
++  if (!flat(meta('owner')?.text() ?? '')) out.push('dd[data-meta="owner"] is missing or empty')
++  const date = flat(meta('date')?.text() ?? '')
++  if (!date) out.push('dd[data-meta="date"] is missing or empty')
++  else if (!DATE.test(date)) out.push(`dd[data-meta="date"] must be YYYY-MM-DD, not "${date}"`)
++  out.push(...relatedErrors(meta('related'), path, root))
++  const source = doc.findAll('meta').find(m => m.attrs.name === 'note:source')
++  if (source && !flat(source.attrs.content ?? ''))
++    out.push('meta note:source has no content: give the id of the source, or remove the meta')
++  return out
++}
++
++/** Each section of the page has an id and an h2, and one section other than the changelog has text. */
++function sectionErrors(sections: Node[]): string[] {
++  const out: string[] = []
++  if (sections.some(s => !s.attrs.id))
++    out.push('a section has no id: give each section an id, such as <section id="details">')
++  for (const s of sections.filter(s => s.attrs.id))
++    if (!s.elements().some(c => c.tag === 'h2')) out.push(`section #${s.attrs.id} has no <h2>`)
++  if (!sections.some(s => s.attrs.id && s.attrs.id !== 'changelog' && sectionBody(s)))
++    out.push(
++      'the note has no content section: add a section with an id, an h2 and text, such as section#summary',
++    )
++  return out
++}
++
++/** Each row of the changelog has a date, an author and a change. */
++function changelogErrors(changelog: Node | undefined): string[] {
++  if (!changelog)
++    return ['section#changelog is missing: it needs one row or more of date, author and change']
++  const rows = changelog
++    .findAll('tr')
++    .map(tr => tr.findAll('td').map(td => flat(td.text())))
++    .filter(cells => cells.length)
++  if (!rows.length) return ['section#changelog needs one row or more of date, author and change']
++  return rows.flatMap((cells, i) => {
++    const row = `section#changelog row ${i + 1}`
++    if (cells.length < 3) return [`${row} must have three cells: date, author and change`]
++    const [date, author, change] = cells as [string, string, string]
++    return [
++      ...(DATE.test(date) ? [] : [`${row}: the date "${date}" must be YYYY-MM-DD`]),
++      ...(author ? [] : [`${row} has no author`]),
++      ...(change ? [] : [`${row} has no change`]),
++    ]
++  })
++}
++
++/**
++ * Validates a note at `path`. Returns one line for each problem in `errors`, and the prose
++ * problems in `warnings`: a person writes the text of a note, so the check does not fail on it.
++ * Relative links start at `path`; `root` is the repo.
++ */
++export function checkNote(text: string, root: string, path: string): NoteCheck {
++  const errors = runtimeErrors(text, root)
++  const authored = text.replace(STYLE_BLOCK, '').replace(SCRIPT_BLOCK, '')
++  errors.push(...placeholderErrors(authored))
++  const doc = parse(authored)
++  const main = doc.findAll('main').find(m => m.classes().has('sheet'))
++  errors.push(...duplicateIdErrors(doc), ...headerErrors(doc, path, root))
++  if (!main)
++    errors.push('the page has no main.sheet; start from the template of `skillsaw note new`')
++  else
++    errors.push(
++      ...sectionErrors(main.findAll('section')),
++      ...changelogErrors(main.byId('changelog')),
++    )
++  return { errors, warnings: proseErrors(doc) }
++}
++
++export function checkNoteFile(path: string, root: string): NoteCheck {
++  return checkNote(readFileSync(path, 'utf8'), root, path)
++}
+diff --git a/packages/cli/src/prd/check.ts b/packages/cli/src/prd/check.ts
+index 82b3311..110f047 100644
+--- a/packages/cli/src/prd/check.ts
++++ b/packages/cli/src/prd/check.ts
+@@ -1,5 +1,6 @@
+ // The markup contract of a PRD page. `skills/prd/reference/sections.md` and `diagrams.md` give the same
+-// rules for an author. `checkCommon`, `checkHeader` and `checkInterview` are for ADR pages too.
++// rules for an author. `checkCommon`, `checkHeader` and `checkInterview` are for ADR pages too, and
++// a note uses `placeholderErrors` and `duplicateIdErrors`.
+ import { readFileSync } from 'node:fs'
+ import { parse, type Node } from '../core/html'
+ import { DATE } from '../core/repo'
+@@ -26,13 +27,13 @@ function runtimeErrors(text: string, root: string, kind: PageKind): string[] {
+ }
+ 
+ /** Not after a word character, so that a Mermaid hexagon node `Hex{{Decide}}` is not a placeholder. */
+-function placeholderErrors(authored: string): string[] {
++export function placeholderErrors(authored: string): string[] {
+   const holes = [...new Set(authored.match(/(?<![\w-])\{\{[^}]*\}\}/g) ?? [])].sort()
+   return holes.slice(0, 10).map(ph => `unfilled placeholder ${ph}`)
+ }
+ 
+ /** Requirement links, the contents rail and the runtime find elements by id, so each id is there one time. */
+-function duplicateIdErrors(doc: Node): string[] {
++export function duplicateIdErrors(doc: Node): string[] {
+   const seen = new Map<string, number>()
+   for (const el of doc.findAll())
+     if (el.attrs.id) seen.set(el.attrs.id, (seen.get(el.attrs.id) ?? 0) + 1)
+diff --git a/packages/cli/src/prd/cli.ts b/packages/cli/src/prd/cli.ts
+index 154e253..f44ce78 100644
+--- a/packages/cli/src/prd/cli.ts
++++ b/packages/cli/src/prd/cli.ts
+@@ -29,7 +29,7 @@ function readArgs(argv: string[], booleans: string[]): Args {
+ }
+ 
+ /** The page file of an argument: a page, or a folder with an `index.html`. */
+-function pagePath(root: string, file: string): string {
++export function pagePath(root: string, file: string): string {
+   let path = resolve(root, file)
+   if (existsSync(path) && statSync(path).isDirectory()) path = join(path, 'index.html')
+   if (!existsSync(path)) throw new UsageError(`${file} does not exist`)
+diff --git a/packages/cli/src/tree/core.ts b/packages/cli/src/tree/core.ts
+index 791aa80..e5638d4 100644
+--- a/packages/cli/src/tree/core.ts
++++ b/packages/cli/src/tree/core.ts
+@@ -164,6 +164,7 @@ export const RANK: Record<string, number> = {
+   walkthrough: 3,
+   quality: 3,
+   triage: 3,
++  note: 3,
+ }
+ 
+ const NOUNS: Record<string, [string, string]> = {
+@@ -174,6 +175,7 @@ const NOUNS: Record<string, [string, string]> = {
+   walkthrough: ['walkthrough', 'walkthroughs'],
+   quality: ['quality report', 'quality reports'],
+   triage: ['triage run', 'triage runs'],
++  note: ['note', 'notes'],
+ }
+ 
+ /** The statuses of a page that another page replaced or that the team does not use. */
+diff --git a/packages/cli/src/tree/facts.ts b/packages/cli/src/tree/facts.ts
+index 0be4046..d4d90e9 100644
+--- a/packages/cli/src/tree/facts.ts
++++ b/packages/cli/src/tree/facts.ts
+@@ -45,11 +45,20 @@ function walkthrough(doc: Node): string {
+   return join([count(steps.size, 'step'), parts.join(' and ')])
+ }
+ 
++/** A note has no fixed parts: its facts are the count of its sections, with no changelog. */
++function note(doc: Node): string {
++  return count(
++    doc.findAll('section').filter(s => s.attrs.id && s.attrs.id !== 'changelog').length,
++    'section',
++  )
++}
++
+ const BY_KIND: Record<string, (doc: Node) => string> = {
+   'one-pager': onePager,
+   prd,
+   adr,
+   walkthrough,
++  note,
+ }
+ 
+ /** A line such as "12 FRs · 5 NFRs · 1 work item", or '' for a kind or a page with no facts. */
+diff --git a/packages/cli/tests/bundle/note.test.ts b/packages/cli/tests/bundle/note.test.ts
+new file mode 100644
+index 0000000..ed9ace9
+--- /dev/null
++++ b/packages/cli/tests/bundle/note.test.ts
+@@ -0,0 +1,88 @@
++import { readFileSync, writeFileSync } from 'node:fs'
++import { join } from 'node:path'
++import { describe, expect, it } from 'vitest'
++import { listFiles } from '../../src/bundle/bundle'
++import type { ViewerData } from '../../src/bundle/data'
++import { newNote } from '../../src/note/note'
++import { newPrd } from '../../src/prd/new'
++import { makeRepo, notePage, SUMMARY } from '../note/helpers'
++import { fill } from '../prd/helpers'
++import { run } from './helpers'
++
++const NOTE = 'notes/2026-12-01-hold-queue-notes'
++const OUT = '.skillsaw/publish/tree'
++
++/** A repo with a built PRD and a built note under it. */
++function noteRepo(): string {
++  const root = makeRepo()
++  const prd = newPrd(root, {
++    slug: 'hold-queue',
++    title: 'Hold queue',
++    owner: 'Ann',
++    date: '2026-11-30',
++  })
++  writeFileSync(prd, fill(prd, root))
++  notePage(root, { related: 'docs/prd/2026-11-30-hold-queue' })
++  return root
++}
++
++describe('publish tree: a note', () => {
++  it('puts each note in the bundle with its Markdown, and the note index', async () => {
++    const root = noteRepo()
++    expect(await run(root, 'publish', 'tree', '--assets', 'files')).toMatchObject({ code: 0 })
++    const dir = join(root, OUT)
++    const files = listFiles(dir)
++    for (const f of [
++      `${NOTE}/index.html`,
++      `${NOTE}/index.md`,
++      'notes/index.html',
++      'notes/index.md',
++    ])
++      expect(files, f).toContain(f)
++    const html = readFileSync(join(dir, NOTE, 'index.html'), 'utf8')
++    expect(html).not.toContain('skillsaw:crumbs')
++    // A note opened alone goes to the viewer, at its page link.
++    expect(html).toContain('"../../index.html"+"#note-2026-12-01-hold-queue-notes"')
++    expect(html).toContain('<link rel="alternate" type="text/markdown" href="index.md"')
++    const md = readFileSync(join(dir, NOTE, 'index.md'), 'utf8')
++    expect(md).toContain('# Hold queue notes')
++    expect(md).toContain(SUMMARY)
++    // The related link opens the Markdown of the PRD.
++    expect(md).toContain('(../../prd/2026-11-30-hold-queue/index.md)')
++
++    const data = JSON.parse(readFileSync(join(dir, 'tree.json'), 'utf8')) as ViewerData
++    const docs = data.groups.flatMap(g => g.projects.flatMap(p => p.docs))
++    expect(docs.find(d => d.kind === 'note')).toMatchObject({
++      key: 'note/2026-12-01-hold-queue-notes',
++      label: 'Note',
++      title: 'Hold queue notes',
++      status: 'Draft',
++      path: `${NOTE}/index.html`,
++      md: `${NOTE}/index.md`,
++      link: 'note-2026-12-01-hold-queue-notes',
++      depth: 1,
++      sections: [
++        { id: 'summary', text: 'Summary' },
++        { id: 'changelog', text: 'Changelog' },
++      ],
++    })
++    expect(data.indexes.find(i => i.kind === 'note')).toMatchObject({
++      key: 'note/index',
++      title: 'Notes',
++      link: 'note',
++    })
++    expect(readFileSync(join(dir, 'index.md'), 'utf8')).toContain(
++      `  - [Hold queue notes](${NOTE}/index.md): Note · Draft · changed 2026-12-01`,
++    )
++  })
++
++  it('refuses a note that is not built, and names the command that builds it', async () => {
++    const root = noteRepo()
++    newNote(root, { title: 'Shelf rules', owner: 'Ann', date: '2026-12-02' })
++    const r = await run(root, 'publish', 'tree')
++    expect(r.code).toBe(2)
++    expect(r.err).toContain(
++      'docs/notes/2026-12-02-shelf-rules/index.html is not built: run `skillsaw note build docs/notes/2026-12-02-shelf-rules`',
++    )
++  })
++})
+diff --git a/packages/cli/tests/cli.test.ts b/packages/cli/tests/cli.test.ts
+index decffe1..96769f3 100644
+--- a/packages/cli/tests/cli.test.ts
++++ b/packages/cli/tests/cli.test.ts
+@@ -74,6 +74,7 @@ describe('skillsaw', () => {
+       quality: 'docs/quality',
+       'design-review': 'docs/design-reviews',
+       triage: 'docs/triage',
++      note: 'docs/notes',
+       tree: 'docs',
+     })
+     expect(shown.err.join('\n')).toContain('adr: decisions (config)')
+@@ -87,6 +88,7 @@ describe('skillsaw', () => {
+     expect(nested.err.join('\n')).toContain(
+       'triage: skillsaw/triage (the folder of the other kinds)',
+     )
++    expect(nested.err.join('\n')).toContain('note: skillsaw/notes (the folder of the other kinds)')
+     const triage = run(['docs', 'set', '--triage', 'plans/triage'], r.cwd)
+     expect(await triage.code).toBe(0)
+     expect(triage.err.join('\n')).toContain('triage: plans/triage (config)')
+diff --git a/packages/cli/tests/index.test.ts b/packages/cli/tests/index.test.ts
+index 2caa3fc..9701180 100644
+--- a/packages/cli/tests/index.test.ts
++++ b/packages/cli/tests/index.test.ts
+@@ -10,6 +10,7 @@ describe('the library entry', () => {
+       ...['measure', 'table', 'writeReport', 'checkReport', 'readFindings', 'hints', 'resolveBase'],
+       ...['newWalkthrough', 'buildWalkthrough', 'checkWalkthrough', 'capture', 'loadSteps'],
+       ...['loadProfile', 'saveProfile', 'addCellLink', 'linkErrors'],
++      ...['newNote', 'buildNote', 'checkNote', 'checkNoteFile', 'noteSlug'],
+     ]
+     for (const name of names)
+       expect(typeof (lib as Record<string, unknown>)[name], name).toBe('function')
+diff --git a/packages/cli/tests/markdown/page.test.ts b/packages/cli/tests/markdown/page.test.ts
+index a59083c..a6187a0 100644
+--- a/packages/cli/tests/markdown/page.test.ts
++++ b/packages/cli/tests/markdown/page.test.ts
+@@ -11,6 +11,7 @@ import { writeReport } from '../../src/quality/report'
+ import { resolvePlaywright } from '../../src/walkthrough/playwright'
+ import { makeRepo as reviewRepo, sample, writeSample } from '../design-review/helpers'
+ import { fill, makeRepo } from '../prd/helpers'
++import { makeRepo as noteRepo, notePage } from '../note/helpers'
+ import { fakeRun, pyRepo } from '../quality/helpers'
+ import { example, onePager, walkthrough } from './helpers'
+ 
+@@ -76,6 +77,7 @@ describe(`the Markdown view of a page in a browser${reason}`, () => {
+     pages['the example one-pager'] = onePager()
+     pages['a design review'] = `${dir}/index.html`
+     pages['a walkthrough'] = walkthrough()
++    pages['a note'] = notePage(noteRepo())
+     const mod = (await import(pathToFileURL(found).href)) as {
+       chromium?: { launch(): Promise<Browser> }
+       default?: { chromium: { launch(): Promise<Browser> } }
+diff --git a/packages/cli/tests/note/helpers.ts b/packages/cli/tests/note/helpers.ts
+new file mode 100644
+index 0000000..dba7a4e
+--- /dev/null
++++ b/packages/cli/tests/note/helpers.ts
+@@ -0,0 +1,51 @@
++import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
++import { tmpdir } from 'node:os'
++import { join } from 'node:path'
++import { main } from '../../src/cli'
++import type { IO } from '../../src/core/command'
++import { updateIndex } from '../../src/core/index-page'
++import { buildNote, newNote } from '../../src/note/note'
++
++/** The text of the lead and of the summary of a filled note. Both pass the prose check. */
++export const LEAD = 'The hold queue keeps the order of the holds on each book.'
++export const SUMMARY = 'When a reader returns a book, the next reader in the queue gets it.'
++
++export function makeRepo(): string {
++  return mkdtempSync(join(tmpdir(), 'skillsaw-note-'))
++}
++
++/** Runs the CLI in the repo. Returns the exit code and the lines of stdout and stderr. */
++export async function run(root: string, ...argv: string[]) {
++  const lines: string[] = []
++  const errors: string[] = []
++  const io: IO = { cwd: root, out: l => lines.push(l), err: l => errors.push(l) }
++  const code = await main(argv, io)
++  return { code, out: lines.join('\n'), err: errors.join('\n') }
++}
++
++/** The text of a new note with each placeholder filled, before the build. */
++export function filled(text: string): string {
++  return text
++    .replace(/\{\{One or two sentences[^}]*\}\}/, LEAD)
++    .replace(/\{\{The facts[^}]*\}\}/, SUMMARY)
++}
++
++/** Fills the placeholders of the note at `path`, then builds it. */
++export function fillNote(path: string, root: string): string {
++  const text = buildNote(filled(readFileSync(path, 'utf8')), root)
++  writeFileSync(path, text)
++  return text
++}
++
++/** A built note with no problem, in the note index and the knowledge base. Returns its path. */
++export function notePage(root: string, opts: Partial<Parameters<typeof newNote>[1]> = {}): string {
++  const path = newNote(root, {
++    title: 'Hold queue notes',
++    owner: 'Ann',
++    date: '2026-12-01',
++    ...opts,
++  })
++  fillNote(path, root)
++  updateIndex(root, 'note')
++  return path
++}
+diff --git a/packages/cli/tests/note/note.test.ts b/packages/cli/tests/note/note.test.ts
+new file mode 100644
+index 0000000..95b5a32
+--- /dev/null
++++ b/packages/cli/tests/note/note.test.ts
+@@ -0,0 +1,523 @@
++import { execFileSync } from 'node:child_process'
++import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
++import { join } from 'node:path'
++import { afterEach, describe, expect, it, vi } from 'vitest'
++import { COMMANDS } from '../../src/cli'
++import { UsageError } from '../../src/core/command'
++import { loadConfig } from '../../src/core/config'
++import { isKind, KINDS } from '../../src/core/kinds'
++import { buildNote, checkNote, checkNoteFile, newNote, noteSlug } from '../../src/note/note'
++import { newPrd } from '../../src/prd/new'
++import { childCounts, RANK, type Page, type TreeNode } from '../../src/tree/core'
++import { filled, fillNote, LEAD, makeRepo, notePage, run, SUMMARY } from './helpers'
++
++const DIR = 'docs/notes/2026-12-01-hold-queue-notes'
++const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8')
++const STYLE = /<!-- skillsaw:style -->[\s\S]*?<!-- \/skillsaw:style -->/
++const SCRIPT = /<!-- skillsaw:script -->[\s\S]*?<!-- \/skillsaw:script -->/
++
++/** The page with a change to its authored text, built again. */
++const rebuild = (text: string, root: string, change: (t: string) => string) =>
++  buildNote(
++    change(
++      text
++        .replace(STYLE, '<!-- skillsaw:style --><!-- /skillsaw:style -->')
++        .replace(SCRIPT, '<!-- skillsaw:script --><!-- /skillsaw:script -->'),
++    ),
++    root,
++  )
++
++afterEach(() => {
++  vi.unstubAllEnvs()
++})
++
++describe('the note kind', () => {
++  it('is a kind with a folder, a label, an index and the rank of a leaf', () => {
++    expect(isKind('note')).toBe(true)
++    expect(KINDS.note).toMatchObject({ label: 'Note', title: 'Notes', dir: 'docs/notes' })
++    expect(loadConfig(makeRepo()).docs.note).toBe('docs/notes')
++    expect(COMMANDS.map(c => c.name)).toContain('note')
++    // A note is a leaf, as a walkthrough: it goes under a PRD, a one-pager, an ADR or a review.
++    expect(RANK.note).toBe(3)
++    for (const kind of ['one-pager', 'prd', 'adr', 'design-review'])
++      expect(RANK[kind]!, kind).toBeLessThan(RANK.note!)
++    const leaf = (key: string): TreeNode => ({
++      key,
++      page: { key, kind: key.split('/')[0]! } as Page,
++      children: [],
++      also: [],
++    })
++    const parent = { ...leaf('prd/x'), children: [leaf('note/a'), leaf('adr/b'), leaf('note/c')] }
++    expect(childCounts(parent)).toBe('1 ADR · 2 notes')
++  })
++
++  it('has a folder in docs set and docs show, and an index command', async () => {
++    const root = makeRepo()
++    const set = await run(root, 'docs', 'set', '--note', 'kb/notes')
++    expect(set.code).toBe(0)
++    expect(JSON.parse(set.out).note).toBe('kb/notes')
++    expect(set.err).toContain('note: kb/notes (config)')
++    expect(await run(root, 'index', 'note')).toMatchObject({
++      code: 0,
++      out: 'kb/notes/index.html: 0 records',
++    })
++    // A kind with no key goes next to the folders of the other kinds.
++    const nested = makeRepo()
++    mkdirSync(join(nested, '.skillsaw'))
++    writeFileSync(
++      join(nested, '.skillsaw/config.json'),
++      JSON.stringify({ docs: { adr: 'skillsaw/adr' } }),
++    )
++    expect(loadConfig(nested).docs.note).toBe('skillsaw/notes')
++  })
++})
++
++describe('note new', () => {
++  it('makes the page from the title, with empty runtime blocks, and prints its path', async () => {
++    const root = makeRepo()
++    const made = await run(
++      root,
++      'note',
++      'new',
++      'Hold queue notes',
++      '--owner',
++      'Ann',
++      '--date',
++      '2026-12-01',
++    )
++    expect(made).toMatchObject({ code: 0, out: `${DIR}/index.html` })
++    const text = read(root, `${DIR}/index.html`)
++    expect(text).toContain('<!-- skillsaw:style --><!-- /skillsaw:style -->')
++    expect(text).toContain('<!-- skillsaw:script --><!-- /skillsaw:script -->')
++    expect(text).toContain('<title>Hold queue notes</title>')
++    expect(text).toContain('<h1>Hold queue notes</h1>')
++    expect(text).toContain(
++      '<dd data-meta="status" data-status="draft"><span class="tag">Draft</span></dd>',
++    )
++    expect(text).toContain('<dd data-meta="owner">Ann</dd>')
++    expect(text).toContain('<dd data-meta="date"><time>2026-12-01</time></dd>')
++    expect(text).toContain('<dd data-meta="related">None</dd>')
++    expect(text).toContain('<section id="summary">')
++    expect(text).toContain('<tr><td>2026-12-01</td><td>Ann</td><td>Made the first draft.</td></tr>')
++    expect(text.length).toBeLessThan(4000)
++    // The words of a title with no quotes are one title.
++    expect(
++      await run(root, 'note', 'new', 'Shelf', 'rules', '--owner', 'Ann', '--date', '2026-12-02'),
++    ).toMatchObject({ code: 0, out: 'docs/notes/2026-12-02-shelf-rules/index.html' })
++  })
++
++  it('writes the note index and the knowledge base', async () => {
++    const root = makeRepo()
++    await run(root, 'note', 'new', 'Hold queue notes', '--owner', 'Ann', '--date', '2026-12-01')
++    const index = read(root, 'docs/notes/index.html')
++    expect(index).toContain('"href":"2026-12-01-hold-queue-notes/index.html"')
++    expect(index).toContain('<h1>Note index</h1>')
++    expect(index).toContain(
++      'The <code>note</code> command of skillsaw writes this index. Do not edit it by hand: run <code>skillsaw index note</code>.',
++    )
++    expect(index).toContain('The note command adds a row each time it writes a page.')
++    expect(existsSync(join(root, 'docs/index.html'))).toBe(true)
++    // The index of a kind with a skill names the skill, as before.
++    await run(root, 'index', 'adr')
++    expect(read(root, 'docs/adr/index.html')).toContain(
++      'The <code>adr</code> skill of skillsaw writes this index.',
++    )
++  })
++
++  it('escapes the title and the owner', () => {
++    const root = makeRepo()
++    const path = newNote(root, { title: 'Holds <b> & fees', owner: 'Ann & Bo', date: '2026-12-01' })
++    expect(path).toBe(join(root, 'docs/notes/2026-12-01-holds-b-fees/index.html'))
++    const text = readFileSync(path, 'utf8')
++    expect(text).toContain('<h1>Holds &lt;b&gt; &amp; fees</h1>')
++    expect(text).toContain('<dd data-meta="owner">Ann &amp; Bo</dd>')
++  })
++
++  it('makes the slug from the title, or takes --slug', async () => {
++    expect(noteSlug('Hold queue: what we learned!')).toBe('hold-queue-what-we-learned')
++    expect(noteSlug('  Café déjà vu  ')).toBe('cafe-deja-vu')
++    expect(noteSlug('日本語')).toBe('')
++    const long = noteSlug('one two three four five six seven eight nine ten eleven twelve thirteen')
++    expect(long.length).toBeLessThanOrEqual(60)
++    expect(long).toMatch(/^one-two-.*-[a-z]+$/)
++    const root = makeRepo()
++    const none = await run(root, 'note', 'new', '日本語', '--owner', 'Ann')
++    expect(none.code).toBe(2)
++    expect(none.err).toContain('--slug')
++    expect(
++      await run(
++        root,
++        'note',
++        'new',
++        '日本語',
++        '--slug',
++        'japan-notes',
++        '--owner',
++        'Ann',
++        '--date',
++        '2026-12-01',
++      ),
++    ).toMatchObject({ code: 0, out: 'docs/notes/2026-12-01-japan-notes/index.html' })
++    expect((await run(root, 'note', 'new', 'X', '--slug', 'Bad Slug', '--owner', 'Ann')).code).toBe(
++      2,
++    )
++  })
++
++  it('takes the owner from git when there is no --owner, and refuses a note with no owner', async () => {
++    const root = makeRepo()
++    execFileSync('git', ['init', '-q', root])
++    execFileSync('git', ['-C', root, 'config', 'user.name', 'Dana Lee'])
++    expect((await run(root, 'note', 'new', 'Hold queue notes', '--date', '2026-12-01')).code).toBe(
++      0,
++    )
++    expect(read(root, `${DIR}/index.html`)).toContain('<dd data-meta="owner">Dana Lee</dd>')
++
++    vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null')
++    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
++    const bare = makeRepo()
++    const none = await run(bare, 'note', 'new', 'Hold queue notes', '--date', '2026-12-01')
++    expect(none.code).toBe(2)
++    expect(none.err).toContain('--owner')
++    expect(existsSync(join(bare, 'docs'))).toBe(false)
++  })
++
++  it('refuses a bad date, a page that exists and no title, and then writes no folder', async () => {
++    const root = makeRepo()
++    const date = await run(
++      root,
++      'note',
++      'new',
++      'Hold queue notes',
++      '--owner',
++      'Ann',
++      '--date',
++      '1 Dec',
++    )
++    expect(date.code).toBe(2)
++    expect(date.err).toContain('YYYY-MM-DD')
++    expect(existsSync(join(root, 'docs'))).toBe(false)
++    expect((await run(root, 'note', 'new', '--owner', 'Ann')).code).toBe(2)
++    const args = ['note', 'new', 'Hold queue notes', '--owner', 'Ann', '--date', '2026-12-01']
++    expect((await run(root, ...args)).code).toBe(0)
++    const again = await run(root, ...args)
++    expect(again.code).toBe(2)
++    expect(again.err).toContain('exists')
++    expect(() => newNote(root, { title: '  ', owner: 'Ann', date: '2026-12-01' })).toThrow(
++      UsageError,
++    )
++  })
++
++  it('links a page of the repo with --related, and refuses a folder that is not a page', async () => {
++    const root = makeRepo()
++    newPrd(root, { slug: 'hold-queue', title: 'Hold queue', owner: 'Ann', date: '2026-11-30' })
++    const link =
++      '<dd data-meta="related"><a href="../../prd/2026-11-30-hold-queue/index.html">Hold queue</a></dd>'
++    const made = await run(
++      root,
++      'note',
++      'new',
++      'Hold queue notes',
++      '--owner',
++      'Ann',
++      '--date',
++      '2026-12-01',
++      '--related',
++      'docs/prd/2026-11-30-hold-queue',
++    )
++    expect(made.code).toBe(0)
++    expect(read(root, `${DIR}/index.html`)).toContain(link)
++    // The index.html of the page works too.
++    const file = newNote(root, {
++      title: 'Second notes',
++      owner: 'Ann',
++      date: '2026-12-01',
++      related: 'docs/prd/2026-11-30-hold-queue/index.html',
++    })
++    expect(readFileSync(file, 'utf8')).toContain(link)
++
++    mkdirSync(join(root, 'other/x'), { recursive: true })
++    writeFileSync(join(root, 'other/x/index.html'), '<h1>X</h1>')
++    for (const bad of ['docs/prd/nope', 'other/x', '../outside']) {
++      const r = await run(root, 'note', 'new', 'Bad link', '--owner', 'Ann', '--related', bad)
++      expect(r.code, bad).toBe(2)
++      expect(r.err, bad).toContain('--related')
++    }
++    expect(readdirSync(join(root, 'docs/notes')).filter(n => n.endsWith('-bad-link'))).toEqual([])
++  })
++})
++
++describe('note build', () => {
++  it('fills the runtime blocks, writes the index, and gives the same text on a second build', async () => {
++    const root = makeRepo()
++    await run(root, 'note', 'new', 'Hold queue notes', '--owner', 'Ann', '--date', '2026-12-01')
++    const path = join(root, DIR, 'index.html')
++    writeFileSync(path, filled(readFileSync(path, 'utf8')))
++    expect(await run(root, 'note', 'build', DIR)).toMatchObject({ code: 0, out: `built ${DIR}` })
++    const text = readFileSync(path, 'utf8')
++    expect(text).toContain('--accent:')
++    expect(text).toContain('window.SKILLSAW=')
++    expect(text).toContain('[data-status="current"] .tag')
++    expect(text).toContain('<!-- skillsaw:crumbs -->')
++    // No Mermaid: a note has no vendor folder.
++    expect(text).not.toContain('_assets/mermaid')
++    expect(existsSync(join(root, 'docs/notes/_assets'))).toBe(false)
++    expect(await run(root, 'note', 'build', `${DIR}/index.html`)).toMatchObject({ code: 0 })
++    expect(readFileSync(path, 'utf8')).toBe(text)
++    expect(read(root, 'docs/notes/index.html')).toContain(`"summary":"${LEAD}"`)
++  })
++
++  it('keeps the note:source meta as it is', async () => {
++    const root = makeRepo()
++    const path = notePage(root)
++    const meta = '<meta name="note:source" content="kb:doc:0f0e5a2c-1d2b-4c3d-9e8f-7a6b5c4d3e2f">'
++    writeFileSync(path, readFileSync(path, 'utf8').replace('<title>', `${meta}\n<title>`))
++    expect((await run(root, 'note', 'build', DIR)).code).toBe(0)
++    expect(readFileSync(path, 'utf8')).toContain(meta)
++    expect(await run(root, 'note', 'check', DIR)).toMatchObject({ code: 0, out: `${DIR}: ok` })
++  })
++
++  it('refuses a file that is not there, no file and an action that it does not know', async () => {
++    const root = makeRepo()
++    expect((await run(root, 'note', 'build', 'docs/notes/nope')).code).toBe(2)
++    expect((await run(root, 'note', 'build')).code).toBe(2)
++    expect((await run(root, 'note', 'check')).code).toBe(2)
++    expect((await run(root, 'note', 'publish')).code).toBe(2)
++    expect((await run(root, 'note')).code).toBe(2)
++  })
++})
++
++describe('note check', () => {
++  it('passes a filled and built note, with no warning', async () => {
++    const root = makeRepo()
++    notePage(root)
++    expect(await run(root, 'note', 'check', DIR)).toEqual({ code: 0, out: `${DIR}: ok`, err: '' })
++  })
++
++  it('fails a new note: its placeholders are there and its runtime is empty', async () => {
++    const root = makeRepo()
++    await run(root, 'note', 'new', 'Hold queue notes', '--owner', 'Ann', '--date', '2026-12-01')
++    const r = await run(root, 'note', 'check', DIR)
++    expect(r.code).toBe(1)
++    expect(r.out).toMatch(new RegExp(`^${DIR}: \\d+ problems`))
++    expect(r.out).toContain('unfilled placeholder {{One or two sentences')
++    expect(r.out).toContain('runtime is missing or not current; run `skillsaw note build`')
++  })
++
++  it('gives one clear problem for each broken rule', () => {
++    const root = makeRepo()
++    newPrd(root, { slug: 'hold-queue', title: 'Hold queue', owner: 'Ann', date: '2026-11-30' })
++    const path = notePage(root)
++    const base = readFileSync(path, 'utf8')
++    expect(checkNote(base, root, path)).toEqual({ errors: [], warnings: [] })
++    const cases: [string, (t: string) => string, string][] = [
++      [
++        'no status cell',
++        t => t.replace(/<div><dt>Status<\/dt>.*?<\/div>\n/, ''),
++        'dd[data-meta="status"] must have a span.tag and a data-status from: draft, in-review, current, superseded',
++      ],
++      [
++        'a status that is not known',
++        t => t.replace('data-status="draft"', 'data-status="done"'),
++        'dd[data-meta="status"] must have a span.tag and a data-status from: draft, in-review, current, superseded',
++      ],
++      [
++        'a status with no tag',
++        t => t.replace('<span class="tag">Draft</span>', 'Draft'),
++        'dd[data-meta="status"] must have a span.tag and a data-status from: draft, in-review, current, superseded',
++      ],
++      [
++        'no owner',
++        t => t.replace('<dd data-meta="owner">Ann</dd>', '<dd data-meta="owner"></dd>'),
++        'dd[data-meta="owner"] is missing or empty',
++      ],
++      [
++        'no date',
++        t => t.replace(/<div><dt>Date<\/dt>.*?<\/div>\n/, ''),
++        'dd[data-meta="date"] is missing or empty',
++      ],
++      [
++        'a date in a different form',
++        t => t.replace('<time>2026-12-01</time>', '<time>1 Dec 2026</time>'),
++        'dd[data-meta="date"] must be YYYY-MM-DD, not "1 Dec 2026"',
++      ],
++      ['no h1', t => t.replace(/<h1>.*?<\/h1>/, ''), 'the header has no h1'],
++      [
++        'no lead and no first paragraph in #summary',
++        t =>
++          t
++            .replace(/<p class="lead">.*?<\/p>/, '')
++            .replace(`<p>${SUMMARY}</p>`, `<ul><li>${SUMMARY}</li></ul>`),
++        'the note has no summary: write a p.lead in the header, or a first paragraph in section#summary',
++      ],
++      [
++        'no content section',
++        t => t.replace(/<section id="summary">[\s\S]*?<\/section>/, ''),
++        'the note has no content section: add a section with an id, an h2 and text, such as section#summary',
++      ],
++      [
++        'a duplicate id',
++        t =>
++          t.replace(
++            '<section id="changelog">',
++            '<section id="summary"><h2>More</h2><p>More text.</p></section>\n<section id="changelog">',
++          ),
++        'duplicate id "summary" appears 2 times',
++      ],
++      [
++        'a section with no h2',
++        t => t.replace('<h2>Summary</h2>', '<h3>Summary</h3>'),
++        'section #summary has no <h2>',
++      ],
++      [
++        'a section with no id',
++        t =>
++          t.replace(
++            '<section id="changelog">',
++            '<section><h2>Loose</h2><p>Loose text.</p></section>\n<section id="changelog">',
++          ),
++        'a section has no id: give each section an id, such as <section id="details">',
++      ],
++      [
++        'no changelog',
++        t => t.replace(/<section id="changelog">[\s\S]*?<\/section>/, ''),
++        'section#changelog is missing: it needs one row or more of date, author and change',
++      ],
++      [
++        'a changelog with no row',
++        t => t.replace(/<tbody>[\s\S]*?<\/tbody>/, '<tbody></tbody>'),
++        'section#changelog needs one row or more of date, author and change',
++      ],
++      [
++        'a changelog row with a bad date',
++        t => t.replace('<td>2026-12-01</td><td>Ann</td>', '<td>yesterday</td><td>Ann</td>'),
++        'section#changelog row 1: the date "yesterday" must be YYYY-MM-DD',
++      ],
++      [
++        'a changelog row with two cells',
++        t => t.replace('<td>Made the first draft.</td>', ''),
++        'section#changelog row 1 must have three cells: date, author and change',
++      ],
++      [
++        'a changelog row with no author',
++        t => t.replace('<td>2026-12-01</td><td>Ann</td>', '<td>2026-12-01</td><td> </td>'),
++        'section#changelog row 1 has no author',
++      ],
++      [
++        'a placeholder',
++        t => t.replace(`<p>${SUMMARY}</p>`, `<p>${SUMMARY}</p><p>{{Write more}}</p>`),
++        'unfilled placeholder {{Write more}}',
++      ],
++      [
++        'a superseded note with no link to its replacement',
++        t =>
++          t.replace(
++            'data-status="draft"><span class="tag">Draft</span>',
++            'data-status="superseded"><span class="tag">Superseded</span>',
++          ),
++        'a superseded note links the page that replaced it in the status cell',
++      ],
++      [
++        'a related link that is not a page',
++        t =>
++          t.replace(
++            '<dd data-meta="related">None</dd>',
++            '<dd data-meta="related"><a href="../../../src/app.py">App</a></dd>',
++          ),
++        'the related link ../../../src/app.py does not point to the index.html of a page of the repo',
++      ],
++      [
++        'a related cell with text and no link',
++        t =>
++          t.replace('<dd data-meta="related">None</dd>', '<dd data-meta="related">Hold queue</dd>'),
++        'dd[data-meta="related"] must link a page of the repo or say None',
++      ],
++      [
++        'an empty note:source',
++        t => t.replace('<title>', '<meta name="note:source" content=" ">\n<title>'),
++        'meta note:source has no content: give the id of the source, or remove the meta',
++      ],
++    ]
++    for (const [name, change, message] of cases) {
++      const text = rebuild(base, root, change)
++      expect(text, name).not.toBe(base)
++      expect(checkNote(text, root, path).errors, name).toContain(message)
++    }
++  })
++
++  it('needs a current runtime', () => {
++    const root = makeRepo()
++    const path = notePage(root)
++    const base = readFileSync(path, 'utf8')
++    expect(checkNote(base.replace('<style>\n', '<style>\n/* old */'), root, path).errors).toEqual([
++      'runtime is missing or not current; run `skillsaw note build` on this file',
++    ])
++    expect(checkNote(base.replace(SCRIPT, ''), root, path).errors).toEqual([
++      'missing runtime markers; start from the template of `skillsaw note new`',
++    ])
++  })
++
++  it('passes a free-form note: sections in any order, with any ids and no #summary', () => {
++    const root = makeRepo()
++    const path = notePage(root)
++    const text = rebuild(readFileSync(path, 'utf8'), root, t =>
++      t
++        .replace(/<section id="summary">[\s\S]*?<\/section>/, '')
++        .replace(
++          /(<section id="changelog">[\s\S]*?<\/section>)/,
++          '$1\n<section id="steps"><h2>Steps</h2><ol><li>Open the shelf list.</li></ol></section>' +
++            '\n<section id="context"><h2>Context</h2><p>Each branch has one shelf.</p>' +
++            '<section id="context-more"><h2>More context</h2><p>A shelf has ten slots.</p></section></section>',
++        ),
++    )
++    expect(checkNote(text, root, path)).toEqual({ errors: [], warnings: [] })
++  })
++
++  it('accepts a related page and a superseded note that links the page that replaced it', () => {
++    const root = makeRepo()
++    newPrd(root, { slug: 'hold-queue', title: 'Hold queue', owner: 'Ann', date: '2026-11-30' })
++    const old = notePage(root, { related: 'docs/prd/2026-11-30-hold-queue' })
++    notePage(root, { title: 'Hold queue notes two' })
++    const text = rebuild(readFileSync(old, 'utf8'), root, t =>
++      t.replace(
++        'data-status="draft"><span class="tag">Draft</span>',
++        'data-status="superseded"><span class="tag">Superseded</span> by <a href="../2026-12-01-hold-queue-notes-two/index.html">the second notes</a>',
++      ),
++    )
++    expect(checkNote(text, root, old)).toEqual({ errors: [], warnings: [] })
++  })
++
++  it('gives a warning for text that is not ASD-STE100, and passes the page', async () => {
++    const root = makeRepo()
++    const path = notePage(root)
++    const text = rebuild(readFileSync(path, 'utf8'), root, t =>
++      t.replace(SUMMARY, 'We utilize the queue for each hold.'),
++    )
++    writeFileSync(path, text)
++    const result = checkNoteFile(path, root)
++    expect(result.errors).toEqual([])
++    expect(result.warnings).toEqual([expect.stringMatching(/^#summary: STE-WORD "We utilize/)])
++    const r = await run(root, 'note', 'check', DIR)
++    expect(r.code).toBe(0)
++    expect(r.out).toBe(`${DIR}: ok`)
++    expect(r.err).toMatch(new RegExp(`^warning: ${DIR}: #summary: STE-WORD`))
++  })
++
++  it('gives the page as Markdown', async () => {
++    const root = makeRepo()
++    notePage(root)
++    const md = await run(root, 'markdown', DIR)
++    expect(md.code).toBe(0)
++    expect(md.out).toContain('# Hold queue notes')
++    expect(md.out).toContain('- **Status:** Draft')
++    expect(md.out).toContain(`## Summary\n\n${SUMMARY}`)
++    expect(md.out).toContain(LEAD)
++  })
++})
++
++describe('the fill helper', () => {
++  it('leaves no placeholder', () => {
++    const root = makeRepo()
++    const path = newNote(root, { title: 'Hold queue notes', owner: 'Ann', date: '2026-12-01' })
++    expect(fillNote(path, root)).not.toMatch(/\{\{/)
++  })
++})
+diff --git a/packages/cli/tests/note/tree.test.ts b/packages/cli/tests/note/tree.test.ts
+new file mode 100644
+index 0000000..374fb19
+--- /dev/null
++++ b/packages/cli/tests/note/tree.test.ts
+@@ -0,0 +1,158 @@
++import { readFileSync, writeFileSync } from 'node:fs'
++import { join } from 'node:path'
++import { describe, expect, it } from 'vitest'
++import { parse } from '../../src/core/html'
++import { factsOf } from '../../src/tree/facts'
++import { newPrd } from '../../src/prd/new'
++import { LEAD, makeRepo, notePage, run } from './helpers'
++
++const PRD = 'docs/prd/2026-11-30-hold-queue'
++const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8')
++const crumbText = (text: string) =>
++  parse(/<!-- skillsaw:crumbs -->([\s\S]*?)<!-- \/skillsaw:crumbs -->/.exec(text)?.[1] ?? '')
++    .findAll('li')
++    .map(li => li.text().trim())
++const pane = (root: string, key: string) =>
++  parse(read(root, 'docs/index.html')).byId(`p-${key.replace(/[^A-Za-z0-9-]+/g, '-')}`)!
++
++describe('a note in the knowledge base', () => {
++  it('is a root in the group of tree.json when it cites no page', async () => {
++    const root = makeRepo()
++    notePage(root, { title: 'Shelf rules' })
++    const key = 'note/2026-12-01-shelf-rules'
++    const tree = JSON.parse(read(root, 'docs/tree.json'))
++    tree.groups = [{ id: 'ops', title: 'Operations' }]
++    tree.place = { [key]: { group: 'ops' } }
++    writeFileSync(join(root, 'docs/tree.json'), JSON.stringify(tree, null, 2))
++    expect(await run(root, 'tree', 'build')).toMatchObject({
++      code: 0,
++      out: 'docs/index.html: 1 page in 1 group',
++    })
++    expect(await run(root, 'tree', 'show')).toMatchObject({
++      out: `Operations\n  ${key}  draft  Shelf rules`,
++    })
++    expect(await run(root, 'tree', 'check', '--strict')).toMatchObject({ code: 0 })
++    expect(crumbText(read(root, 'docs/notes/2026-12-01-shelf-rules/index.html'))).toEqual([
++      'Knowledge base',
++      'Operations',
++      'Shelf rules',
++    ])
++    const rows = pane(root, key).findAll('div', 'kb-row')
++    const notes = rows.find(r => r.attrs['data-kind'] === 'note')!
++    expect(notes.findAll('h3')[0]!.text()).toBe('Notes')
++    expect(notes.findAll('li')[0]!.text()).toContain('Shelf rules')
++  })
++
++  it('goes under the PRD that its related cell links, and a pane with no note has no row of notes', async () => {
++    const root = makeRepo()
++    newPrd(root, { slug: 'hold-queue', title: 'Hold queue', owner: 'Ann', date: '2026-11-30' })
++    const kinds = (key: string) =>
++      pane(root, key)
++        .findAll('div', 'kb-row')
++        .map(r => r.attrs['data-kind'])
++    expect(kinds('prd/2026-11-30-hold-queue')).toEqual(['one-pager', 'prd', 'adr', 'walkthrough'])
++    notePage(root, { related: PRD })
++    expect(kinds('prd/2026-11-30-hold-queue')).toEqual([
++      'one-pager',
++      'prd',
++      'adr',
++      'walkthrough',
++      'note',
++    ])
++    const key = 'note/2026-12-01-hold-queue-notes'
++    expect(await run(root, 'tree', 'show')).toMatchObject({
++      out: [
++        'Not placed',
++        '  prd/2026-11-30-hold-queue  draft  Hold queue',
++        `    ${key}  draft  Hold queue notes`,
++      ].join('\n'),
++    })
++    expect(crumbText(read(root, 'docs/notes/2026-12-01-hold-queue-notes/index.html'))).toEqual([
++      'Knowledge base',
++      'Not placed',
++      'Hold queue',
++      'Hold queue notes',
++    ])
++    const row = pane(root, 'prd/2026-11-30-hold-queue')
++      .findAll('div', 'kb-row')
++      .find(r => r.attrs['data-kind'] === 'note')!
++    expect(row.text()).toContain('Hold queue notes')
++    expect(row.text()).toContain('1 section · changed 2026-12-01.')
++    // The side tree lists the note under its project, with its label.
++    const nav = JSON.parse(
++      /<script type="application\/json" class="sk-nav">([\s\S]*?)<\/script>/.exec(
++        read(root, 'docs/index.html'),
++      )![1]!,
++    )
++    expect(nav.groups[0].projects[0].docs.map((d: { key: string; label: string }) => d)).toEqual(
++      expect.arrayContaining([expect.objectContaining({ key, label: 'Note' })]),
++    )
++  })
++
++  it('shows a superseded note as old, with the page that replaced it', async () => {
++    const root = makeRepo()
++    newPrd(root, { slug: 'hold-queue', title: 'Hold queue', owner: 'Ann', date: '2026-11-30' })
++    const old = notePage(root, { related: PRD })
++    notePage(root, { title: 'Hold queue notes two', related: PRD })
++    writeFileSync(
++      old,
++      read(root, 'docs/notes/2026-12-01-hold-queue-notes/index.html').replace(
++        'data-status="draft"><span class="tag">Draft</span>',
++        'data-status="superseded"><span class="tag">Superseded</span> by <a href="../2026-12-01-hold-queue-notes-two/index.html">the second notes</a>',
++      ),
++    )
++    expect((await run(root, 'note', 'build', 'docs/notes/2026-12-01-hold-queue-notes')).code).toBe(
++      0,
++    )
++    expect((await run(root, 'note', 'check', 'docs/notes/2026-12-01-hold-queue-notes')).code).toBe(
++      0,
++    )
++    const items = pane(root, 'prd/2026-11-30-hold-queue')
++      .findAll('div', 'kb-row')
++      .find(r => r.attrs['data-kind'] === 'note')!
++      .findAll('li')
++    const replaced = items.find(li => 'data-old' in li.attrs)!
++    expect(replaced.text()).toContain('Hold queue notes')
++    expect(replaced.text()).toContain('Replaced by Hold queue notes two.')
++    expect(items.filter(li => 'data-old' in li.attrs)).toHaveLength(1)
++  })
++
++  it('counts the content sections of a note as its facts', () => {
++    const doc = parse(
++      '<main class="sheet"><section id="a"><h2>A</h2></section><section id="b"><h2>B</h2></section>' +
++        '<section id="changelog"><h2>Changelog</h2></section></main>',
++    )
++    expect(factsOf('note', doc)).toBe('2 sections')
++    expect(factsOf('note', parse('<main class="sheet"></main>'))).toBe('')
++  })
++})
++
++describe('the note index', () => {
++  it('lists each note: title, status, summary, author and last change', async () => {
++    const root = makeRepo()
++    notePage(root)
++    notePage(root, { title: 'Shelf rules', date: '2026-12-03' })
++    const index = read(root, 'docs/notes/index.html')
++    const records = JSON.parse(
++      /<script type="application\/json" id="records">([\s\S]*?)<\/script>/.exec(index)![1]!,
++    )
++    expect(records).toEqual([
++      {
++        id: '2026-12-03-shelf-rules',
++        href: '2026-12-03-shelf-rules/index.html',
++        title: 'Shelf rules',
++        status: 'Draft',
++        state: 'draft',
++        summary: LEAD,
++        author: 'Ann',
++        updated: '2026-12-03',
++        change: 'Made the first draft.',
++      },
++      expect.objectContaining({ id: '2026-12-01-hold-queue-notes', title: 'Hold queue notes' }),
++    ])
++    expect(await run(root, 'index', 'all')).toMatchObject({ code: 0 })
++    expect((await run(root, 'index', 'all')).out).toContain('docs/notes/index.html: 2 records')
++    expect(await run(root, 'tree', 'stale')).toMatchObject({ code: 0 })
++    expect((await run(root, 'tree', 'stale')).out).toContain('note/index')
++  })
++})
+diff --git a/packages/cli/tests/share/helpers.ts b/packages/cli/tests/share/helpers.ts
+index 6eb3f00..a2c8ad6 100644
+--- a/packages/cli/tests/share/helpers.ts
++++ b/packages/cli/tests/share/helpers.ts
+@@ -11,6 +11,7 @@ import { measure } from '../../src/quality/measure'
+ import { writeReport } from '../../src/quality/report'
+ import { makeRepo as reviewRepo, sample, writeSample } from '../design-review/helpers'
+ import { example, onePager, walkthrough } from '../markdown/helpers'
++import { makeRepo, notePage } from '../note/helpers'
+ import { fakeRun, pyRepo } from '../quality/helpers'
+ 
+ export const io = (root: string): IO => ({ cwd: root, out: () => {}, err: () => {} })
+@@ -77,7 +78,7 @@ async function triage(): Promise<string> {
+ }
+ 
+ /**
+- * One built page of each of the nine page types: the seven kinds, a kind index and the knowledge
++ * One built page of each of the ten page types: the eight kinds, a kind index and the knowledge
+  * base. name → [file, where the Share button goes: the header of the page, or the top bar].
+  */
+ export async function pageTypes(): Promise<Record<string, [string, 'header' | 'bar']>> {
+@@ -97,6 +98,7 @@ export async function pageTypes(): Promise<Record<string, [string, 'header' | 'b
+   const m = measure(qroot, { base: 'main', run: fakeRun(qroot) })
+   pages['a quality report'] = [writeReport(qroot, m, undefined, { owner: 'Dev' }).path, 'header']
+   pages['a triage run'] = [await triage(), 'header']
++  pages['a note'] = [notePage(makeRepo()), 'header']
+   pages['a kind index'] = [join(prd.root, 'docs/prd/index.html'), 'bar']
+   pages['the knowledge base'] = [join(prd.root, 'docs/index.html'), 'bar']
+   return pages
+diff --git a/packages/cli/tests/share/kinds.test.ts b/packages/cli/tests/share/kinds.test.ts
+index 6e61e94..0362ed6 100644
+--- a/packages/cli/tests/share/kinds.test.ts
++++ b/packages/cli/tests/share/kinds.test.ts
+@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+ import { resolvePlaywright } from '../../src/walkthrough/playwright'
+ import { launch, pageTypes } from './helpers'
+ 
+-// The Share button on each of the nine page types: the seven kinds, a kind index and the
++// The Share button on each of the ten page types: the eight kinds, a kind index and the
+ // knowledge base. Each one gets an axe audit of the share controls, with the panel open.
+ const found = resolvePlaywright(process.cwd())
+ const reason = found ? '' : ' (SKIPPED: cannot resolve `playwright`)'
+@@ -44,7 +44,7 @@ describe(`the Share button of each page type${reason}`, () => {
+     'puts one Share button on each page type, and the share controls pass an axe audit',
+     { timeout: 180_000 },
+     async () => {
+-      expect(Object.keys(pages)).toHaveLength(9)
++      expect(Object.keys(pages)).toHaveLength(10)
+       for (const [name, [file, where]] of Object.entries(pages)) {
+         const page = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+         await page.goto(pathToFileURL(file).href)
+diff --git a/packages/cli/tests/tree/command.test.ts b/packages/cli/tests/tree/command.test.ts
+index 036abb1..e9eb25a 100644
+--- a/packages/cli/tests/tree/command.test.ts
++++ b/packages/cli/tests/tree/command.test.ts
+@@ -517,12 +517,33 @@ describe('skillsaw tree', () => {
+     expect((await run(root, 'review', 'build', RV)).code).toBe(0)
+     expect(await run(root, 'review', 'check', RV)).toMatchObject({ code: 0 })
+     const WT = 'docs/walkthroughs/2026-11-06-hold'
++    // A note with a problem and a warning, so the two outputs have lines to compare.
++    const note = await run(
++      root,
++      'note',
++      'new',
++      'Hold queue notes',
++      '--owner',
++      'Ann',
++      '--related',
++      PRD,
++      '--date',
++      '2026-11-07',
++    )
++    expect(note.code).toBe(0)
++    const NOTE = 'docs/notes/2026-11-07-hold-queue-notes'
++    writeFileSync(
++      join(root, NOTE, 'index.html'),
++      read(root, `${NOTE}/index.html`).replace('{{One or two', 'We utilize {{One or two'),
++    )
++    expect((await run(root, 'note', 'build', NOTE)).code).toBe(0)
+     const cases: [string, string][] = [
+       ['one-pager', OP],
+       ['prd', `${PRD}/index.html`],
+       ['adr', `${ADR}/index.html`],
+       ['review', RV],
+       ['walkthrough', WT],
++      ['note', NOTE],
+     ]
+     for (const [kind, path] of cases) {
+       const file = join(root, path.endsWith('.html') ? path : `${path}/index.html`)
+-- 
+2.43.0
+

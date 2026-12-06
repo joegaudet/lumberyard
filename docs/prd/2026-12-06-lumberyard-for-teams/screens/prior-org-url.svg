@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" font-family="Helvetica, Arial, sans-serif">
+  <rect width="640" height="160" fill="#fff"/>
+  <rect x="30" y="30" width="580" height="40" rx="8" fill="#f4f3f0" stroke="#dcdad5"/>
+  <text x="50" y="56" font-size="15" fill="#333">host.example/acme-labs/billing-api/…</text>
+  <text x="30" y="110" font-size="14" fill="#5b5b5b">The first path segment names the organization.</text>
+  <text x="30" y="134" font-size="14" fill="#5b5b5b">Each organization has its own members, repos and settings.</text>
+</svg>

@@ -1,0 +1,17 @@
+{
+  "extends": "@ember/app-tsconfig",
+  "include": ["app", "fake", "stories", "jig", "tests", "types"],
+  "compilerOptions": {
+    "allowJs": true,
+    "paths": {
+      "kb/tests/*": ["./tests/*"],
+      "kb/*": ["./app/*"]
+    },
+    "types": [
+      "ember-source/types",
+      "@embroider/core/virtual",
+      "vite/client",
+      "@glint/ember-tsc/types"
+    ]
+  }
+}

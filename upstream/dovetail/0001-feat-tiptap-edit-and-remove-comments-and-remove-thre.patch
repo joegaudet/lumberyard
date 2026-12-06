@@ -1,0 +1,713 @@
+From 2cb31c6494e9f12ec546ea439c23f4dd4b5344f6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 04:03:10 +0000
+Subject: [PATCH 1/2] feat(tiptap): edit and remove comments, and remove
+ threads
+
+Add threads.edit(commentId, body), threads.remove(commentId) and
+threads.removeThread(threadId) for each engine with a binding (Yjs and
+Loro). An edit writes only the key of its comment and sets editedAt.
+A remove keeps the record with an empty body and deleted: true, so the
+replies keep their place. onActivity gets comment-edited,
+comment-removed and thread-removed events. The methods do not check the
+author: the app must check it on the server (ADR 0025).
+
+Record the addition in ADR 0026 and in the plan.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01E3gV83BmEBBcAAwezgxmwj
+---
+ .changeset/comment-edit-remove.md             |   6 +
+ docs-app/app/templates/features/tiptap.md     |  36 ++++--
+ docs-app/app/templates/tutorial/co-edit.md    |   4 +
+ docs/adr/0026-knowledge-base-additions.md     |  48 ++++++++
+ docs/plan.md                                  |   9 ++
+ .../assets/skills/dovetail-coedit/SKILL.md    |  13 +-
+ packages/tiptap/README.md                     |  24 +++-
+ packages/tiptap/src/index.ts                  | 106 +++++++++++++---
+ packages/tiptap/tests/loro.test.ts            | 115 ++++++++++++++++++
+ packages/tiptap/tests/yjs.test.ts             | 114 +++++++++++++++++
+ 10 files changed, 447 insertions(+), 28 deletions(-)
+ create mode 100644 .changeset/comment-edit-remove.md
+ create mode 100644 docs/adr/0026-knowledge-base-additions.md
+
+diff --git a/.changeset/comment-edit-remove.md b/.changeset/comment-edit-remove.md
+new file mode 100644
+index 0000000..8b13de6
+--- /dev/null
++++ b/.changeset/comment-edit-remove.md
+@@ -0,0 +1,6 @@
++---
++'@dovetail-ts/tiptap': minor
++'@dovetail-ts/skills': patch
++---
++
++Comment edit and remove. `threads.edit(commentId, body)` changes the body of a comment and sets `editedAt`. `threads.remove(commentId)` keeps the record with an empty body and `deleted: true`, so the replies keep their place. `threads.removeThread(threadId)` removes a thread and its comments. Each method writes only the keys of its comments, so the changes of peers at the same time stay. `onActivity` gets the new `comment-edited`, `comment-removed` and `thread-removed` events. The methods do not check the author: the app must check it on the server (ADR 0025). The `dovetail-coedit` skill shows the new methods.
+diff --git a/docs-app/app/templates/features/tiptap.md b/docs-app/app/templates/features/tiptap.md
+index 398a52e..5d32a3f 100644
+--- a/docs-app/app/templates/features/tiptap.md
++++ b/docs-app/app/templates/features/tiptap.md
+@@ -61,14 +61,14 @@ with a `DocSession` of `@dovetail-ts/core`, or with a hosted adapter.
+ 
+ ## The features
+ 
+-| Feature         | API                                                                              |
+-| --------------- | -------------------------------------------------------------------------------- |
+-| Collaboration   | The content of the editor is in the `default` root type of the document.         |
+-| Remote carets   | The caret and the selection of each peer, with the name and color of `user`.     |
+-| Per-user undo   | `dovetail.undo()` and `dovetail.redo()` change only the edits of this user.      |
+-| Version history | `dovetail.versions`: `create`, `list`, `preview`, `restore`, `subscribe`.        |
+-| Comment threads | `dovetail.threads`: `create`, `reply`, `resolve`, `reopen`, `list`, `subscribe`. |
+-| Activity events | `onActivity` gets `edited`, `commented` and `restored` events.                   |
++| Feature         | API                                                                          |
++| --------------- | ---------------------------------------------------------------------------- |
++| Collaboration   | The content of the editor is in the `default` root type of the document.     |
++| Remote carets   | The caret and the selection of each peer, with the name and color of `user`. |
++| Per-user undo   | `dovetail.undo()` and `dovetail.redo()` change only the edits of this user.  |
++| Version history | `dovetail.versions`: `create`, `list`, `preview`, `restore`, `subscribe`.    |
++| Comment threads | `dovetail.threads`: `create`, `reply`, `edit`, `remove`, `removeThread`, …   |
++| Activity events | `onActivity` gets `edited`, `commented`, `restored` and comment events.      |
+ 
+ ### Version history
+ 
+@@ -87,6 +87,18 @@ with a `DocSession` of `@dovetail-ts/core`, or with a hosted adapter.
+   the positions of the anchor now. They are null when the editor cannot find the anchor.
+ - `threads.reply(id, body)`, `threads.resolve(id)` and `threads.reopen(id)` change a thread.
+   Two replies at the same time both stay.
++- `threads.edit(commentId, body)` changes the body of a comment, and sets its `editedAt` date.
++  It gives the changed comment. Each comment has its own key in the document, and an edit
++  writes only that key. Thus a reply or an edit of another comment at the same time stays. When
++  two users change the same comment at the same time, one change stays.
++- `threads.remove(commentId)` removes a comment. The record stays in the thread with an empty
++  `body` and `deleted: true`, so the replies keep their place. Show a removed comment as
++  "Comment removed". A removed comment cannot be edited.
++- `threads.removeThread(threadId)` removes a thread: it removes each comment of the thread, and
++  marks the thread as removed. `threads.list()` does not give a removed thread, and the editor
++  does not mark its anchor.
++- A remove does not erase the old body. The history of a Loro document, and the updates that a
++  server keeps, can still hold it.
+ - `threads.subscribe(listener)` tells you about each change, also the changes of peers.
+ - The editor shows each open thread with the `dovetail-comment` class and a `data-thread-id`
+   attribute. Give the class a style.
+@@ -94,6 +106,10 @@ with a `DocSession` of `@dovetail-ts/core`, or with a hosted adapter.
+   verified identity. A changed client can write any author or name. If the author must be true,
+   make the server check it: the `authorizeAwareness` hook checks the presence state, and your own
+   server code must check the thread data.
++- `edit`, `remove` and `removeThread` do not check the author. Any user of the document can call
++  them for any comment. The author check is the job of the app: show the edit and remove controls
++  only for the comments of the user, and check the changes of the thread data on the server. The
++  client cannot be trusted.
+ 
+ ### Activity events
+ 
+@@ -101,6 +117,10 @@ Each event has a `verb`, an `actor` (the user id) and a `createdAt` date, as a n
+ 
+ - `edited`: a local edit. At most one event in each minute.
+ - `commented`: a new thread or a reply, with `threadId` and `commentId`.
++- `comment-edited`: an edit of a comment, with `threadId` and `commentId`.
++- `comment-removed`: a remove of a comment, with `threadId` and `commentId`. A remove of a
++  comment that is removed already makes no event.
++- `thread-removed`: a remove of a thread, with `threadId`.
+ - `restored`: a restore of a version, with `versionId`.
+ 
+ Edits of peers do not make events. Each user sends the events of their own actions. Give
+diff --git a/docs-app/app/templates/tutorial/co-edit.md b/docs-app/app/templates/tutorial/co-edit.md
+index 5ec94fe..d295bc4 100644
+--- a/docs-app/app/templates/tutorial/co-edit.md
++++ b/docs-app/app/templates/tutorial/co-edit.md
+@@ -72,6 +72,10 @@ and the presence of the room. It yields `presence` and `features`.
+   presses Undo.
+ - `threads.create(body)` starts a comment thread on the selection. Select some text first. The
+   anchor follows the edits of all users. `threads.reply`, `resolve` and `reopen` change a thread.
++- `threads.edit(commentId, body)` changes a comment, and `threads.remove(commentId)` removes it.
++  A removed comment stays in its thread with an empty body and `deleted: true`.
++  `threads.removeThread(threadId)` removes a thread. These methods do not check the author: show
++  the controls only for the comments of the user, and check the thread data on the server.
+ - `versions.create(name)` keeps the content now as a version. `versions.list()` gives the
+   timeline. `versions.preview(id)` gives the content of a version as Tiptap JSON, and
+   `versions.restore(id)` makes the content equal to it, as an edit of this user.
+diff --git a/docs/adr/0026-knowledge-base-additions.md b/docs/adr/0026-knowledge-base-additions.md
+new file mode 100644
+index 0000000..b0bef71
+--- /dev/null
++++ b/docs/adr/0026-knowledge-base-additions.md
+@@ -0,0 +1,48 @@
++# 0026: Additions for a knowledge base app
++
++Status: proposed (2026-12-06)
++
++## Context
++
++A live knowledge base app uses Dovetail from npm. It needs features that Dovetail 1.0 does not
++have:
++
++- The users of the app must edit and remove their comments. The comment threads of
++  `@dovetail-ts/tiptap` (ADR 0013) can only add a comment, and resolve or reopen a thread.
++
++These are additions. They do not change a decision of an earlier ADR. They add to the comment
++threads of ADR 0013.
++
++## Decisions
++
++### Comment edit and remove (`@dovetail-ts/tiptap`)
++
++- `threads.edit(commentId, body)` writes the comment again, with the new `body` and an
++  `editedAt` date. It writes only the key `${threadId}/${commentId}` of that comment (ADR 0013).
++  Thus a reply, or an edit of another comment, at the same time stays. When two users change one
++  comment at the same time, the map keeps one of the two changes.
++- `threads.remove(commentId)` is a soft delete. The record stays with an empty `body` and
++  `deleted: true`. Thus the replies keep their place in the thread, and a reply at the same time
++  stays. A removed comment cannot be edited. A second remove does nothing.
++- `threads.removeThread(threadId)` removes each comment of the thread as `remove` does. Then it
++  writes the thread record with `deleted: true`. `threads.list()` does not give a removed thread,
++  the editor does not mark its anchor, and `resolve` and `reopen` throw for it. The thread record
++  stays, as a comment record stays.
++- `edit` and `remove` find a comment by its id in the `dovetail:comments` map. The id of a
++  comment is unique in the document, so the methods do not need the id of the thread.
++- Three new activity verbs: `comment-edited` and `comment-removed` (with `threadId` and
++  `commentId`), and `thread-removed` (with `threadId`). They have the same fields as
++  `commented`. A remove of a removed comment makes no event.
++- The methods do not check the author. The `by` of a comment is client data (ADR 0025, C4), so a
++  check on the client gives no security. The app shows the controls only for the comments of the
++  user, and the server of the app checks the thread data.
++- A remove is not an erase. The history of a Loro document keeps the old body, and the updates
++  that a server keeps can also hold it.
++
++## Consequences
++
++- A 1.0 client does not know `deleted`. It shows a removed comment with an empty body, and it
++  shows a removed thread and marks its anchor. Update all the clients of a document together.
++- The document keeps the records of the removed comments and threads.
++- The `verb` type of `ActivityEvent` has more values. An exhaustive `switch` of an app on the
++  verb must add them.
+diff --git a/docs/plan.md b/docs/plan.md
+index aed8982..90c0232 100644
+--- a/docs/plan.md
++++ b/docs/plan.md
+@@ -287,6 +287,15 @@ The protocol additions keep version 1, because an old receiver can ignore them:
+ The version rule of `docs/protocol.md` changed with them (ADR 0024): an optional field that an
+ old receiver can ignore is not a change of version, but it needs a conformance case.
+ 
++## Additions after 1.0 (2026-12-06)
++
++A live knowledge base app uses Dovetail from npm, and needs more features. These are additions:
++they do not change a decision above. Each addition has an ADR:
++
++| ADR  | Addition                                                                                      |
++| ---- | --------------------------------------------------------------------------------------------- |
++| 0026 | Comment edit and remove: `threads.edit`, `threads.remove` (a soft delete) and `removeThread`. |
++
+ ## Open risks
+ 
+ - The Loro and Automerge ProseMirror bindings can be less complete than `y-prosemirror`. The
+diff --git a/packages/skills/assets/skills/dovetail-coedit/SKILL.md b/packages/skills/assets/skills/dovetail-coedit/SKILL.md
+index b15eaba..72f98d4 100644
+--- a/packages/skills/assets/skills/dovetail-coedit/SKILL.md
++++ b/packages/skills/assets/skills/dovetail-coedit/SKILL.md
+@@ -133,6 +133,12 @@ the feature.
+ 
+ - `threads.create(body)` starts a thread on the selection. Select some text first.
+ - `threads.reply(id, body)`, `threads.resolve(id)` and `threads.reopen(id)` change a thread.
++- `threads.edit(commentId, body)` changes a comment and sets `editedAt`. It writes only the key
++  of that comment, so other changes at the same time stay.
++- `threads.remove(commentId)` keeps the record with an empty `body` and `deleted: true`, so the
++  replies keep their place. `threads.removeThread(threadId)` removes a thread and its comments.
++- `edit`, `remove` and `removeThread` do not check the author. Show the controls only for the
++  comments of the user, and check the thread data on the server.
+ - `threads.list()` gives `from` and `to`, the anchor now. They are null when the anchor is gone.
+ - `threads.subscribe(listener)` tells you about each change, also from peers.
+ - An open thread has the `dovetail-comment` class and a `data-thread-id` attribute. Give the
+@@ -141,9 +147,10 @@ the feature.
+ 
+ ## Activity events
+ 
+-`onActivity` gets `edited` (at most one each minute), `commented` and `restored` events of the
+-local user. Give `log.add` of an `ActivityLog` (`@dovetail-ts/notifications`), and show
+-`log.events` in `<Dovetail::ActivityFeed>`. `<Dovetail::Editor>` does not take `onActivity`.
++`onActivity` gets `edited` (at most one each minute), `commented`, `comment-edited`,
++`comment-removed`, `thread-removed` and `restored` events of the local user. Give `log.add` of an
++`ActivityLog` (`@dovetail-ts/notifications`), and show `log.events` in
++`<Dovetail::ActivityFeed>`. `<Dovetail::Editor>` does not take `onActivity`.
+ 
+ ## Offline
+ 
+diff --git a/packages/tiptap/README.md b/packages/tiptap/README.md
+index d1b15db..9fa178f 100644
+--- a/packages/tiptap/README.md
++++ b/packages/tiptap/README.md
+@@ -40,8 +40,8 @@ Make one `createDovetail` for each editor. Sync `handle` with the peers through
+ | Remote carets   | The caret and the selection of each peer, with the name and color of `user`. |
+ | Per-user undo   | `dovetail.undo()` and `dovetail.redo()` change only the edits of this user.  |
+ | Version history | `dovetail.versions`: `create`, `list`, `preview`, `restore`, `subscribe`.    |
+-| Comment threads | `dovetail.threads`: `create`, `reply`, `resolve`, `reopen`, `list`, ….       |
+-| Activity events | `onActivity` gets `edited`, `commented` and `restored` events.               |
++| Comment threads | `dovetail.threads`: `create`, `reply`, `edit`, `remove`, `resolve`, ….       |
++| Activity events | `onActivity` gets `edited`, `commented`, `restored` and comment events.      |
+ 
+ ### Version history
+ 
+@@ -60,6 +60,18 @@ Make one `createDovetail` for each editor. Sync `handle` with the peers through
+   the positions of the anchor now. They are null when the editor cannot find the anchor.
+ - `threads.reply(id, body)`, `threads.resolve(id)` and `threads.reopen(id)` change a thread.
+   Each reply has its own key in the document, so two replies at the same time both stay.
++- `threads.edit(commentId, body)` changes the body of a comment, and sets its `editedAt` date.
++  It gives the changed comment. An edit writes only the key of that comment, so a reply or an
++  edit of another comment at the same time stays. When two users change the same comment at the
++  same time, one change stays.
++- `threads.remove(commentId)` removes a comment. The record stays in the thread with an empty
++  `body` and `deleted: true`, so the replies keep their place. Show a removed comment as
++  "Comment removed". A removed comment cannot be edited.
++- `threads.removeThread(threadId)` removes a thread: it removes each comment of the thread, and
++  marks the thread as removed. `threads.list()` does not give a removed thread, and the editor
++  does not mark its anchor.
++- A remove does not erase the old body. The history of a Loro document, and the updates that a
++  server keeps, can still hold it.
+ - `threads.subscribe(listener)` tells you about each change, also the changes of peers.
+ - The editor shows each open thread with the `dovetail-comment` class and a `data-thread-id`
+   attribute. Give the class a style.
+@@ -68,6 +80,10 @@ Make one `createDovetail` for each editor. Sync `handle` with the peers through
+   author or name. If the author must be true, make the server check it: the server
+   `authorizeAwareness` hook checks the presence state, and your own server code must check the
+   thread data.
++- `edit`, `remove` and `removeThread` do not check the author. Any user of the document can
++  call them for any comment. The author check is the job of the app: show the edit and remove
++  controls only for the comments of the user, and check the changes of the thread data on the
++  server. The client cannot be trusted.
+ 
+ ### Activity events
+ 
+@@ -75,6 +91,10 @@ Each event has a `verb`, an `actor` (the user id) and a `createdAt` date, as a n
+ 
+ - `edited`: a local edit. At most one event in each minute.
+ - `commented`: a new thread or a reply, with `threadId` and `commentId`.
++- `comment-edited`: an edit of a comment, with `threadId` and `commentId`.
++- `comment-removed`: a remove of a comment, with `threadId` and `commentId`. A remove of a
++  comment that is removed already makes no event.
++- `thread-removed`: a remove of a thread, with `threadId`.
+ - `restored`: a restore of a version, with `versionId`.
+ 
+ Edits of peers do not make events. Each user sends the events of their own actions.
+diff --git a/packages/tiptap/src/index.ts b/packages/tiptap/src/index.ts
+index 4deff0f..9a7807f 100644
+--- a/packages/tiptap/src/index.ts
++++ b/packages/tiptap/src/index.ts
+@@ -27,7 +27,8 @@ export interface DovetailOptions {
+ 
+ /** An action of the local user. The fields match a `notification` (verb, actor, createdAt). */
+ export interface ActivityEvent {
+-  verb: 'edited' | 'commented' | 'restored'
++  verb:
++    'edited' | 'commented' | 'comment-edited' | 'comment-removed' | 'thread-removed' | 'restored'
+   /** The id of the user. */
+   actor: string
+   /** An ISO 8601 date-time. */
+@@ -40,9 +41,14 @@ export interface ActivityEvent {
+ export interface ThreadComment {
+   id: string
+   threadId: string
++  /** The text of the comment. It is empty when the comment is removed. */
+   body: string
+   by: string
+   createdAt: string
++  /** The ISO 8601 date-time of the last edit. Absent when nobody edited the comment. */
++  editedAt?: string
++  /** True when a user removed the comment. The record stays, so the replies keep their place. */
++  deleted?: boolean
+ }
+ 
+ /** A comment thread. `from` and `to` are the editor positions of the anchor now, or null. */
+@@ -71,6 +77,15 @@ export interface Dovetail {
+     /** Starts a thread on the selection of the editor. */
+     create(body: string): Thread
+     reply(threadId: string, body: string): ThreadComment
++    /** Changes the body of a comment, and sets `editedAt`. The app checks the author. */
++    edit(commentId: string, body: string): ThreadComment
++    /** Removes a comment: its body becomes empty and `deleted` true. The app checks the author. */
++    remove(commentId: string): void
++    /**
++     * Removes a thread and each of its comments. `list()` does not give the thread, and the
++     * editor does not mark its anchor. The app checks the author.
++     */
++    removeThread(threadId: string): void
+     resolve(threadId: string): void
+     reopen(threadId: string): void
+     /** Calls `listener` when a thread or a comment changes, here or by a peer. */
+@@ -89,22 +104,28 @@ export interface Dovetail {
+   }
+ }
+ 
+-type StoredThread = { id: string; anchor: { from: JsonValue; to: JsonValue } } & Omit<
+-  Thread,
+-  'id' | 'from' | 'to' | 'comments'
+->
++type StoredThread = {
++  id: string
++  anchor: { from: JsonValue; to: JsonValue }
++  /** True when a user removed the thread. */
++  deleted?: boolean
++} & Omit<Thread, 'id' | 'from' | 'to' | 'comments'>
+ 
+ const RESTORE = 'dovetail:restore'
+ const comments = new PluginKey<DecorationSet>('dovetailComments')
+ // shortcut: one `edited` event a minute at most; make it an option when a feed needs other rates.
+ const EDITED_INTERVAL = 60_000
+ 
+-/** Values of a shared map that have an `id`. Peers write the map, so skip other values. */
+-function records<T>(entries: [string, JsonValue][]): T[] {
++/** Entries of a shared map whose value has an `id`. Peers write the map, so skip other values. */
++function recordEntries<T>(entries: [string, JsonValue][]): [string, T][] {
+   return entries
+-    .map(([, value]) => value)
+-    .filter(value => typeof value === 'object' && value !== null && 'id' in value)
+-    .map(value => value as unknown as T)
++    .filter(([, value]) => typeof value === 'object' && value !== null && 'id' in value)
++    .map(([key, value]) => [key, value as unknown as T])
++}
++
++/** Values of a shared map that have an `id`. */
++function records<T>(entries: [string, JsonValue][]): T[] {
++  return recordEntries<T>(entries).map(([, value]) => value)
+ }
+ 
+ const byTime = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) =>
+@@ -150,7 +171,8 @@ export function createDovetail(options: DovetailOptions): Dovetail {
+     }
+     return records<StoredThread>(threads.entries())
+       .filter(thread => typeof thread.anchor === 'object' && thread.anchor !== null)
+-      .map(({ anchor, ...thread }) => ({
++      .filter(thread => thread.deleted !== true)
++      .map(({ anchor, deleted: _deleted, ...thread }) => ({
+         ...thread,
+         from: binding.resolve(state, anchor.from),
+         to: binding.resolve(state, anchor.to),
+@@ -166,11 +188,62 @@ export function createDovetail(options: DovetailOptions): Dovetail {
+     return value
+   }
+ 
++  /** The stored thread `threadId`. A removed thread is not in the document. */
++  function storedThread(threadId: string): StoredThread {
++    const stored = records<StoredThread>(maps().threads.entries()).find(t => t.id === threadId)
++    if (!stored || stored.deleted === true) {
++      throw new Error(`No thread "${threadId}" in this document.`)
++    }
++    return stored
++  }
++
+   function setResolved(threadId: string, resolved: boolean): void {
+-    const { threads } = maps()
+-    const stored = records<StoredThread>(threads.entries()).find(t => t.id === threadId)
+-    if (!stored) throw new Error(`No thread "${threadId}" in this document.`)
+-    threads.set(threadId, { ...stored, resolved })
++    maps().threads.set(threadId, { ...storedThread(threadId), resolved })
++  }
++
++  /** The key and the record of the comment `commentId`. Each comment has its own key. */
++  function storedComment(commentId: string): [string, ThreadComment] {
++    const found = recordEntries<ThreadComment>(maps().comments.entries()).find(
++      ([, stored]) => stored.id === commentId,
++    )
++    if (!found) throw new Error(`No comment "${commentId}" in this document.`)
++    return found
++  }
++
++  /** Writes the key of one comment only, so a change of another comment at the same time stays. */
++  function rewrite(key: string, value: ThreadComment): ThreadComment {
++    maps().comments.set(key, { ...value })
++    return value
++  }
++
++  function edit(commentId: string, body: string): ThreadComment {
++    const [key, stored] = storedComment(commentId)
++    if (stored.deleted === true) throw new Error(`The comment "${commentId}" is removed.`)
++    const value = rewrite(key, { ...stored, body, editedAt: at() })
++    emit('comment-edited', { threadId: value.threadId, commentId })
++    return value
++  }
++
++  /** Empties the body and sets `deleted`. False when the comment is removed already. */
++  function erase(key: string, stored: ThreadComment): boolean {
++    if (stored.deleted === true) return false
++    rewrite(key, { ...stored, body: '', deleted: true })
++    return true
++  }
++
++  function remove(commentId: string): void {
++    const [key, stored] = storedComment(commentId)
++    if (erase(key, stored)) emit('comment-removed', { threadId: stored.threadId, commentId })
++  }
++
++  function removeThread(threadId: string): void {
++    const { threads, comments } = maps()
++    const stored = storedThread(threadId)
++    for (const [key, value] of recordEntries<ThreadComment>(comments.entries())) {
++      if (value.threadId === threadId) erase(key, value)
++    }
++    threads.set(threadId, { ...stored, deleted: true })
++    emit('thread-removed', { threadId })
+   }
+ 
+   function subscribeMaps(listener: () => void): () => void {
+@@ -283,6 +356,9 @@ export function createDovetail(options: DovetailOptions): Dovetail {
+       },
+ 
+       reply: (threadId, body) => comment(threadId, body),
++      edit,
++      remove,
++      removeThread,
+       resolve: threadId => setResolved(threadId, true),
+       reopen: threadId => setResolved(threadId, false),
+       subscribe: subscribeMaps,
+diff --git a/packages/tiptap/tests/loro.test.ts b/packages/tiptap/tests/loro.test.ts
+index 651a6ca..2475016 100644
+--- a/packages/tiptap/tests/loro.test.ts
++++ b/packages/tiptap/tests/loro.test.ts
+@@ -336,6 +336,121 @@ describe('comment threads', () => {
+   })
+ })
+ 
++describe('comment edit and remove', () => {
++  /** A thread of Ann on "word", with a reply of Bob one second later. */
++  function discussion(a: Pane, b: Pane) {
++    a.editor.commands.insertContent('Fix this word please')
++    const from = find(a.editor, 'word')
++    a.editor.commands.setTextSelection({ from, to: from + 4 })
++    const thread = a.dovetail.threads.create('Which word?')
++    now += 1000
++    const reply = b.dovetail.threads.reply(thread.id, 'This one')
++    return { thread, first: thread.comments[0]!, reply }
++  }
++
++  it('edits the body of a comment, and each peer gets the body and the edit time', async () => {
++    const [a, b] = await twoPanes()
++    const { first, reply } = discussion(a, b)
++    now += 1000
++    const edited = a.dovetail.threads.edit(first.id, 'Which word here?')
++
++    expect(edited).toEqual({
++      ...first,
++      body: 'Which word here?',
++      editedAt: '2026-12-03T10:00:02.000Z',
++    })
++    expect(b.dovetail.threads.list()[0]?.comments).toEqual([edited, reply])
++  })
++
++  it('removes a comment but keeps its record, so the replies keep their place', async () => {
++    const [a, b] = await twoPanes()
++    const { first, reply } = discussion(a, b)
++    a.dovetail.threads.remove(first.id)
++
++    expect(b.dovetail.threads.list()[0]?.comments).toEqual([
++      { ...first, body: '', deleted: true },
++      reply,
++    ])
++    expect(() => b.dovetail.threads.edit(first.id, 'Back')).toThrow(
++      `The comment "${first.id}" is removed.`,
++    )
++  })
++
++  it('removes a thread and its comments, and the editors stop marking it', async () => {
++    const [a, b] = await twoPanes()
++    const { thread } = discussion(a, b)
++    await Promise.resolve()
++    expect(a.editor.view.dom.querySelector('.dovetail-comment')?.textContent).toBe('word')
++
++    b.dovetail.threads.removeThread(thread.id)
++    expect(a.dovetail.threads.list()).toEqual([])
++    const stored = a.handle.map('dovetail:comments').entries()
++    expect(stored.map(([, comment]) => comment)).toEqual([
++      expect.objectContaining({ body: '', deleted: true }),
++      expect.objectContaining({ body: '', deleted: true }),
++    ])
++    await Promise.resolve()
++    expect(a.editor.view.dom.querySelector('.dovetail-comment')).toBeNull()
++    expect(() => a.dovetail.threads.resolve(thread.id)).toThrow(
++      `No thread "${thread.id}" in this document.`,
++    )
++  })
++
++  it('refuses a comment that is not in the document', async () => {
++    const [a] = await twoPanes()
++    expect(() => a.dovetail.threads.edit('nope', 'Body')).toThrow(
++      'No comment "nope" in this document.',
++    )
++    expect(() => a.dovetail.threads.remove('nope')).toThrow('No comment "nope" in this document.')
++  })
++
++  it('keeps the edits and the reply that two offline users write at the same time', async () => {
++    const engine = loroEngine({ now: () => now })
++    const a = await pane(engine.create(), ANN)
++    a.editor.commands.insertContent('Some text')
++    a.editor.commands.setTextSelection({ from: 1, to: 5 })
++    const thread = a.dovetail.threads.create('Look')
++    const second = a.dovetail.threads.reply(thread.id, 'Second')
++    const b = await pane(engine.load(a.handle.snapshot()), BOB)
++
++    // Apart: Ann edits the first comment. Bob edits the second comment and replies.
++    a.dovetail.threads.edit(thread.comments[0]!.id, 'Look here')
++    b.dovetail.threads.edit(second.id, 'Second, edited')
++    b.dovetail.threads.reply(thread.id, 'From Bob')
++    a.handle.applyUpdate(b.handle.encodeUpdate(a.handle.encodeStateVector()), REMOTE)
++    b.handle.applyUpdate(a.handle.encodeUpdate(b.handle.encodeStateVector()), REMOTE)
++    await tick()
++
++    for (const peer of [a, b]) {
++      expect(
++        peer.dovetail.threads
++          .list()[0]
++          ?.comments.map(c => c.body)
++          .sort(),
++      ).toEqual(['From Bob', 'Look here', 'Second, edited'])
++    }
++  })
++
++  it('reports an edit and each remove as an activity event of the local user', async () => {
++    const [a, b] = await twoPanes()
++    const { thread, first, reply } = discussion(a, b)
++    a.events.splice(0)
++    a.dovetail.threads.edit(first.id, 'Edited')
++    a.dovetail.threads.remove(reply.id)
++    // A comment that is removed already does not change, and makes no event.
++    a.dovetail.threads.remove(reply.id)
++    a.dovetail.threads.removeThread(thread.id)
++
++    const at = { actor: 'u1', createdAt: '2026-12-03T10:00:01.000Z', threadId: thread.id }
++    expect(a.events).toEqual([
++      { verb: 'comment-edited', ...at, commentId: first.id },
++      { verb: 'comment-removed', ...at, commentId: reply.id },
++      { verb: 'thread-removed', ...at },
++    ])
++    expect(b.events.map(event => event.verb)).toEqual(['commented'])
++  })
++})
++
+ describe('activity events', () => {
+   it('reports local edits once per interval, comments and restores, but not remote edits', async () => {
+     const [a, b] = await twoPanes()
+diff --git a/packages/tiptap/tests/yjs.test.ts b/packages/tiptap/tests/yjs.test.ts
+index de804f0..6eb1399 100644
+--- a/packages/tiptap/tests/yjs.test.ts
++++ b/packages/tiptap/tests/yjs.test.ts
+@@ -284,6 +284,120 @@ describe('comment threads', () => {
+   })
+ })
+ 
++describe('comment edit and remove', () => {
++  /** A thread of Ann on "word", with a reply of Bob one second later. */
++  function discussion(a: Pane, b: Pane) {
++    a.editor.commands.insertContent('Fix this word please')
++    const from = find(a.editor, 'word')
++    a.editor.commands.setTextSelection({ from, to: from + 4 })
++    const thread = a.dovetail.threads.create('Which word?')
++    now += 1000
++    const reply = b.dovetail.threads.reply(thread.id, 'This one')
++    return { thread, first: thread.comments[0]!, reply }
++  }
++
++  it('edits the body of a comment, and each peer gets the body and the edit time', () => {
++    const [a, b] = twoPanes()
++    const { first, reply } = discussion(a, b)
++    now += 1000
++    const edited = a.dovetail.threads.edit(first.id, 'Which word here?')
++
++    expect(edited).toEqual({
++      ...first,
++      body: 'Which word here?',
++      editedAt: '2026-12-03T10:00:02.000Z',
++    })
++    expect(b.dovetail.threads.list()[0]?.comments).toEqual([edited, reply])
++  })
++
++  it('removes a comment but keeps its record, so the replies keep their place', () => {
++    const [a, b] = twoPanes()
++    const { first, reply } = discussion(a, b)
++    a.dovetail.threads.remove(first.id)
++
++    expect(b.dovetail.threads.list()[0]?.comments).toEqual([
++      { ...first, body: '', deleted: true },
++      reply,
++    ])
++    expect(() => b.dovetail.threads.edit(first.id, 'Back')).toThrow(
++      `The comment "${first.id}" is removed.`,
++    )
++  })
++
++  it('removes a thread and its comments, and the editors stop marking it', async () => {
++    const [a, b] = twoPanes()
++    const { thread } = discussion(a, b)
++    await Promise.resolve()
++    expect(a.editor.view.dom.querySelector('.dovetail-comment')?.textContent).toBe('word')
++
++    b.dovetail.threads.removeThread(thread.id)
++    expect(a.dovetail.threads.list()).toEqual([])
++    const stored = a.handle.map('dovetail:comments').entries()
++    expect(stored.map(([, comment]) => comment)).toEqual([
++      expect.objectContaining({ body: '', deleted: true }),
++      expect.objectContaining({ body: '', deleted: true }),
++    ])
++    await Promise.resolve()
++    expect(a.editor.view.dom.querySelector('.dovetail-comment')).toBeNull()
++    expect(() => a.dovetail.threads.resolve(thread.id)).toThrow(
++      `No thread "${thread.id}" in this document.`,
++    )
++  })
++
++  it('refuses a comment that is not in the document', () => {
++    const [a] = twoPanes()
++    expect(() => a.dovetail.threads.edit('nope', 'Body')).toThrow(
++      'No comment "nope" in this document.',
++    )
++    expect(() => a.dovetail.threads.remove('nope')).toThrow('No comment "nope" in this document.')
++  })
++
++  it('keeps the edits and the reply that two offline users write at the same time', () => {
++    const engine = yjsEngine({ now: () => now })
++    const a = pane(engine.create(), ANN)
++    a.editor.commands.insertContent('Some text')
++    a.editor.commands.setTextSelection({ from: 1, to: 5 })
++    const thread = a.dovetail.threads.create('Look')
++    const second = a.dovetail.threads.reply(thread.id, 'Second')
++    const b = pane(engine.load(a.handle.snapshot()), BOB)
++
++    // Apart: Ann edits the first comment. Bob edits the second comment and replies.
++    a.dovetail.threads.edit(thread.comments[0]!.id, 'Look here')
++    b.dovetail.threads.edit(second.id, 'Second, edited')
++    b.dovetail.threads.reply(thread.id, 'From Bob')
++    a.handle.applyUpdate(b.handle.encodeUpdate(a.handle.encodeStateVector()), REMOTE)
++    b.handle.applyUpdate(a.handle.encodeUpdate(b.handle.encodeStateVector()), REMOTE)
++
++    for (const peer of [a, b]) {
++      expect(
++        peer.dovetail.threads
++          .list()[0]
++          ?.comments.map(c => c.body)
++          .sort(),
++      ).toEqual(['From Bob', 'Look here', 'Second, edited'])
++    }
++  })
++
++  it('reports an edit and each remove as an activity event of the local user', () => {
++    const [a, b] = twoPanes()
++    const { thread, first, reply } = discussion(a, b)
++    a.events.splice(0)
++    a.dovetail.threads.edit(first.id, 'Edited')
++    a.dovetail.threads.remove(reply.id)
++    // A comment that is removed already does not change, and makes no event.
++    a.dovetail.threads.remove(reply.id)
++    a.dovetail.threads.removeThread(thread.id)
++
++    const at = { actor: 'u1', createdAt: '2026-12-03T10:00:01.000Z', threadId: thread.id }
++    expect(a.events).toEqual([
++      { verb: 'comment-edited', ...at, commentId: first.id },
++      { verb: 'comment-removed', ...at, commentId: reply.id },
++      { verb: 'thread-removed', ...at },
++    ])
++    expect(b.events.map(event => event.verb)).toEqual(['commented'])
++  })
++})
++
+ describe('activity events', () => {
+   it('reports local edits once per interval, comments and restores, but not remote edits', () => {
+     const [a, b] = twoPanes()
+-- 
+2.43.0
+

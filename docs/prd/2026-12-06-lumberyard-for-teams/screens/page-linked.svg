@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" font-family="Inter, Helvetica, Arial, sans-serif">
+  <rect width="1280" height="720" fill="#ffffff"/>
+  <rect width="1280" height="56" fill="#0b0d17"/>
+  <rect x="16" y="14" width="28" height="28" rx="6" fill="#e2762b"/>
+  <text x="52" y="34" font-size="17" font-weight="700" fill="#fff">Lumberyard</text>
+  <text x="172" y="34" font-size="14" fill="#fff">acme-labs ▾</text>
+  <rect x="560" y="15" width="300" height="26" rx="13" fill="#fff4e0"/>
+  <circle cx="576" cy="28" r="5" fill="#b45309"/>
+  <text x="588" y="33" font-size="13" fill="#5c3a06">Offline: 2 changes wait to send</text>
+  <rect x="0" y="56" width="1280" height="34" fill="#fff8eb"/>
+  <text x="16" y="78" font-size="13" fill="#5c3a06">You are offline. This is the copy of 2026-12-06 14:02. Your comments send when the network comes back.</text>
+  <text x="16" y="116" font-size="13" fill="#666">Pages / billing-api / Invoice export</text>
+  <text x="16" y="142" font-size="20" font-weight="700" fill="#111">Invoice export</text>
+  <text x="16" y="166" font-size="12" fill="#555">PRD · Approved · Bo Lund · claude.ai record ↗ · Local file ↗</text>
+  <rect x="0" y="182" width="900" height="538" fill="#fff"/>
+  <text x="16" y="222" font-size="24" font-weight="700" fill="#111">Summary</text>
+  <text x="16" y="254" font-size="15" fill="#222">An invoice export runs as a job on the queue, so a large export does not time out.</text>
+  <rect x="16" y="268" width="320" height="22" fill="#fde7c8"/>
+  <text x="16" y="284" font-size="15" fill="#222">The flag billing.export_jobs turns it on.</text>
+  <text x="16" y="330" font-size="24" font-weight="700" fill="#111">Rollout</text>
+  <text x="16" y="362" font-size="15" fill="#222">Deploy the worker first. Then turn on the flag for staff.</text>
+  <rect x="900" y="90" width="380" height="630" fill="#f4f4f6"/>
+  <text x="916" y="124" font-size="15" font-weight="700" fill="#111">Linked</text>
+  <text x="916" y="156" font-size="13" font-weight="700" fill="#444">Kiln</text>
+  <text x="916" y="180" font-size="13" fill="#8a5a2b">#212 Export worker · 2 of 3 in stack ↗</text>
+  <text x="916" y="202" font-size="13" fill="#8a5a2b">#215 Changes this page ↗</text>
+  <text x="916" y="236" font-size="13" font-weight="700" fill="#444">Benchdog</text>
+  <text x="916" y="260" font-size="13" fill="#8a5a2b">billing.export_jobs · on for staff ↗</text>
+  <text x="916" y="300" font-size="15" font-weight="700" fill="#111">Comments</text>
+  <rect x="916" y="314" width="348" height="104" rx="8" fill="#fff" stroke="#ddd"/>
+  <text x="930" y="338" font-size="12" fill="#b45309">Waits to send</text>
+  <text x="930" y="362" font-size="13" fill="#222">"The flag billing.export_jobs turns it on."</text>
+  <text x="930" y="388" font-size="13" fill="#222">Who turns it on for the first team?</text>
+</svg>
