@@ -40,7 +40,7 @@ import { GitHubApp } from './github-app.ts'
 import { Memberships } from './memberships.ts'
 import { TenantIndexer } from './tenant-index.ts'
 import { THREAD_STATES } from './types.ts'
-import { PgBus } from './bus.ts'
+import { PgBus, dovetailBus } from './bus.ts'
 import type { Bus } from './bus.ts'
 import type { KbUser, ThreadState } from './types.ts'
 
@@ -285,6 +285,9 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     handleWrite: write => hub.handleWrite(write),
     docs: hub.docs(),
     notifications: new SqlNotificationStore(db),
+    // The rooms work over each instance: the feed, the doc updates and the awareness go on the
+    // bus (ADR-0007). A client that connects again to another instance loads its rooms again.
+    ...(bus ? { bus: dovetailBus(bus) } : {}),
     mergeUpdates: updates => Y.mergeUpdates(updates),
     // Only a note has a doc: `body` in `<org>/doc:<uuid>`. An update must be a Yjs update.
     validateUpdate: (update, context) => {

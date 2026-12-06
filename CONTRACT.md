@@ -452,9 +452,10 @@ The cron jobs do the work of the timers. On Vercel, set the timers to `0`.
 The `pulls` job checks the tenants that the instance has loaded. Only the configured tenant
 publishes today, and each instance loads it at the start.
 
-The Dovetail rooms are in the memory of each instance. Until the bus of Dovetail is on npm
-(Dovetail ADR 0027), two people in one room on two instances do not see the live changes of each
-other. They see the changes when they load the page again.
+The Dovetail server sends the changes of its rooms on the bus too (Dovetail 1.1, its ADR 0027):
+the feed, the doc updates and the presence. Thus two people in one room on two instances see the
+live changes of each other. A client that connects again to another instance gets `reset: true`
+at its join, and loads its rooms again.
 
 ## Publish a note
 

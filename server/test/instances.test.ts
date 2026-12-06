@@ -5,15 +5,17 @@ import { randomUUID } from 'node:crypto'
 import { after, before, describe, it } from 'node:test'
 import type { Kb } from '../src/app.ts'
 import { createKb } from '../src/app.ts'
+import { WebSocket } from 'ws'
 import { PgBus } from '../src/bus.ts'
 import type { Db } from '../src/db.ts'
 import type { KbIndex } from '../src/index-source.ts'
+import { fixtureRepo, seed, sessionCookie } from '../src/load.ts'
 import { signatureOf } from '../src/webhook.ts'
 import { APP_KEY, FakeAppGitHub } from './fake-github-app.ts'
 import { testDb } from './helpers.ts'
-import { WEBHOOK_SECRET, sessionOf, testKb } from './kb.ts'
+import { SECRET, WEBHOOK_SECRET, sessionOf, testKb } from './kb.ts'
 import { pageHtml } from './skillsaw-pages.ts'
-import { ANA } from './world.ts'
+import { ANA, FIXTURES } from './world.ts'
 
 const ORIGIN = 'http://kb.test'
 const ENV = {
@@ -123,5 +125,86 @@ describe('two instances on one bus', () => {
     await b.close()
     await busA.close()
     await busB.close()
+  })
+})
+
+/** A protocol client on the WebSocket of an instance. It keeps each message in a list. */
+async function roomClient(url: string, cookie: string) {
+  const response = await fetch(`${url}/api/token`, { headers: { cookie } })
+  const { token } = (await response.json()) as { token: string }
+  const ws = new WebSocket(`${url.replace(/^http/, 'ws')}/dovetail/ws`, {
+    headers: { origin: url },
+  })
+  const got: { type: string; ref?: string; room?: string; ops?: unknown[] }[] = []
+  ws.on('message', data => got.push(JSON.parse(String(data))))
+  await new Promise((done, failed) => {
+    ws.once('open', done)
+    ws.once('error', failed)
+  })
+  const send = (message: object) => ws.send(JSON.stringify(message))
+  /** Waits for the first message that `match` takes, or fails after 2 seconds. */
+  const next = async (match: (m: (typeof got)[number]) => boolean) => {
+    for (let i = 0; i < 200 && !got.some(match); i++) await new Promise(r => setTimeout(r, 10))
+    const found = got.find(match)
+    assert.ok(found, `in time: ${JSON.stringify(got)}`)
+    return found
+  }
+  send({ type: 'hello', versions: [1], token })
+  await next(m => m.type === 'welcome')
+  return { ws, send, next }
+}
+
+describe('the Dovetail rooms on two instances', () => {
+  it('send a change of a room on one instance to the members on the other instance', async t => {
+    const busA = await PgBus.open({ db, onError: e => assert.fail(String(e)) })
+    const busB = await PgBus.open({ db, onError: e => assert.fail(String(e)) })
+    const noGitHub = async (input: RequestInfo | URL) => {
+      throw new Error(`no request to GitHub: ${String(input)}`)
+    }
+    const { kb: a, config, errors } = await testKb(db, ENV, { fetch: noGitHub, bus: busA })
+    const b = await createKb({
+      config,
+      db,
+      fetch: noGitHub,
+      bus: busB,
+      log: () => {},
+      onError: e => void errors.push(e),
+    })
+    t.after(async () => {
+      await a.close()
+      await b.close()
+      await busA.close()
+      await busB.close()
+    })
+    const made = await seed(db, {
+      prefix: 'two',
+      tenants: 1,
+      people: 2,
+      files: await fixtureRepo(FIXTURES),
+    })
+    const [tenant] = made.tenants
+    assert.ok(tenant)
+    const room = `${tenant.slug}/page:${made.pages[0]}`
+    const onA = await roomClient(
+      (await a.listen(0, '127.0.0.1')).url,
+      sessionCookie(SECRET, tenant.people[0]!.id),
+    )
+    const onB = await roomClient(
+      (await b.listen(0, '127.0.0.1')).url,
+      sessionCookie(SECRET, tenant.people[1]!.id),
+    )
+    for (const c of [onA, onB]) {
+      c.send({ type: 'join', id: 'j', room })
+      await c.next(m => m.ref === 'j')
+    }
+    a.dovetail.publish(room, {
+      data: { type: 'comment', id: randomUUID(), attributes: { body: 'From instance A' } },
+    })
+    const feed = await onB.next(m => m.type === 'feed')
+    assert.equal(feed.room, room)
+    assert.match(JSON.stringify(feed.ops), /From instance A/)
+    onA.ws.close()
+    onB.ws.close()
+    assert.deepEqual(errors, [])
   })
 })
