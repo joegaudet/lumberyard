@@ -18,6 +18,28 @@ export const GROUPS: GroupRegistry = {
   'signed-in': actor => actor.id !== '',
 }
 
+/** The flag of the rollout of WI-5: the accounts that can install the Lumberyard GitHub App. */
+export const INSTALLS_FLAG = 'lumberyard.installs'
+
+/** An account of GitHub, as the flag `lumberyard.installs` sees it. */
+export interface InstallAccount {
+  /** The login in lower case. It is the id of the actor, so `gates.actors` lists these. */
+  id: string
+  login: string
+  type: string
+}
+
+/**
+ * True when the account can install the GitHub App. With no flag `lumberyard.installs` in the
+ * set, each account can. With the flag, only an account that the flag gives `true`: for example
+ * one in `gates.actors`. A flag that is off lets no new account install.
+ */
+export function mayInstall(set: FlagSet, account: InstallAccount): boolean {
+  if (!(INSTALLS_FLAG in set.flags)) return true
+  const actor: Actor = { id: account.id, attributes: { login: account.login, type: account.type } }
+  return evaluate<Json>(set, INSTALLS_FLAG, { actor }, false, { groups: GROUPS }).value === true
+}
+
 export function parseFlagSet(value: unknown): FlagSet {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
     throw new Error('KB_FLAGS is not a Benchdog flag set')

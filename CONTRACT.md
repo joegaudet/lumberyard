@@ -186,7 +186,14 @@ with missing fields gets 422, and the server forgets its id, so GitHub can send 
 | `push`                      |                                                 | A push to the default branch of a repo of an installed tenant: `{ "status": "indexing" }`, and the server reads the repo. Another branch or repo: `ignored`. |
 | `ping`                      |                                                 | `{ "status": "pong" }`.                                                                                                                                      |
 
-Each other event gets `{ "status": "ignored" }`. The app subscribes to the `Push` and
+Each other event gets `{ "status": "ignored" }`.
+
+The flag `lumberyard.installs` (PRD WI-5) lets only the accounts of a list install. Its actor id
+is the login of the account in lower case, so `gates.actors` lists the logins. An event of an
+account that the flag does not let install makes no tenant, and gets `{ "status": "refused" }`.
+An account with a tenant can always install again. So when you turn the flag off, no new account
+can install, and the existing tenants stay. With no flag `lumberyard.installs` in `KB_FLAGS`, each
+account can install. The app subscribes to the `Push` and
 `Repository` events. It has the repository permissions Contents (read) and Metadata (read), and
 the organization permission Members (read). The roles need Members: the server reads the
 membership of a person in the organization.

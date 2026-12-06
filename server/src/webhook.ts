@@ -9,6 +9,7 @@ import type { Repos } from './repos.ts'
 import type { TenantHub } from './tenant-hub.ts'
 import { SLUG, slugOf } from './tenants.ts'
 import type { Install, Tenant, TenantRepo, TenantStore } from './tenants.ts'
+import type { InstallAccount } from './flags.ts'
 import type { KbUser } from './types.ts'
 
 /** The days that the data of an uninstalled tenant stays, so a new install can take it back. */
@@ -36,6 +37,11 @@ export interface WebhookOptions {
   users: Repos
   /** The indexer of the installed tenants (WI-4). Null with no GitHub App. */
   indexer?: { refresh(tenant: Tenant, repoIds?: number[]): Promise<void> } | null
+  /**
+   * The flag `lumberyard.installs` (PRD WI-5): true when a new account can install. An account
+   * with a tenant can always install again. No function: each account can install.
+   */
+  mayInstall?: (account: InstallAccount) => boolean
   log: (message: string) => void
   onError: (error: unknown) => void
 }
@@ -156,10 +162,30 @@ export class GitHubWebhook {
   }
 
   /** The tenant of an install: it makes the tenant when the server has none. */
-  async #tenant(install: Install): Promise<Tenant> {
+  /** The tenant of an install. It makes the tenant, unless the flag refuses the account (null). */
+  async #tenant(install: Install): Promise<Tenant | null> {
     const known = await this.#o.store.byInstallation(install.installationId)
     if (known && known.state !== 'uninstalled') return known
+    if (!(await this.#mayInstall(install))) return null
     return this.#o.store.upsertInstalled(install)
+  }
+
+  /**
+   * The flag `lumberyard.installs`: true when the account can install. An account with a tenant
+   * can always install again, so the existing tenants stay when the flag is off.
+   */
+  async #mayInstall(install: Install): Promise<boolean> {
+    const { mayInstall, store, log } = this.#o
+    if (!mayInstall) return true
+    if (await store.hasAccount(install.accountId, slugOf(install.account))) return true
+    const account = {
+      id: install.account.toLowerCase(),
+      login: install.account,
+      type: install.accountType,
+    }
+    if (mayInstall(account)) return true
+    log(`The flag lumberyard.installs does not let ${install.account} install: no tenant.`)
+    return false
   }
 
   async #installation(payload: Json): Promise<string> {
@@ -167,6 +193,7 @@ export class GitHubWebhook {
     const install = installOf(payload['installation'], undefined)
     const action = payload['action']
     if (action === 'created') {
+      if (!(await this.#mayInstall(install))) return 'refused'
       const tenant = await store.upsertInstalled(install)
       const repos = reposOf(payload['repositories'])
       await store.setRepos(tenant.id, repos)
@@ -207,6 +234,7 @@ export class GitHubWebhook {
   async #installationRepositories(payload: Json): Promise<string> {
     const { store, hub } = this.#o
     const tenant = await this.#tenant(installOf(payload['installation'], undefined))
+    if (!tenant) return 'refused'
     const added = reposOf(payload['repositories_added'])
     await store.addRepos(tenant.id, added)
     await store.removeRepoIds(

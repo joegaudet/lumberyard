@@ -340,3 +340,51 @@ describe('the account of an install', () => {
     assert.equal(await statusOf('/api/index'), 200, 'the configured tenant stays')
   })
 })
+
+describe('the flag lumberyard.installs (the rollout of WI-5)', () => {
+  /** A new server on the same tables, whose flag set has `lumberyard.installs` with `gates`. */
+  async function withFlag(gates: object, enabled = true) {
+    const flag = { key: 'lumberyard.installs', enabled, gates }
+    await kb.close()
+    kb = await createKb({
+      config: { ...config, flags: JSON.stringify({ flags: { 'lumberyard.installs': flag } }) },
+      db,
+      log: () => {},
+    })
+  }
+
+  it('makes the tenant of a listed account only', async () => {
+    await withFlag({ actors: ['other-org'] })
+    assert.equal((await deliver('installation', created())).status, 'refused')
+    assert.equal(await kb.tenants.store.byInstallation(INSTALLATION.id), null)
+    assert.equal(await statusOf('/api/orgs/acme-labs/index', DANA), 404)
+    // A later event of the refused install changes nothing.
+    const added = await deliver('installation_repositories', {
+      action: 'added',
+      installation: INSTALLATION,
+      repositories_added: [GEARS],
+    })
+    assert.equal(added.status, 'refused')
+    assert.equal(await kb.tenants.store.byInstallation(INSTALLATION.id), null)
+
+    await withFlag({ actors: ['other-org', 'acme-labs'] })
+    assert.equal((await deliver('installation', created())).status, 'installed')
+    assert.equal((await kb.tenants.store.byInstallation(INSTALLATION.id))?.slug, 'acme-labs')
+  })
+
+  it('keeps the existing tenants when the flag is off: an uninstalled one comes back', async () => {
+    assert.equal((await deliver('installation', created())).status, 'installed')
+    await deliver('installation', { action: 'deleted', installation: INSTALLATION })
+    await withFlag({ boolean: true }, false)
+    const again = { id: 502, account: ACCOUNT }
+    assert.equal((await deliver('installation', created([WIDGETS], again))).status, 'installed')
+    assert.equal((await kb.tenants.store.bySlug('acme-labs'))?.state, 'active')
+    const other = { id: 503, account: { id: 9300, login: 'Gizmo-Co', type: 'Organization' } }
+    assert.equal((await deliver('installation', created([], other))).status, 'refused')
+  })
+
+  it('lets each account install when the flag set has no such flag', async () => {
+    ;({ kb } = await testKb(db, { KB_FLAGS: JSON.stringify({ flags: {} }) }))
+    assert.equal((await deliver('installation', created())).status, 'installed')
+  })
+})

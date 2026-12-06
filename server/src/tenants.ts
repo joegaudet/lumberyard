@@ -138,6 +138,18 @@ export class TenantStore {
     return rows[0] ? tenantOf(rows[0]) : null
   }
 
+  /**
+   * True when the account has a tenant: an installed one (in each state), or the configured
+   * tenant with its slug.
+   */
+  async hasAccount(accountId: number, slug: string): Promise<boolean> {
+    const { rows } = await this.#db.query(
+      `select id from tenants where account_id = $1 or (slug = $2 and kind = 'configured')`,
+      [accountId, slug],
+    )
+    return rows.length > 0
+  }
+
   async byInstallation(installationId: number): Promise<Tenant | null> {
     const { rows } = await this.#db.query<TenantRow>(
       `select ${COLUMNS} from tenants where installation_id = $1`,

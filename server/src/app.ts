@@ -19,7 +19,7 @@ import { Auth, Signer, isUuid } from './auth.ts'
 import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { noteDocument, notesDocument, threadsDocument } from './documents.ts'
-import { flagsFor, loadFlagSet } from './flags.ts'
+import { flagsFor, loadFlagSet, mayInstall } from './flags.ts'
 import { GitHub } from './github.ts'
 import { IndexSource, PageError } from './index-source.ts'
 import { JSON_API, apiError, isObject, userResource } from './jsonapi.ts'
@@ -372,6 +372,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
         return read
       },
     },
+    mayInstall: account => mayInstall(flagSet, account),
     log,
     onError,
   })
