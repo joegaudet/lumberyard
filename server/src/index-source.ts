@@ -1,0 +1,249 @@
+// The index of the knowledge base (`index.json`, CONTRACT.md "The index") and the HTML of its
+// pages. `KB_INDEX` is a path or a URL. A page URL is absolute (http or https), or relative to
+// `index.json` in a local build.
+import { createHash } from 'node:crypto'
+import { readFile, realpath } from 'node:fs/promises'
+import { dirname, extname, resolve, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+export interface IndexSection {
+  id: string
+  title: string
+}
+
+export interface IndexPage {
+  id: string
+  project: string
+  key: string
+  kind: string
+  title: string
+  status: string
+  state: string
+  owner: string
+  summary: string
+  date: string
+  url: string
+  parent: string | null
+  group: string
+  sections: IndexSection[]
+  sha256: string
+  changes: { date: string; author: string; change: string }[]
+}
+
+export interface IndexProject {
+  slug: string
+  repo: string
+  name: string
+  docs: string
+  pagesUrl: string
+  kb: string
+  problem: string
+  groups: { id: string; title: string; summary: string; pages: string[] }[]
+}
+
+export interface KbIndex {
+  version: 1
+  name: string
+  url: string | null
+  changed: string
+  projects: IndexProject[]
+  pages: IndexPage[]
+}
+
+/** A page that the server cannot give: 404 (no such page) or 502 (the source failed). */
+export class PageError extends Error {
+  readonly status: 404 | 502
+  constructor(status: 404 | 502, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+const HTTP = /^https?:\/\//i
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const MAX_PAGE_BYTES = 10 * 1024 * 1024
+const MAX_REDIRECTS = 3
+
+/** Checks the parts of `index.json` that the server uses. Throws with the first problem. */
+export function checkIndex(value: unknown): KbIndex {
+  if (!isRecord(value)) throw new Error('index.json is not an object')
+  if (value['version'] !== 1) throw new Error(`index.json has version ${String(value['version'])}, not 1`)
+  const { projects, pages } = value
+  if (!Array.isArray(projects) || !Array.isArray(pages)) throw new Error('index.json has no projects or pages')
+  for (const [i, p] of projects.entries()) {
+    if (!isRecord(p) || typeof p['slug'] !== 'string' || typeof p['repo'] !== 'string')
+      throw new Error(`index.json: projects[${i}] has no slug or repo`)
+  }
+  for (const [i, p] of pages.entries()) {
+    if (!isRecord(p) || typeof p['id'] !== 'string' || typeof p['url'] !== 'string' || typeof p['sha256'] !== 'string')
+      throw new Error(`index.json: pages[${i}] has no id, url or sha256`)
+    if (!Array.isArray(p['sections'])) throw new Error(`index.json: pages[${i}] has no sections`)
+  }
+  return value as unknown as KbIndex
+}
+
+export interface IndexSourceOptions {
+  /** `KB_INDEX`: a path or an http(s) URL. */
+  location: string
+  /** The folder that each local page must be in. Default: the folder of `index.json`. */
+  pagesRoot?: string | null
+  fetch?: typeof fetch
+  /** The count of pages that the cache keeps. Default 200. */
+  cacheSize?: number
+}
+
+/** The loaded index, and the HTML of its pages, cached by sha256. */
+export class IndexSource {
+  readonly location: string
+  readonly #remote: boolean
+  readonly #pagesRoot: string | null
+  readonly #fetch: typeof fetch
+  readonly #cacheSize: number
+  readonly #cache = new Map<string, string>()
+  #index: KbIndex | null = null
+  #pages = new Map<string, IndexPage>()
+  #hosts = new Set<string>()
+
+  constructor(options: IndexSourceOptions) {
+    this.#remote = HTTP.test(options.location)
+    this.location = this.#remote ? options.location : resolve(options.location)
+    this.#pagesRoot = options.pagesRoot ? resolve(options.pagesRoot) : null
+    this.#fetch = options.fetch ?? fetch
+    this.#cacheSize = options.cacheSize ?? 200
+  }
+
+  get index(): KbIndex {
+    if (!this.#index) throw new Error('The index is not loaded yet.')
+    return this.#index
+  }
+
+  get loaded(): boolean {
+    return this.#index !== null
+  }
+
+  page(id: string): IndexPage | undefined {
+    return this.#pages.get(id)
+  }
+
+  project(slug: string): IndexProject | undefined {
+    return this.#index?.projects.find(p => p.slug === slug)
+  }
+
+  /** The hosts that the page route can fetch from: the hosts of the URLs of the index. */
+  get hosts(): ReadonlySet<string> {
+    return this.#hosts
+  }
+
+  /**
+   * Loads the index again. Gives the ids of the pages whose sha256 changed (none at the first
+   * load). On an error, the old index stays.
+   */
+  async load(): Promise<string[]> {
+    const text = this.#remote ? await this.#fetchIndex() : await readFile(this.location, 'utf8')
+    const index = checkIndex(JSON.parse(text))
+    const old = this.#pages
+    const pages = new Map(index.pages.map(p => [p.id, p]))
+    const changed = [...pages.values()]
+      .filter(p => old.has(p.id) && old.get(p.id)?.sha256 !== p.sha256)
+      .map(p => p.id)
+    this.#index = index
+    this.#pages = pages
+    this.#hosts = hostsOf(index, this.#remote ? this.location : null)
+    return changed
+  }
+
+  async #fetchIndex(): Promise<string> {
+    const response = await this.#fetch(this.location, { headers: { accept: 'application/json' } })
+    if (!response.ok) throw new Error(`GET ${this.location}: ${response.status}`)
+    return response.text()
+  }
+
+  /** The HTML of a page and the sha256 of the index for it. Throws a PageError. */
+  async html(id: string): Promise<{ html: string; sha256: string }> {
+    const page = this.#pages.get(id)
+    if (!page) throw new PageError(404, `No page ${id} in the index.`)
+    const cached = page.sha256 ? this.#cache.get(page.sha256) : undefined
+    if (cached !== undefined) {
+      // Keep the newest use at the end of the map, so the oldest goes first.
+      this.#cache.delete(page.sha256)
+      this.#cache.set(page.sha256, cached)
+      return { html: cached, sha256: page.sha256 }
+    }
+    const bytes = await this.#read(page)
+    const html = new TextDecoder().decode(bytes)
+    const sha256 = page.sha256 || createHash('sha256').update(bytes).digest('hex')
+    if (page.sha256) {
+      this.#cache.set(page.sha256, html)
+      while (this.#cache.size > this.#cacheSize) {
+        const oldest = this.#cache.keys().next().value
+        if (oldest === undefined) break
+        this.#cache.delete(oldest)
+      }
+    }
+    return { html, sha256 }
+  }
+
+  async #read(page: IndexPage): Promise<Uint8Array> {
+    if (HTTP.test(page.url)) return this.#get(new URL(page.url))
+    if (this.#remote) return this.#get(new URL(page.url, this.location))
+    return this.#readFile(page)
+  }
+
+  /** GET an allowed URL. A redirect goes only to an allowed host too. */
+  async #get(url: URL): Promise<Uint8Array> {
+    let at = url
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      if (!/^https?:$/.test(at.protocol) || !this.#hosts.has(at.host))
+        throw new PageError(502, `The host of ${at.href} is not in the index.`)
+      const response = await this.#fetch(at, { redirect: 'manual', headers: { accept: 'text/html' } })
+      const location = response.headers.get('location')
+      if (response.status >= 300 && response.status < 400 && location) {
+        at = new URL(location, at)
+        continue
+      }
+      if (!response.ok) throw new PageError(502, `GET ${at.href}: ${response.status}`)
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      if (bytes.length > MAX_PAGE_BYTES) throw new PageError(502, `${at.href} is too large.`)
+      return bytes
+    }
+    throw new PageError(502, `Too many redirects from ${url.href}.`)
+  }
+
+  /** Reads a local page: an HTML file in the pages root, with no way out of it. */
+  async #readFile(page: IndexPage): Promise<Uint8Array> {
+    const base = dirname(this.location)
+    const root = await realpath(this.#pagesRoot ?? base).catch(() => null)
+    let file: string
+    try {
+      file = fileURLToPath(new URL(page.url, pathToFileURL(base + sep)))
+    } catch {
+      throw new PageError(502, `The URL of ${page.id} is not a path.`)
+    }
+    const real = await realpath(file).catch(() => null)
+    if (!root || !real) throw new PageError(502, `No file for ${page.id}.`)
+    if (!real.startsWith(root + sep)) throw new PageError(502, `The file of ${page.id} is not in the pages folder.`)
+    if (!['.html', '.htm'].includes(extname(real).toLowerCase()))
+      throw new PageError(502, `The file of ${page.id} is not an HTML file.`)
+    return new Uint8Array(await readFile(real))
+  }
+}
+
+/** The hosts of each absolute http(s) URL of the index, and of the index itself. */
+export function hostsOf(index: KbIndex, indexUrl: string | null): Set<string> {
+  const urls = [
+    indexUrl,
+    index.url,
+    ...index.projects.flatMap(p => [p.docs, p.pagesUrl, p.kb]),
+    ...index.pages.map(p => p.url),
+  ]
+  const hosts = new Set<string>()
+  for (const url of urls) {
+    if (!url || !HTTP.test(url)) continue
+    try {
+      hosts.add(new URL(url).host)
+    } catch {
+      // Not a URL: no host.
+    }
+  }
+  return hosts
+}

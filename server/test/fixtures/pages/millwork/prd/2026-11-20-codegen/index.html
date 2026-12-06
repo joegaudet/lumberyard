@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Codegen from one contract</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="prd:version" content="1">
+<!-- skillsaw:style --><style>body { font-family: system-ui, sans-serif; }</style><!-- /skillsaw:style -->
+
+<div class="shell">
+<nav class="toc" aria-label="Contents"></nav>
+<main class="sheet">
+
+<header>
+  <div class="overline">Product requirements</div>
+  <h1>Codegen from one contract</h1>
+  <p class="lead">Millwork makes the models, the serializers and the API client from one OpenAPI contract, so the three never drift.</p>
+  <dl class="meta">
+    <div><dt>Status</dt><dd data-meta="status" data-status="draft"><span class="tag">Draft</span></dd></div>
+    <div><dt>Owner</dt><dd data-meta="owner">Bo Lund</dd></div>
+    <div><dt>Created</dt><dd data-meta="created"><time>2026-11-20</time></dd></div>
+    <div><dt>Updated</dt><dd data-meta="updated"><time>2026-11-22</time></dd></div>
+    <div><dt>One-pager</dt><dd data-meta="one-pager">None</dd></div>
+    <div><dt>Related</dt><dd data-meta="related">None</dd></div>
+  </dl>
+</header>
+
+<section id="summary">
+  <h2>Summary</h2>
+  <p>Today each app writes its models, its serializers and its API client by hand. The three
+  drift: a field that the API adds does not get to the model for weeks. This PRD makes one
+  contract the source of the three. It has six requirements. The part with the most risk is the
+  change of the serializers.</p>
+</section>
+
+<section id="problem">
+  <h2>Problem and context</h2>
+  <p>A field that the API adds does not get to the model. Support saw 14 tickets in October that
+  came from a drift between the contract and the model.</p>
+  <figure class="uml" id="fig-current-flow" data-title="Today">
+    <script type="text/x-mermaid">
+      flowchart LR
+        A[Contract] --> B[Model]
+    </script>
+  </figure>
+</section>
+
+<section id="goals">
+  <h2>Goals and non-goals</h2>
+  <h3 id="goals-in">Goals</h3>
+  <ul><li>No drift between the contract and the model, measured by the contract check in CI.</li></ul>
+  <h3 id="goals-out">Non-goals</h3>
+  <ul><li>A new API style. The contract stays JSON:API.</li></ul>
+</section>
+
+<section id="requirements">
+  <h2>Requirements</h2>
+  <ol class="reqs">
+    <li id="FR-1">The codegen writes a model for each resource of the contract.</li>
+    <li id="FR-2">The codegen writes a serializer for each resource of the contract.</li>
+  </ol>
+</section>
+
+<section id="changelog">
+  <h2>Changelog</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td class="num">2026-11-20</td><td>Bo Lund</td><td>First version.</td></tr>
+      <tr><td class="num">2026-11-22</td><td>Bo Lund</td><td>Added the requirements.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<p class="foot">The <code>prd</code> skill of skillsaw wrote this page. The HTML in this file is the source of truth.</p>
+</main>
+</div>
+<!-- skillsaw:script --><script>document.documentElement.dataset.ready = '1'</script><!-- /skillsaw:script -->
