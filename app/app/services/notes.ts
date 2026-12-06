@@ -81,6 +81,15 @@ export default class NotesService extends Service {
   }
 
   /**
+   * Starts the publish of a note (`POST /api/documents/<id>/publish`). The server answers 202 with
+   * the note in the state `pending`, then sends each change of the state in the rooms.
+   */
+  async publish(id: string): Promise<void> {
+    const document = await this.api.post<JsonApiDocument>(`/api/documents/${encodeURIComponent(id)}/publish`)
+    if (document) this.#receive(document)
+  }
+
+  /**
    * Tells the server about a comment on the text of a note (a Dovetail thread in the Yjs
    * document, which the server cannot read). The server sends the notifications from it.
    */

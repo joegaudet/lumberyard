@@ -22,6 +22,7 @@ import type { CommentEventKind } from 'kb/services/notes'
 import type SessionService from 'kb/services/session'
 import NoteForm from './note-form.gts'
 import NoteThreads from './note-threads.gts'
+import PublishPanel from './publish-panel.gts'
 
 export interface NoteViewSignature {
   Args: {
@@ -159,33 +160,36 @@ export default class NoteView extends Component<NoteViewSignature> {
   <template>
     <article class="kb-note" data-test-note={{@id}}>
       {{#if this.note}}
-        <header class="kb-note-head">
-          <p class="kb-muted kb-note-where" data-test-note-where>
-            {{this.projectName}}{{#if this.groupTitle}} · {{this.groupTitle}}{{/if}}
-            {{#if this.parentId}}
-              · under
-              <LinkTo @route="page" @model={{this.parentId}} data-test-note-parent>{{this.parentTitle}}</LinkTo>
-            {{/if}}
-          </p>
-          <h1 data-test-note-title>{{this.note.title}}</h1>
-          <div class="kb-note-meta">
-            <Badge @variant={{this.status.badge}} class={{this.status.className}} data-test-note-status>
-              {{this.status.label}}
-            </Badge>
-            <Badge @variant={{this.publish.badge}} class={{this.publish.className}} data-test-note-publish-state>
-              {{this.publish.label}}
-            </Badge>
-            <span class="kb-muted">
-              <span data-test-note-owner>{{this.owner}}</span>
-              · changed {{this.changed}}
-            </span>
-            {{#unless this.editingDetails}}
-              <Button @variant="outline" @size="sm" data-test-note-edit-details {{on "click" this.editDetails}}>
-                Edit the details
-              </Button>
-            {{/unless}}
-          </div>
-        </header>
+        <div class="kb-note-top">
+          <header class="kb-note-head">
+            <p class="kb-muted kb-note-where" data-test-note-where>
+              {{this.projectName}}{{#if this.groupTitle}} · {{this.groupTitle}}{{/if}}
+              {{#if this.parentId}}
+                · under
+                <LinkTo @route="page" @model={{this.parentId}} data-test-note-parent>{{this.parentTitle}}</LinkTo>
+              {{/if}}
+            </p>
+            <h1 data-test-note-title>{{this.note.title}}</h1>
+            <div class="kb-note-meta">
+              <Badge @variant={{this.status.badge}} class={{this.status.className}} data-test-note-status>
+                {{this.status.label}}
+              </Badge>
+              <Badge @variant={{this.publish.badge}} class={{this.publish.className}} data-test-note-publish-state>
+                {{this.publish.label}}
+              </Badge>
+              <span class="kb-muted">
+                <span data-test-note-owner>{{this.owner}}</span>
+                · changed {{this.changed}}
+              </span>
+              {{#unless this.editingDetails}}
+                <Button @variant="outline" @size="sm" data-test-note-edit-details {{on "click" this.editDetails}}>
+                  Edit the details
+                </Button>
+              {{/unless}}
+            </div>
+          </header>
+          <PublishPanel @note={{this.note}} />
+        </div>
 
         {{#if this.editingDetails}}
           <section class="kb-note-details" aria-label="The details of the note" data-test-note-details>

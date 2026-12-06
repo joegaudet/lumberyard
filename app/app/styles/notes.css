@@ -73,6 +73,47 @@
 
 /* ---------- one note ---------- */
 
+.kb-note-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  align-items: start;
+  gap: 1rem;
+}
+
+@media (max-width: 900px) {
+  .kb-note-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kb-publish-panel {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.kb-publish-head,
+.kb-publish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kb-publish-head {
+  justify-content: space-between;
+}
+
+.kb-publish-text {
+  margin: 0;
+}
+
+.kb-publish-actions a {
+  font-size: 0.875rem;
+}
+
 .kb-note-head h1 {
   margin: 0.25rem 0 0.5rem;
   font-size: 1.75rem;

@@ -194,3 +194,46 @@ export class NoteHarness extends ComponentHarness {
   }
 }
 host(NoteHarness, testId('note'))
+
+/** The publish panel of a note (`components/publish-panel.gts`). */
+export class PublishPanelHarness extends ComponentHarness {
+  /** The state of the chart: `none`, `pending`, `open`, `merged` or `failed`. */
+  async state(): Promise<string | null> {
+    return this.self.attribute('data-state')
+  }
+
+  /** The label of the state, as `Pull request open`. */
+  async label(): Promise<string> {
+    return clean(await this.elementBy(testId('publish-state')).text())
+  }
+
+  async description(): Promise<string> {
+    return clean(await this.elementBy(testId('publish-description')).text())
+  }
+
+  /** The error, or ''. */
+  async error(): Promise<string> {
+    const error = this.elementBy(testId('publish-error'))
+    return (await error.count()) ? clean(await error.text()) : ''
+  }
+
+  /** The URL of the pull request, or null. */
+  async prUrl(): Promise<string | null> {
+    const link = this.elementBy(testId('publish-pr'))
+    return (await link.count()) ? link.attribute('href') : null
+  }
+
+  /** The text of the button: `Publish`, `Update the pull request`, `Publish again`, `Retry`. */
+  async button(): Promise<string> {
+    return clean(await this.elementBy(testId('publish-button')).text())
+  }
+
+  async canPublish(): Promise<boolean> {
+    return this.elementBy(testId('publish-button')).isEnabled()
+  }
+
+  async publish(): Promise<void> {
+    await this.elementBy(testId('publish-button')).click()
+  }
+}
+host(PublishPanelHarness, testId('publish'))

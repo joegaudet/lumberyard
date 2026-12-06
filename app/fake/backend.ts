@@ -119,8 +119,14 @@ export class FakeBackend {
   readonly requests: string[] = []
   /** Each URL that the app loaded again (sign-out). */
   readonly reloads: string[] = []
-  /** The publish of a note does not end by itself: `finishPublish` ends it. */
   readonly records = new Map<string, Resource>()
+  /**
+   * The id of each publish that started (`POST /api/documents/<id>/publish`). A publish does not
+   * end by itself: `finishPublish` ends it.
+   */
+  readonly publishes: string[] = []
+  /** When set, a publish answers 503 with this text, as the server with no `GITHUB_TOKEN`. */
+  publishBlocked: string | null = null
   #texts = new Map<string, PageText>()
   /** `anchorLost` of each thread: the server keeps it, and does not send it. */
   #lost = new Map<string, boolean>()
@@ -671,13 +677,17 @@ export class FakeBackend {
 
   #publish(id: string): Response {
     const me = this.me
-    if (!me) return error(401, 'Sign in.')
+    if (!me) return error(401, 'Sign in first.')
+    if (!this.editors.has(me.login)) return error(403, 'Only an editor can publish.')
+    if (this.publishBlocked) return error(503, this.publishBlocked)
     const note = this.get('document', id)
-    if (!note) return error(404, 'No such note.')
+    if (!note) return error(404, 'Not found.')
     const old = attrs(note)['publish']
     const previous = old && typeof old === 'object' && !Array.isArray(old) ? old : {}
+    if (previous['state'] === 'pending') return error(409, 'A publish of this note is in progress.')
     const next = this.#setPublish(id, { ...previous, state: 'pending', error: null })
-    return json({ data: next }, 202)
+    this.publishes.push(id)
+    return json({ data: next, included: this.#usersOf([next]) }, 202)
   }
 
   /** Ends the publish of a note: `open` (with a pull request), `merged` or `failed`. */
