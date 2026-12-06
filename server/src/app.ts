@@ -64,6 +64,9 @@ export interface KbOptions {
 }
 
 /** A message of the bus of Lumberyard. `from` is the instance that sent it. */
+/** The shortest time between two loads of a configured index that did not load. */
+const INDEX_RETRY_MS = 30_000
+
 type BusNote = { from: string; kind: 'index'; tenant: string } | { from: string; kind: 'reload' }
 
 export interface Listening {
@@ -134,7 +137,23 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     pagesRoot: config.pagesRoot,
     fetch: options.fetch,
   })
-  await index.load()
+  // On Vercel each cold start loads the configured index from the site. A failed load does not
+  // stop the start: the configured tenant answers 503 until its index loads (ADR-0007).
+  let indexRetryAt = 0
+  /** Loads the configured index when it is not loaded. It tries at most each 30 seconds. */
+  async function ensureIndex(): Promise<boolean> {
+    if (index.loaded) return true
+    if (Date.now() < indexRetryAt) return false
+    indexRetryAt = Date.now() + INDEX_RETRY_MS
+    try {
+      await index.load()
+      return true
+    } catch (error) {
+      onError(error)
+      return false
+    }
+  }
+  await ensureIndex()
   let people: People = await loadPeople(config.people)
   let flagSet: FlagSet = await loadFlagSet(config.flags)
 
@@ -201,7 +220,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     const list = [
       {
         org: config.tenant,
-        name: home.index.index.name,
+        name: home.index.loaded ? home.index.index.name : config.tenant,
         role: configured.role as string | null,
         kind: 'configured',
         publicComments: configured.publicComments,
@@ -321,7 +340,13 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   })
 
   async function reload(): Promise<void> {
-    const changed = await index.load()
+    let changed: string[] = []
+    try {
+      changed = await index.load()
+    } catch (error) {
+      // The last index stays. The next reload tries again.
+      onError(error)
+    }
     people = await loadPeople(config.people)
     flagSet = await loadFlagSet(config.flags)
     if (changed.length > 0) log(`The index changed: ${changed.length} page(s).`)
@@ -450,6 +475,8 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     ): Promise<{ t: TenantContext; user: KbUser | null; grant: Grant } | Response> {
       const t = await tenantOf(c)
       if (!t) return fail(c, 404, 'Not found')
+      if (t.tenant.id === CONFIGURED_TENANT && !(await ensureIndex()))
+        return fail(c, 503, 'The index is not loaded. Try again soon.')
       const user = await auth.user(c)
       const grant = await t.grant(user)
       // A private tenant does not tell a stranger that it exists.

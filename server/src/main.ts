@@ -14,7 +14,9 @@ async function main(): Promise<void> {
   const bus = config.bus ? await PgBus.open({ db, onError: error => console.error(error) }) : null
   const kb = await createKb({ config, db, bus })
   const { url } = await kb.listen()
-  console.log(`kb: index ${config.index} (${kb.index.index.pages.length} pages)`)
+  console.log(
+    `kb: index ${config.index} (${kb.index.loaded ? kb.index.index.pages.length : 'not loaded'} pages)`,
+  )
   console.log(`kb: listening on ${url}`)
 
   process.on('SIGHUP', () => {

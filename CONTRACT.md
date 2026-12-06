@@ -432,6 +432,11 @@ the channel `lumberyard` (`bus.ts`).
 | `{ from, kind: "index", tenant }` | The instance read the repos of a tenant | Load the index of the tenant again, and check the anchors.                       |
 | `{ from, kind: "reload" }`        | The `index` cron job                    | Load the configured index, `people.json` and the flags again, and check anchors. |
 
+Each start of an instance loads the configured index. When the load fails (for example, the
+site is down), the instance starts all the same. The index, page and file routes of the
+configured tenant answer 503 until the index loads. A request tries the load again at most each
+30 seconds, and each reload tries again. The other tenants and the sign-in work.
+
 A function stops when it gives its answer. So the server gives the work after an answer to
 `waitUntil` of Vercel: the reads of a webhook, the publish of a note, and the notes of the bus.
 
