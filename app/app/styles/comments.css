@@ -1,0 +1,175 @@
+/* The comments of a page: the "Add comment" button over the frame, the margin, the threads. */
+
+.kb-add-comment {
+  position: absolute;
+  z-index: 5;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+}
+
+.kb-selection-note {
+  position: absolute;
+  z-index: 5;
+  max-width: 18rem;
+  margin: 0;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  font-size: 0.8125rem;
+}
+
+.kb-margin {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.75rem;
+  border-inline-start: 1px solid var(--border);
+  background: var(--muted);
+}
+
+.kb-margin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kb-margin-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.kb-margin-typing {
+  min-height: 1.25em;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.kb-margin-section {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+}
+
+.kb-margin-group {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.kb-thread {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+
+.kb-thread--focused {
+  border-color: var(--kb-accent);
+  box-shadow: 0 0 0 2px rgb(251 146 60 / 0.25);
+}
+
+.kb-thread--draft {
+  border-color: rgb(59 130 246 / 0.6);
+}
+
+.kb-thread.kb-state--resolved {
+  opacity: 0.75;
+}
+
+.kb-thread-quote {
+  all: unset;
+  display: block;
+  margin: 0;
+  padding-inline-start: 0.5rem;
+  border-inline-start: 3px solid var(--kb-accent);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.kb-state--outdated .kb-thread-quote {
+  border-inline-start-color: var(--border);
+  text-decoration: line-through;
+}
+
+.kb-thread-quote:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.kb-thread-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.kb-comments {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kb-comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.kb-comment-body {
+  margin: 0.125rem 0 0;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.kb-comment-actions,
+.kb-thread-actions,
+.kb-composer-actions,
+.kb-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.kb-confirm {
+  font-size: 0.8125rem;
+}
+
+.kb-composer {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.kb-composer textarea {
+  min-height: 4.5rem;
+}
+
+.kb-margin-empty,
+.kb-margin-notice {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.kb-margin-toggle {
+  align-self: flex-start;
+}

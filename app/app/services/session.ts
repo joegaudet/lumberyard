@@ -1,0 +1,188 @@
+// The signed-in user (CONTRACT.md "Identity and sign-in"), and the live client of the user: the
+// `dovetail` service (connection, optimistic ledger, offline queue) and the notification inbox.
+//
+// - `GET /api/me` gives the user, or 401.
+// - `GET /api/token` gives a short-lived token for the Dovetail client (`getToken`).
+// - Sign-in goes to `/auth/github`. In development, `POST /auth/dev` signs in a login.
+// - Sign-out is `POST /auth/logout`, then a reload: the Dovetail client is made once.
+import Service, { service } from '@ember/service'
+import { tracked } from '@glimmer/tracking'
+import type { PresenceUser } from '@dovetail-ts/core'
+import type { DovetailService } from '@dovetail-ts/ember'
+import { NotificationInbox } from '@dovetail-ts/notifications'
+import type { NotificationItem } from '@dovetail-ts/notifications'
+import { storeSink } from '@dovetail-ts/warp-drive'
+import config from 'kb/config/environment'
+import { ApiError } from './api.ts'
+import type ApiService from './api.ts'
+import type FlagsService from './flags.ts'
+import type KbService from './kb.ts'
+import type { StoreService } from 'kb/lib/records'
+import { describeNotification } from 'kb/lib/notifications'
+import { skipTypes, userDocument, withLinkage } from 'kb/lib/records'
+
+/** A user of the server: `gh:<numeric GitHub id>`, with `login`, `name` and `avatarUrl`. */
+export interface KbUser {
+  id: string
+  login: string
+  name: string
+  avatarUrl: string
+}
+
+interface UserDocument {
+  data: { id: string; attributes: { login: string; name: string; avatarUrl: string } }
+}
+
+interface TokenAnswer {
+  token: string
+  expiresAt: string
+}
+
+// Dark colours, so the white names on the carets and the pointers have enough contrast.
+const COLORS = ['#c2410c', '#1d4ed8', '#047857', '#7c3aed', '#b91c1c', '#0e7490', '#be185d', '#4d7c0f']
+
+/** The colour of a user: always the same for one id. */
+export function colorOf(id: string): string {
+  let hash = 0
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return COLORS[hash % COLORS.length] ?? '#c2410c'
+}
+
+/** The presence user of a knowledge base user. */
+export function presenceUser(user: KbUser): PresenceUser {
+  return {
+    id: user.id,
+    name: user.name || user.login,
+    color: colorOf(user.id),
+    ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
+  }
+}
+
+export type SessionState = 'loading' | 'signed-out' | 'signed-in'
+
+export default class SessionService extends Service {
+  @service declare api: ApiService
+  @service declare dovetail: DovetailService
+  @service declare store: StoreService
+  @service declare kb: KbService
+  @service declare flags: FlagsService
+
+  @tracked user: KbUser | null = null
+  @tracked state: SessionState = 'loading'
+  /** The notifications of the user. Set once the client starts. */
+  @tracked inbox: NotificationInbox | null = null
+  /** The error of the last sign-in, for the form. */
+  @tracked error: string | null = null
+
+  #token: { value: string; expires: number } | undefined
+  #started = false
+  #stops: (() => void)[] = []
+
+  get signedIn(): boolean {
+    return this.user !== null
+  }
+
+  get signedOut(): boolean {
+    return this.state === 'signed-out'
+  }
+
+  get devLogin(): boolean {
+    return config.kb.devLogin
+  }
+
+  /** Reads the user from the server. A signed-in user starts the live client. */
+  async load(): Promise<void> {
+    try {
+      const answer = await this.api.json<UserDocument>('/api/me')
+      const { id, attributes } = answer.data
+      this.user = { id, ...attributes }
+      this.state = 'signed-in'
+      await this.#start()
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      this.user = null
+      this.state = 'signed-out'
+    }
+  }
+
+  /** The URL of the GitHub sign-in. */
+  get signInUrl(): string {
+    return '/auth/github'
+  }
+
+  /** Signs in a login with the dev route of the server (`KB_DEV_LOGIN=1`). */
+  async devSignIn(login: string): Promise<void> {
+    this.error = null
+    try {
+      await this.api.post('/auth/dev', { login })
+    } catch (error) {
+      this.error =
+        error instanceof ApiError && error.status === 404
+          ? 'The server has no dev sign-in (KB_DEV_LOGIN is not set).'
+          : error instanceof Error
+            ? error.message
+            : String(error)
+      return
+    }
+    await this.load()
+    await this.flags.load()
+  }
+
+  /** Signs out, and loads the app again. */
+  async signOut(): Promise<void> {
+    try {
+      await this.api.post('/auth/logout')
+    } finally {
+      this.api.reload('/')
+    }
+  }
+
+  /** The Dovetail token. It is kept until 30 seconds before it ends. */
+  getToken = async (): Promise<string | undefined> => {
+    if (this.#token && this.#token.expires - 30_000 > Date.now()) return this.#token.value
+    try {
+      const answer = await this.api.json<TokenAnswer>('/api/token')
+      this.#token = { value: answer.token, expires: Date.parse(answer.expiresAt) || Date.now() }
+      return answer.token
+    } catch {
+      this.#token = undefined
+      return undefined
+    }
+  }
+
+  async #start(): Promise<void> {
+    const user = this.user
+    if (!user || this.#started) return
+    this.#started = true
+    // The records that the user writes name the user: the store has it at once.
+    this.store.push(userDocument(user))
+    const inbox = new NotificationInbox({
+      userId: user.id,
+      url: '/dovetail',
+      fetch: (url, init) => this.api.fetch(url, init),
+      getToken: this.getToken,
+      describe: (item: NotificationItem) => describeNotification(item, this.store, this.kb),
+    })
+    await this.dovetail.configure({
+      transport: () => this.api.transport(),
+      getToken: this.getToken,
+      user: presenceUser(user),
+      sink: inbox.sink(skipTypes(storeSink(this.store, { codec: withLinkage }), ['notification'])),
+      ...this.api.dovetailOptions(),
+    })
+    const sync = this.dovetail.sync
+    if (sync) this.#stops.push(inbox.connect(sync))
+    this.inbox = inbox
+  }
+
+  willDestroy(): void {
+    super.willDestroy()
+    for (const stop of this.#stops.splice(0)) stop()
+  }
+}
+
+declare module '@ember/service' {
+  interface Registry {
+    session: SessionService
+  }
+}
