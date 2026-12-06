@@ -138,7 +138,13 @@ Relationships: `author` (`user`, set by the server), `resolvedBy` (`user`, set b
 `Anchor`: `{ section: string | null, exact: string, prefix: string, suffix: string, pageHash: string }`.
 `section` is the id of the `main section[id]` of the selection, or null for the whole page.
 `exact` is the selected text (at most 1000 characters); `prefix` and `suffix` are the 32
-characters before and after it, in the text of the section. `pageHash` is the `sha256` of the
+characters before and after it, in the text of the section.
+
+The text of a section is its `textContent` with each run of whitespace changed to one space, and
+trimmed. The text of the whole page is the same for `main`. The client and the server use this
+same rule, so an anchor that the client makes is found again by the server. To find an anchor,
+look for `prefix + exact + suffix` first, then for `exact` alone; when `exact` occurs more than
+once, take the occurrence whose prefix and suffix match the most characters. `pageHash` is the `sha256` of the
 page in the index when the thread was made. When the hash of a page changes and `exact` is not in
 its section any more, the thread state is `outdated`. It stays on its section.
 
