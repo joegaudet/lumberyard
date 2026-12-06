@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" font-family="Inter, Helvetica, Arial, sans-serif">
+  <rect width="1280" height="720" fill="#ffffff"/>
+  <rect width="1280" height="56" fill="#0b0d17"/>
+  <rect x="16" y="14" width="28" height="28" rx="6" fill="#e2762b"/>
+  <text x="52" y="34" font-size="17" font-weight="700" fill="#fff">Lumberyard</text>
+  <rect x="160" y="14" width="118" height="28" rx="6" fill="#1f2333" stroke="#3a3f55"/>
+  <text x="172" y="33" font-size="14" fill="#fff">acme-labs ▾</text>
+  <text x="300" y="34" font-size="15" fill="#fff">Pages</text>
+  <text x="356" y="34" font-size="15" fill="#c9ccd6">Comments</text>
+  <text x="444" y="34" font-size="15" fill="#c9ccd6">Notes</text>
+  <rect x="640" y="15" width="214" height="26" rx="13" fill="#eef6ee"/>
+  <circle cx="656" cy="28" r="5" fill="#1a7f37"/>
+  <text x="668" y="33" font-size="13" fill="#1a3d22">Claude record: 3 min ago</text>
+  <text x="880" y="34" font-size="15" fill="#fff">Inbox 2</text>
+  <text x="960" y="34" font-size="13" fill="#c9ccd6">Kiln ↗</text>
+  <text x="1018" y="34" font-size="13" fill="#c9ccd6">Benchdog ↗</text>
+  <circle cx="1240" cy="28" r="13" fill="#e8e8ee"/>
+  <text x="1235" y="33" font-size="13" fill="#333">A</text>
+  <text x="128" y="110" font-size="28" font-weight="700" fill="#111">acme-labs</text>
+  <text x="128" y="138" font-size="14" fill="#666">The pages of the 5 repos where the Ember Workbench app is installed. Members of acme-labs only.</text>
+  <rect x="128" y="158" width="1024" height="36" rx="6" fill="#fff" stroke="#d9d9de"/>
+  <text x="140" y="181" font-size="14" fill="#888">Search pages and sections</text>
+  <text x="128" y="236" font-size="19" font-weight="700" fill="#111">billing-api</text>
+  <text x="246" y="236" font-size="15" fill="#666">14 pages</text>
+  <text x="760" y="236" font-size="13" fill="#8a5a2b">Kiln: 3 open stacks ↗</text>
+  <text x="920" y="236" font-size="13" fill="#8a5a2b">Benchdog: 6 flags ↗</text>
+  <text x="140" y="268" font-size="15" fill="#222">Invoice export</text>
+  <rect x="262" y="254" width="40" height="20" rx="10" fill="#fff" stroke="#ccc"/>
+  <text x="270" y="268" font-size="11" fill="#333">PRD</text>
+  <text x="312" y="268" font-size="13" fill="#777">Approved</text>
+  <text x="164" y="298" font-size="15" fill="#222">Store exports in the job queue</text>
+  <rect x="392" y="284" width="40" height="20" rx="10" fill="#fff" stroke="#ccc"/>
+  <text x="400" y="298" font-size="11" fill="#333">ADR</text>
+  <text x="442" y="298" font-size="13" fill="#777">Accepted</text>
+  <text x="128" y="352" font-size="19" font-weight="700" fill="#111">web-app</text>
+  <text x="222" y="352" font-size="15" fill="#666">9 pages</text>
+  <text x="760" y="352" font-size="13" fill="#8a5a2b">Kiln: 1 open stack ↗</text>
+  <text x="920" y="352" font-size="13" fill="#8a5a2b">Benchdog: 11 flags ↗</text>
+  <text x="140" y="384" font-size="15" fill="#222">Sign-in with passkeys</text>
+  <rect x="300" y="370" width="40" height="20" rx="10" fill="#fff" stroke="#ccc"/>
+  <text x="308" y="384" font-size="11" fill="#333">PRD</text>
+  <text x="350" y="384" font-size="13" fill="#777">In review</text>
+  <rect x="860" y="560" width="380" height="120" rx="10" fill="#fff" stroke="#d9d9de"/>
+  <text x="880" y="590" font-size="14" font-weight="700" fill="#111">Your organizations</text>
+  <text x="880" y="618" font-size="14" fill="#222">✓ acme-labs</text>
+  <text x="880" y="642" font-size="14" fill="#222">  ember-workbench</text>
+  <text x="880" y="666" font-size="13" fill="#8a5a2b">Install the app on another organization ↗</text>
+</svg>

@@ -1,0 +1,121 @@
+# Lumberyard: the app
+
+This is the Ember app of Lumberyard, the live Workbench knowledge base. It shows the pages of the index
+(`index.json`) in a frame, and it adds two things:
+
+- comment threads on each page, live, with presence;
+- notes: documents that people write together in the app, and publish to git.
+
+`../CONTRACT.md` is the contract between this app and the server (`../server`). Read it first.
+
+## Run it with the server
+
+The app and the server have one origin. In development, Vite serves the app and sends
+`/api`, `/auth` and `/dovetail` (with the web socket) to the server.
+
+1. Start the server: `npm run dev` in `../server`. It listens on `http://127.0.0.1:8787`, with
+   the dev sign-in on and the editors `ana` and `bo`.
+2. In this folder:
+
+   ```sh
+   npm install
+   npm start
+   ```
+
+3. Open the URL that Vite prints. Use **Dev sign-in** in the top bar to sign in as a login
+   that is in `KB_EDITORS` (for example `ana`).
+
+Another server address: `KB_SERVER=http://localhost:5000 npm start`.
+
+For production, `npm run build` writes the app to `dist/`. The server serves `dist/`, with
+`index.html` for each app route.
+
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `npm start` | The app in development, on the server of `KB_SERVER` (default `http://127.0.0.1:8787`). The stories are at `/jig/`. |
+| `npm run build` | The production app, in `dist/`. |
+| `npm run build:jig` | The stories page as a static site, in `dist-jig/`. It needs no server. |
+| `npm test` | Builds the tests (in `dist-test/`) and runs them in headless Chrome. |
+| `npm run typecheck` | Glint and TypeScript (`ember-tsc`), for the `.ts` and `.gts` files. |
+| `npm run lint` | ESLint, with the recommended rules of ESLint, typescript-eslint and eslint-plugin-ember. |
+| `npm run codegen` | Writes `app/generated/` from `../contract/openapi.json` (Millwork). Run it after each change of the contract, and commit the files. |
+
+The tests use Chrome or Chromium: `CHROME_BIN`, or else `/opt/pw-browsers/chromium` when it is
+there, or else the Chrome that testem finds.
+
+## The screens
+
+| Route | What it shows |
+|---|---|
+| `/` | The tree of the projects and their pages, and the search. ⌘K (or Ctrl+K) opens the command palette from each screen. |
+| `/p/<page id>` | The page in a frame. Select text, then **Comment**: the thread is in the margin, and the text has a highlight. The margin also shows who is on the page, and who is typing. |
+| `/comments` | The open comment threads of all the pages, in a table. |
+| `/notes` | The notes, as a table or as a board by status. Drag a card to change its status. |
+| `/notes/new` | A form for a new note. |
+| `/notes/<id>` | The note: its details, the editor (live, with the cursors of the others), the threads on its text, and **Publish**. |
+
+The top bar has the sign-in (or the user menu) and the inbox: a bell with the notifications of
+the user (a comment on a thread of theirs, a reply, a resolve).
+
+### Comments
+
+- An anchor is made from the HTML of the page as `GET /api/pages/<id>` sends it, before a
+  script of the page changes it. The frame shows the page after its scripts, so the app finds
+  the text in both (`app/lib/anchor.ts` says how). The anchor rule is a copy of the rule of the
+  server: keep the two the same.
+- A person can change and delete only their own comments. A thread can be resolved and opened
+  again.
+- With no network, a new comment waits in a queue, and the badge in the top bar counts it. It is
+  sent when the network is back.
+- When the page changes and the text of a thread is not there any more, the thread is
+  **outdated**. It stays in the margin, under its section.
+
+### Notes and publish
+
+- Two people can write in the same note at the same time (Dovetail and Yjs). Each comment on a
+  note also writes a comment event (`commented`, `replied`, `resolved`) to the server, so the
+  owner of the note gets a notification.
+- **Publish** sends the note to git as a pull request. The state goes
+  none → pending → open → merged, or to failed. A publish while the pull request is open
+  updates that pull request. After a failure, **Retry** publishes again.
+
+### Flags
+
+The server gives two flags (`GET /api/flags`, with Benchdog):
+
+- `kb.comments`: with it off, the pages have no comments, the top bar has no Comments link, and
+  `/comments` says that the comments are off.
+- `kb.editing`: with it off, the top bar has no Notes link, and `/notes` says that the notes are
+  off.
+
+## How it is made
+
+| Folder | What is in it |
+|---|---|
+| `app/routes`, `app/templates`, `app/controllers` | The routes of the table above. |
+| `app/components` | The parts of the screens. |
+| `app/services` | `api` (the HTTP routes and the Dovetail transport), `kb` (the index and the search), `session` (the user, the live client, the inbox), `flags`, `comments`, `notes`, `store`. |
+| `app/lib` | Plain modules: the anchor rule (`anchor.ts`), the index and the tree (`kb-index.ts`), the store ops (`records.ts`), the enum labels (`enums.ts`), the state charts (`charts.ts`), the form checks (`validators.ts`). |
+| `app/generated` | Written by Millwork codegen. Do not change these files by hand. |
+| `fake/` | An in-page fake of the server: the HTTP routes, the pages and the real Dovetail server core, and a fake second person (`fake/client.ts`). The tests and the stories use it. It is not in the production build. |
+| `stories/` | The stories of the parts (Jig): the thread, the composer, the margin, the highlights, presence, offline, outdated and the inbox. The live stories run on the fake server. |
+| `tests/` | Unit tests, application tests and a test for each story. `tests/harnesses` has a harness for each part. The tests use the harnesses, not DOM queries. |
+
+## Tools
+
+| Tool | Where |
+|---|---|
+| Dovetail | The live client (`session` service): store feed, optimistic writes, offline queue, presence, the notification inbox, the toasts, and the note editor (Tiptap) with its threads. The fake server uses the Dovetail server core. |
+| Joinery | The shell and the parts: bar, buttons, badges, popovers, menus, alerts, avatars. |
+| Formwright | The forms: the dev sign-in, the comment composer and the note form. |
+| Real Enums | The labels and the classes of `ThreadState`, `DocumentStatus`, `DocumentKind` and `PublishState` (`app/lib/enums.ts`). |
+| Switchyard | The state charts (`app/lib/charts.ts`): the thread card (one form at a time: a reply, an edit or a delete question) and the publish. |
+| Millwork | `../contract/openapi.json` to the WarpDrive schemas, the enums, the validators and the mocks (`npm run codegen`). |
+| WarpDrive | The store of the records. |
+| Lattice | The table of the open comments, the table of the notes and the board of the notes. |
+| Scribe | The search on the home page and the command palette (⌘K), with the in-browser index. |
+| Benchdog | The flags `kb.comments` and `kb.editing`. |
+| Harnessed | The harnesses of the tests (`tests/harnesses`). |
+| Jig | The stories (`stories/`), the stories page (`jig/`) and the story tests. |
