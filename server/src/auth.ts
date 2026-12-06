@@ -4,6 +4,8 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { Hono } from 'hono'
 import type { Context, MiddlewareHandler } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import { checkApiToken } from './api-tokens.ts'
+import type { ApiToken } from './api-tokens.ts'
 import { apiError, userResource, JSON_API } from './jsonapi.ts'
 import type { Repos } from './repos.ts'
 import type { KbUser } from './types.ts'
@@ -111,6 +113,8 @@ export interface AuthOptions {
   github: { clientId: string | null; clientSecret: string | null }
   /** `KB_DEV_LOGIN=1`. */
   devLogin: boolean
+  /** `KB_API_TOKENS`: the read-only tokens of the agents. */
+  apiTokens?: readonly ApiToken[]
   fetch?: typeof fetch
   now?: () => number
 }
@@ -145,6 +149,17 @@ export class Auth {
     if (typeof session?.['u'] === 'string') return this.#o.repos.user(session['u'])
     const header = c.req.header('authorization') ?? ''
     return header.startsWith('Bearer ') ? this.authenticate(header.slice(7)) : null
+  }
+
+  /**
+   * The agent of an `Authorization: Bearer` API token (`KB_API_TOKENS`), or null. Only the read
+   * routes of the threads and the documents use it: never a write, never Dovetail.
+   */
+  agent(c: Context): KbUser | null {
+    const header = c.req.header('authorization') ?? ''
+    if (!header.startsWith('Bearer ')) return null
+    const name = checkApiToken(this.#o.apiTokens ?? [], header.slice(7))
+    return name === null ? null : { id: `agent:${name}`, login: name, name, avatarUrl: '' }
   }
 
   #secure(c: Context): boolean {

@@ -1,5 +1,6 @@
 // The server: the API, the sign-in, the Dovetail routes and the built app, on one origin
 // (CONTRACT.md, "HTTP routes").
+import { createHash } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
 import { serve } from '@hono/node-server'
 import { createDovetailServer, dovetailRoutes } from '@dovetail-ts/server'
@@ -63,6 +64,8 @@ export interface Kb {
 }
 
 const PREFIXES = ['/api/', '/auth/', '/dovetail/']
+/** The route of the files of the local pages. */
+const FILES = '/api/files/'
 
 /** The JSON:API answer of an error. */
 const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 500 | 502 | 503, title: string, detail?: string) =>
@@ -86,6 +89,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     publicUrl: config.publicUrl,
     github: config.github,
     devLogin: config.devLogin,
+    apiTokens: config.apiTokens,
     fetch: options.fetch,
   })
 
@@ -164,12 +168,17 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   app.use('/api/*', auth.sameOrigin())
   app.use('/auth/*', auth.sameOrigin())
 
-  /** The user of the request, or an answer: 401 with no user, 403 when the user cannot read. */
+  /**
+   * The reader of a read route: a user who can read, or an agent with an API token. Else an
+   * answer: 401 with no user, 403 when the user cannot read.
+   */
   async function reader(c: Context): Promise<KbUser | Response> {
     const user = await auth.user(c)
-    if (!user) return fail(c, 401, 'Sign in first')
-    if (!access.canRead(user)) return fail(c, 403, 'Forbidden', 'Only an editor can read the comments and the notes.')
-    return user
+    if (user) {
+      if (!access.canRead(user)) return fail(c, 403, 'Forbidden', 'Only an editor can read the comments and the notes.')
+      return user
+    }
+    return auth.agent(c) ?? fail(c, 401, 'Sign in first')
   }
 
   app.get('/api/index', c => {
@@ -185,13 +194,36 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       return fail(c, 404, 'Not found')
     }
     try {
-      const { html, sha256 } = await index.html(id)
-      const etag = `"${sha256}"`
+      const { html, sha256, base } = await index.served(id, FILES)
+      // The sha256 of the file, and a part of the sha256 of the base: a new base is a new page.
+      const etag = `"${sha256}-${createHash('sha256').update(base).digest('hex').slice(0, 8)}"`
       const headers = { etag, 'cache-control': 'no-cache' }
       if (c.req.header('if-none-match') === etag) return c.body(null, 304, headers)
       return c.body(html, 200, { ...headers, 'content-type': 'text/html; charset=utf-8' })
     } catch (error) {
       if (error instanceof PageError) return fail(c, error.status, error.status === 404 ? 'Not found' : 'Bad gateway', error.message)
+      throw error
+    }
+  })
+
+  // The files of a local page, for the relative URLs of the page (its base is this route).
+  app.get(`${FILES}*`, async c => {
+    let path: string[]
+    try {
+      path = new URL(c.req.url).pathname.slice(FILES.length).split('/').map(decodeURIComponent)
+    } catch {
+      return fail(c, 404, 'Not found')
+    }
+    try {
+      const { bytes, type } = await index.file(path)
+      return c.body(bytes.slice(), 200, {
+        'content-type': type,
+        'cache-control': 'no-cache',
+        // A page file opened alone runs in its own sandbox, with no access to the app.
+        'content-security-policy': 'sandbox',
+      })
+    } catch (error) {
+      if (error instanceof PageError) return fail(c, 404, 'Not found')
       throw error
     }
   })

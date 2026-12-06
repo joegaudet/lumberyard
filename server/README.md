@@ -77,6 +77,7 @@ the server on a free port and connects two Dovetail clients over WebSocket.
 | `KB_PEOPLE` | none | The path of `people.json`: the owner names of the pages, to GitHub logins. The notifications use it. |
 | `KB_EDITORS` | none | GitHub logins, with commas between them. Only an editor can write. An empty list refuses all writes. |
 | `KB_PUBLIC_COMMENTS` | off | `1`: each signed-in user can read the comments and the notes. Only the editors can write. |
+| `KB_API_TOKENS` | none | The read-only API tokens of the agents: `<name>:<sha256 hex of the token>`, with commas between them. See "API tokens for agents". |
 | `KB_DEV_LOGIN` | off (`1` in dev) | `1`: adds `POST /auth/dev`. Never set it in production. The server does not start with it when `NODE_ENV=production`. |
 | `DATABASE_URL` | none | The Postgres URL. Without it, the server uses PGlite. |
 | `KB_DATA_DIR` | none | The folder of the PGlite data. Without it and without `DATABASE_URL`, the data is in memory only. |
@@ -94,6 +95,47 @@ Send `SIGHUP` to the process to load the index, `people.json` and the flags agai
 When the index loads and the `sha256` of a page changes, the server checks the anchors of the
 threads of that page. A thread whose text is not on the page any more gets the state `outdated`.
 The server also does this check at the start.
+
+## The pages and their files
+
+`GET /api/pages/<page id>` gives the HTML of a page with one change: a `<base href="…">` as the
+first child of `<head>`. The relative assets and links of the page then resolve. Each other
+character of the page stays the same. A page that has a `<base>` with an `href` keeps it.
+
+- For a remote page, the base is the URL of the page.
+- For a local page, the base is `/api/files/<page id>/`. This route serves the files of the page
+  folder. It also serves the files of the docs folder of the project (the page folder without the
+  key of the page), so a path such as `../../assets/site.js` resolves.
+
+`/api/files/` serves only files of a known type (HTML, CSS, JavaScript, JSON, images, fonts, text,
+Markdown, PDF). It does not serve a hidden file (a name that starts with `.`), a folder, or a file
+out of the docs folder or out of `KB_PAGES_ROOT`. A link cannot go out of them. Each file has the
+header `Content-Security-Policy: sandbox`, so a file that a person opens alone cannot use the app.
+
+The `ETag` of a page is the `sha256` of the original file (as in the index), then a part of the
+hash of the base. The `sha256` of the anchors is always the hash of the original file.
+
+## API tokens for agents
+
+An agent can read the comments and the notes with a read-only API token. Make a token:
+
+```sh
+npm run token -- ci-bot
+```
+
+The script prints the token and an entry for `KB_API_TOKENS`. Give the token to the agent. Add the
+entry to `KB_API_TOKENS` and restart the server. The server keeps only the sha256 of the token.
+To remove a token, remove its entry.
+
+The agent sends the token in the `Authorization: Bearer <token>` header. The token gives read
+access to these routes only, as the user `agent:<name>`:
+
+- `GET /api/threads`
+- `GET /api/documents`
+- `GET /api/documents/<id>`
+
+A token does not give a write, a publish, `/api/me`, `/api/token` or a Dovetail connection. The
+server compares the hashes in constant time.
 
 ## Deploy
 
@@ -153,7 +195,9 @@ request says so.
 | `src/auth.ts` | The GitHub sign-in, the session, the tokens and the access rules. |
 | `src/writes.ts` | `handleWrite`: the rules of each record, and the notifications. |
 | `src/anchor.ts`, `src/page-text.ts`, `src/reanchor.ts` | The anchors of the threads. |
-| `src/index-source.ts` | `index.json` and the pages, with the host allow-list and the cache. |
+| `src/index-source.ts`, `src/base.ts` | `index.json`, the pages with their base, and the files route, with the host allow-list and the cache. |
+| `src/api-tokens.ts`, `src/token.ts` | The read-only API tokens of the agents, and `npm run token`. |
+| `src/mime.ts` | The content types of the served files. |
 | `src/db.ts`, `src/migrations.ts`, `src/repos.ts`, `src/stores.ts` | The tables, and the Dovetail stores on them. |
 | `src/publish.ts`, `src/note-page.ts`, `src/github.ts` | The publish of a note. |
 | `src/flags.ts` | `GET /api/flags`, with the Benchdog evaluator. |

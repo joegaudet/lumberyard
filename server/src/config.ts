@@ -2,6 +2,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseApiTokens } from './api-tokens.ts'
+import type { ApiToken } from './api-tokens.ts'
 
 export interface Config {
   port: number
@@ -15,6 +17,8 @@ export interface Config {
   pagesRoot: string | null
   people: string | null
   editors: Set<string>
+  /** `KB_API_TOKENS`: the read-only tokens of the agents (their sha256). */
+  apiTokens: ApiToken[]
   publicComments: boolean
   devLogin: boolean
   databaseUrl: string | null
@@ -112,6 +116,7 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     pagesRoot: text(env['KB_PAGES_ROOT']),
     people: text(env['KB_PEOPLE']),
     editors,
+    apiTokens: parseApiTokens(env['KB_API_TOKENS']),
     publicComments: flag(env['KB_PUBLIC_COMMENTS']),
     devLogin,
     databaseUrl: text(env['DATABASE_URL']),

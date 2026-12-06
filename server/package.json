@@ -10,7 +10,8 @@
     "start": "node src/main.ts",
     "dev": "node --watch src/dev.ts",
     "test": "node --test --test-reporter=spec \"test/*.test.ts\"",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "token": "node src/token.ts"
   },
   "dependencies": {
     "@benchdog-ts/core": "^0.5.0",

@@ -1,7 +1,7 @@
 // The HTTP routes of the server (CONTRACT.md, "HTTP routes"), on the Hono app.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
@@ -9,6 +9,7 @@ import { getSchema } from '@tiptap/core'
 import { prosemirrorJSONToYDoc } from '@tiptap/y-tiptap'
 import * as Y from 'yjs'
 import { toBase64 } from '@dovetail-ts/protocol'
+import { makeApiToken } from '../src/api-tokens.ts'
 import type { Kb } from '../src/app.ts'
 import { readConfig } from '../src/config.ts'
 import type { Db } from '../src/db.ts'
@@ -19,7 +20,7 @@ import type { KbUser, Thread } from '../src/types.ts'
 import { FakeGitHub } from './fake-github.ts'
 import { testDb } from './helpers.ts'
 import { APP_HTML, APP_JS, testKb, sessionOf } from './kb.ts'
-import { ADR, ANA, BO, CY, PRD, PRD_HASH, anchorOf } from './world.ts'
+import { ADR, ANA, BO, CY, PRD, PRD_HASH, anchorOf, fixtureCopy } from './world.ts'
 
 const ORIGIN = 'http://kb.test'
 
@@ -109,11 +110,38 @@ describe('the index and the pages', () => {
     assert.equal(page.status, 200)
     assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8')
     assert.equal(page.headers.get('x-content-type-options'), 'nosniff')
-    assert.equal(page.headers.get('etag'), `"${PRD_HASH}"`)
-    assert.match(await page.text(), /<h1>/)
-    const again = await call(kb, `/api/pages/${encodeURIComponent(PRD)}`, null, { headers: { 'if-none-match': `"${PRD_HASH}"` } })
+    const etag = page.headers.get('etag') ?? ''
+    assert.match(etag, new RegExp(`^"${PRD_HASH}-[0-9a-f]{8}"$`), 'the sha256 of the file, and the base')
+    const text = await page.text()
+    assert.ok(text.startsWith(`<!doctype html><base href="/api/files/${PRD}/">`))
+    assert.match(text, /<h1>/)
+    const again = await call(kb, `/api/pages/${encodeURIComponent(PRD)}`, null, { headers: { 'if-none-match': etag } })
     assert.equal(again.status, 304, 'an encoded id is the same page')
     assert.equal((await call(kb, `/api/pages/${ADR}?kb=1`)).status, 200)
+  })
+
+  it('serves the files of a local page under /api/files, so its relative URLs work', async () => {
+    const dir = await fixtureCopy()
+    const docs = join(dir, 'pages', 'millwork')
+    await writeFile(join(docs, 'prd', '2026-11-20-codegen', 'diagram.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    await mkdir(join(docs, 'assets'))
+    await writeFile(join(docs, 'assets', 'site.css'), 'body { color: black }')
+    await writeFile(join(docs, '.env'), 'SECRET=1')
+    const { kb } = await testKb(db, { KB_INDEX: join(dir, 'index.json') })
+
+    const base = `${ORIGIN}/api/files/${PRD}/`
+    const svg = await kb.app.request(new URL('diagram.svg', base).href)
+    assert.equal(svg.status, 200)
+    assert.equal(svg.headers.get('content-type'), 'image/svg+xml')
+    assert.equal(svg.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(svg.headers.get('content-security-policy'), 'sandbox')
+    const css = await kb.app.request(new URL('../../assets/site.css', base).href)
+    assert.equal(await css.text(), 'body { color: black }')
+    assert.equal(css.headers.get('content-type'), 'text/css; charset=utf-8')
+
+    for (const path of ['/api/files/millwork/.env', '/api/files/millwork/..%2F..%2Findex.json', '/api/files/millwork/assets', '/api/files/nothing/x.css', '/api/files/'])
+      assert.equal((await call(kb, path)).status, 404, path)
+    assert.equal((await call(kb, '/api/files/millwork/assets/site.css', null, { method: 'POST' })).status, 404)
   })
 
   it('answers 404 for a page that is not in the index, also for a path out of the folder', async () => {
@@ -248,6 +276,37 @@ describe('the documents and the publish', () => {
     const merged = await json(await call(kb, `/api/documents/${id}`, BO))
     assert.equal(publish(merged).state, 'merged', 'a GET checks the open pull request')
     assert.deepEqual(errors, [])
+  })
+})
+
+describe('the read-only API tokens of the agents', () => {
+  it('give read access to the threads and the documents, and nothing else', async () => {
+    const agent = makeApiToken('ci')
+    const other = makeApiToken('old')
+    const { kb } = await testKb(db, { KB_API_TOKENS: `${agent.entry},${other.entry}` })
+    await thread(kb, PRD, 'open', [ANA])
+    const id = await note(kb, 'Text.')
+    const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } })
+
+    const threads = await call(kb, '/api/threads', null, bearer(agent.token))
+    assert.equal(threads.status, 200)
+    assert.equal(((await json(threads))['data'] as unknown[]).length, 1)
+    assert.equal((await call(kb, '/api/documents', null, bearer(other.token))).status, 200)
+    assert.equal((await call(kb, `/api/documents/${id}`, null, bearer(agent.token))).status, 200)
+
+    assert.equal((await call(kb, '/api/threads', null, bearer(`${agent.token}x`))).status, 401, 'a wrong token')
+    assert.equal((await call(kb, '/api/threads', null, { headers: { authorization: agent.token } })).status, 401, 'no Bearer')
+    for (const path of ['/api/me', '/api/token']) assert.equal((await call(kb, path, null, bearer(agent.token))).status, 401, path)
+    const publish = await call(kb, `/api/documents/${id}/publish`, null, { method: 'POST', ...bearer(agent.token) })
+    assert.equal(publish.status, 401, 'never on a write')
+    assert.equal(await kb.auth.authenticate(agent.token), null, 'never for Dovetail')
+    assert.equal((await call(kb, '/api/flags', null, bearer(agent.token))).status, 200, 'the flags are public')
+  })
+
+  it('are refused when KB_API_TOKENS is not set', async () => {
+    const agent = makeApiToken('ci')
+    const { kb } = await testKb(db)
+    assert.equal((await call(kb, '/api/threads', null, { headers: { authorization: `Bearer ${agent.token}` } })).status, 401)
   })
 })
 

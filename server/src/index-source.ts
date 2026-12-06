@@ -1,10 +1,18 @@
 // The index of the knowledge base (`index.json`, CONTRACT.md "The index") and the HTML of its
 // pages. `KB_INDEX` is a path or a URL. A page URL is absolute (http or https), or relative to
 // `index.json` in a local build.
+//
+// A served page gets a `<base href>`, so its relative assets and links resolve: the page URL for
+// a remote page, and the files route of its folder for a local page. The files route maps
+// `<project>/` to the docs folder of the project (the page folder without the key of the page),
+// so `../../assets/x.js` from a page works. It serves only files of a known type in those folders
+// and in the pages root, with no hidden file and no way out.
 import { createHash } from 'node:crypto'
-import { readFile, realpath } from 'node:fs/promises'
-import { dirname, extname, resolve, sep } from 'node:path'
+import { readFile, realpath, stat } from 'node:fs/promises'
+import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { withBase } from './base.ts'
+import { typeOf } from './mime.ts'
 
 export interface IndexSection {
   id: string
@@ -62,7 +70,46 @@ export class PageError extends Error {
 const HTTP = /^https?:\/\//i
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const MAX_PAGE_BYTES = 10 * 1024 * 1024
+const MAX_FILE_BYTES = 20 * 1024 * 1024
 const MAX_REDIRECTS = 3
+
+/** Gets a value of an LRU map, and makes it the newest. */
+function recall<V>(cache: Map<string, V>, key: string): V | undefined {
+  const value = cache.get(key)
+  if (value !== undefined) {
+    cache.delete(key)
+    cache.set(key, value)
+  }
+  return value
+}
+
+/** Puts a value in an LRU map of at most `size` entries. */
+function remember<V>(cache: Map<string, V>, key: string, value: V, size: number): void {
+  cache.set(key, value)
+  while (cache.size > size) {
+    const oldest = cache.keys().next().value
+    if (oldest === undefined) break
+    cache.delete(oldest)
+  }
+}
+
+/** The docs folder of a page: its folder without the parts of its key, or null when they differ. */
+function docsFolderOf(folder: string, key: string[]): string | null {
+  if (key.length === 0) return null
+  let at = folder
+  for (let i = key.length - 1; i >= 0; i--) {
+    if (basename(at) !== key[i]) return null
+    at = dirname(at)
+  }
+  return at
+}
+
+/** A served page: the HTML with its base, the sha256 of the original file, and the base. */
+export interface ServedPage {
+  html: string
+  sha256: string
+  base: string
+}
 
 /** Checks the parts of `index.json` that the server uses. Throws with the first problem. */
 export function checkIndex(value: unknown): KbIndex {
@@ -99,10 +146,15 @@ export class IndexSource {
   readonly #pagesRoot: string | null
   readonly #fetch: typeof fetch
   readonly #cacheSize: number
+  /** The original HTML, by sha256. */
   readonly #cache = new Map<string, string>()
+  /** The HTML with its base, by sha256 and base. */
+  readonly #served = new Map<string, string>()
   #index: KbIndex | null = null
   #pages = new Map<string, IndexPage>()
   #hosts = new Set<string>()
+  /** The files route of a local index: a URL path (`<project>` or `<page id>`) to its folder. */
+  #mounts = new Map<string, string>()
 
   constructor(options: IndexSourceOptions) {
     this.#remote = HTTP.test(options.location)
@@ -149,7 +201,36 @@ export class IndexSource {
     this.#index = index
     this.#pages = pages
     this.#hosts = hostsOf(index, this.#remote ? this.location : null)
+    this.#mounts = this.#remote ? new Map() : this.#mountsOf(index)
     return changed
+  }
+
+  /**
+   * The folders of the files route. Each local page mounts its folder at its id. When the folder
+   * ends with the key of the page, and the id is `<project>/<key>`, the docs folder above it
+   * mounts at `<project>`. Two pages of a project with two docs folders give no project mount.
+   */
+  #mountsOf(index: KbIndex): Map<string, string> {
+    const mounts = new Map<string, string>()
+    const projects = new Map<string, string | null>()
+    const base = pathToFileURL(dirname(this.location) + sep)
+    for (const page of index.pages) {
+      if (HTTP.test(page.url)) continue
+      let folder: string
+      try {
+        folder = dirname(fileURLToPath(new URL(page.url, base)))
+      } catch {
+        continue
+      }
+      mounts.set(page.id, folder)
+      const key = typeof page.key === 'string' ? page.key.split('/').filter(Boolean) : []
+      const docs = page.id === `${page.project}/${key.join('/')}` ? docsFolderOf(folder, key) : null
+      if (docs === null) continue
+      const known = projects.get(page.project)
+      projects.set(page.project, known === undefined || known === docs ? docs : null)
+    }
+    for (const [project, docs] of projects) if (docs !== null && !mounts.has(project)) mounts.set(project, docs)
+    return mounts
   }
 
   async #fetchIndex(): Promise<string> {
@@ -162,25 +243,63 @@ export class IndexSource {
   async html(id: string): Promise<{ html: string; sha256: string }> {
     const page = this.#pages.get(id)
     if (!page) throw new PageError(404, `No page ${id} in the index.`)
-    const cached = page.sha256 ? this.#cache.get(page.sha256) : undefined
-    if (cached !== undefined) {
-      // Keep the newest use at the end of the map, so the oldest goes first.
-      this.#cache.delete(page.sha256)
-      this.#cache.set(page.sha256, cached)
-      return { html: cached, sha256: page.sha256 }
-    }
+    const cached = page.sha256 ? recall(this.#cache, page.sha256) : undefined
+    if (cached !== undefined) return { html: cached, sha256: page.sha256 }
     const bytes = await this.#read(page)
     const html = new TextDecoder().decode(bytes)
     const sha256 = page.sha256 || createHash('sha256').update(bytes).digest('hex')
-    if (page.sha256) {
-      this.#cache.set(page.sha256, html)
-      while (this.#cache.size > this.#cacheSize) {
-        const oldest = this.#cache.keys().next().value
-        if (oldest === undefined) break
-        this.#cache.delete(oldest)
-      }
-    }
+    if (page.sha256) remember(this.#cache, page.sha256, html, this.#cacheSize)
     return { html, sha256 }
+  }
+
+  /**
+   * The HTML of a page for the app: the original HTML with a `<base href>`. `files` is the URL
+   * path of the files route, as `/api/files/`. The sha256 is the sha256 of the original file.
+   */
+  async served(id: string, files: string): Promise<ServedPage> {
+    const { html, sha256 } = await this.html(id)
+    const page = this.#pages.get(id)
+    if (!page) throw new PageError(404, `No page ${id} in the index.`)
+    const base = HTTP.test(page.url)
+      ? new URL(page.url).href
+      : this.#remote
+        ? new URL(page.url, this.location).href
+        : `${files}${page.id.split('/').map(encodeURIComponent).join('/')}/`
+    const key = `${sha256}\n${base}`
+    const cached = page.sha256 ? recall(this.#served, key) : undefined
+    if (cached !== undefined) return { html: cached, sha256, base }
+    const served = withBase(html, base)
+    if (page.sha256) remember(this.#served, key, served, this.#cacheSize)
+    return { html: served, sha256, base }
+  }
+
+  /**
+   * A file of the files route of a local index: `path` is the decoded parts of the URL path
+   * after the route. Throws a 404 PageError for each file that it does not serve.
+   */
+  async file(path: string[]): Promise<{ bytes: Uint8Array; type: string }> {
+    const missing = new PageError(404, 'No such file.')
+    // A part with `/`, `\`, a control character, or a first `.` (`.`, `..`, a hidden file) is refused.
+    if (path.some(part => part === '' || part.startsWith('.') || /[/\\\u0000-\u001f\u007f]/.test(part))) throw missing
+    for (let i = path.length - 1; i >= 1; i--) {
+      const folder = this.#mounts.get(path.slice(0, i).join('/'))
+      if (folder !== undefined) return this.#mounted(folder, path.slice(i))
+    }
+    throw missing
+  }
+
+  async #mounted(folder: string, rest: string[]): Promise<{ bytes: Uint8Array; type: string }> {
+    const missing = new PageError(404, 'No such file.')
+    const type = typeOf(rest.at(-1) ?? '')
+    if (!type) throw missing
+    const [root, realFolder, real] = await Promise.all(
+      [this.#pagesRoot ?? dirname(this.location), folder, join(folder, ...rest)].map(p => realpath(p).catch(() => null)),
+    )
+    if (!root || !realFolder || !real) throw missing
+    if (!real.startsWith(realFolder + sep) || !real.startsWith(root + sep)) throw missing
+    const info = await stat(real)
+    if (!info.isFile() || info.size > MAX_FILE_BYTES) throw missing
+    return { bytes: new Uint8Array(await readFile(real)), type }
   }
 
   async #read(page: IndexPage): Promise<Uint8Array> {

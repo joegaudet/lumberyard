@@ -2,28 +2,7 @@
 // A path never leaves the folder, also through a link.
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
-
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.ico': 'image/x-icon',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
-  '.txt': 'text/plain; charset=utf-8',
-  '.wasm': 'application/wasm',
-  '.webmanifest': 'application/manifest+json',
-}
+import { typeOf } from './mime.ts'
 
 /** The file of `root` for a URL path, or null. A folder gives its `index.html`. */
 async function fileOf(root: string, pathname: string): Promise<string | null> {
@@ -72,7 +51,7 @@ export async function serveApp(root: string, request: Request): Promise<Response
   const hashed = !fallback && /\/assets\//.test(pathname)
   return new Response(request.method === 'HEAD' ? null : new Uint8Array(body), {
     headers: {
-      'content-type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
+      'content-type': typeOf(file) ?? 'application/octet-stream',
       'content-length': String(body.length),
       'cache-control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
       'x-content-type-options': 'nosniff',
