@@ -454,8 +454,8 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
 
 <section id="context">
   <h2>Context</h2>
-  <p>Lumberyard serves one team today. One deploy reads one index (<code class="path">ember-workbench/_kb/server/src/config.ts:86</code>) and one list of editors (<code class="path">ember-workbench/_kb/server/src/config.ts:95</code>). No table has a tenant: see the users table at <code class="path">ember-workbench/_kb/server/src/migrations.ts:6</code> and the threads table at <code class="path">ember-workbench/_kb/server/src/migrations.ts:16</code>.</p>
-  <p>The server has one connection pool (<code class="path">ember-workbench/_kb/server/src/db.ts:23</code>). The dev run and the tests use PGlite with the same SQL (<code class="path">ember-workbench/_kb/server/src/db.ts:2</code>). Dovetail asks the <code>authorize</code> hook for each room (<code class="path">ember-workbench/_kb/server/src/auth.ts:90</code>), so a room check exists in the code today.</p>
+  <p>Lumberyard serves one team today. One deploy reads one index (<code class="path">server/src/config.ts:86</code>) and one list of editors (<code class="path">server/src/config.ts:95</code>). No table has a tenant: see the users table at <code class="path">server/src/migrations.ts:6</code> and the threads table at <code class="path">server/src/migrations.ts:16</code>.</p>
+  <p>The server has one connection pool (<code class="path">server/src/db.ts:23</code>). The dev run and the tests use PGlite with the same SQL (<code class="path">server/src/db.ts:2</code>). Dovetail asks the <code>authorize</code> hook for each room (<code class="path">server/src/auth.ts:90</code>), so a room check exists in the code today.</p>
   <p>The PRD asks for 50 tenants in one process (NFR-6), with no read, write, room or notification that crosses a tenant (NFR-1). A tenant is one install of the Lumberyard GitHub App (DEC-2 of the PRD).</p>
 </section>
 
@@ -542,12 +542,12 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
     <tbody>
       <tr><td>What is a tenant?</td><td>A GitHub organization or a personal account: one install of the Lumberyard GitHub App.</td><td>User</td></tr>
       <tr><td>Is many tenants the main goal?</td><td>Yes. Three standalone apps with links that support many tenants.</td><td>User</td></tr>
-      <tr><td>Does any table have a tenant today?</td><td>No. One deploy has one index and one list of editors.</td><td>Code (ember-workbench/_kb/server/src/config.ts:86)</td></tr>
-      <tr><td>How many pools does the server have?</td><td>One.</td><td>Code (ember-workbench/_kb/server/src/db.ts:23)</td></tr>
+      <tr><td>Does any table have a tenant today?</td><td>No. One deploy has one index and one list of editors.</td><td>Code (server/src/config.ts:86)</td></tr>
+      <tr><td>How many pools does the server have?</td><td>One.</td><td>Code (server/src/db.ts:23)</td></tr>
       <tr><td>How many tenants must one process serve?</td><td>50, with 500 people online.</td><td>PRD, NFR-6</td></tr>
       <tr><td>Which driver wins when two disagree?</td><td>D-1. A leak between tenants is the worst failure.</td><td>Assumption</td></tr>
       <tr><td>Does PGlite apply row-level security?</td><td>Yes, after <code>SET ROLE</code> to a role with no superuser. WI-1 tests it first.</td><td>Assumption</td></tr>
-      <tr><td>Does this ADR replace an older one?</td><td>No. Lumberyard has no ADR before this one.</td><td>Code (ember-workbench/_kb/docs/adr)</td></tr>
+      <tr><td>Does this ADR replace an older one?</td><td>No. Lumberyard has no ADR before this one.</td><td>Code (docs/adr)</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -558,7 +558,8 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody><tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Proposed.</td></tr>
       <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Accepted by Joe Gaudet.</td></tr>
-      <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>WI-1: the owner skips the policies, so the confirmation checks <code>relrowsecurity</code> and the policy. Added the notifications table as a known case.</td></tr></tbody>
+      <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>WI-1: the owner skips the policies, so the confirmation checks <code>relrowsecurity</code> and the policy. Added the notifications table as a known case.</td></tr>
+      <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Moved to the repo joegaudet/lumberyard. The code paths start at the root of that repo.</td></tr></tbody>
   </table></div>
 </section>
 

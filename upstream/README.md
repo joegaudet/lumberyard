@@ -11,10 +11,10 @@ repo, run the gates of the repo, and open a pull request. Then delete this folde
 
 ```sh
 cd ~/dev/skillsaw && git switch -c kb-note-kind d1ef749
-git am ~/dev/joegaudet.github.io/ember-workbench/_kb/upstream/skillsaw/*.patch
+git am ~/dev/lumberyard/upstream/skillsaw/*.patch
 
 cd ~/dev/dovetail && git switch -c kb-editor-extensions 5e2c5fb
-git am ~/dev/joegaudet.github.io/ember-workbench/_kb/upstream/dovetail/*.patch
+git am ~/dev/lumberyard/upstream/dovetail/*.patch
 ```
 
 The results of the gates when the patches were made:

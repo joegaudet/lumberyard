@@ -1,0 +1,11 @@
+{
+  "livery": {
+    "name": "Lumberyard",
+    "accent": "#8a5a2b",
+    "accentDark": "#d9a46c"
+  },
+  "docs": {
+    "prd": "docs/prd",
+    "adr": "docs/adr"
+  }
+}

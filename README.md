@@ -4,6 +4,39 @@ A tool of the [Ember Workbench](https://joegaudet.com/ember-workbench/).
 
 The npm packages use the scope `@lumberyard-ts/*`. Each package goes in `packages/`.
 
+Lumberyard is the live knowledge base of the Workbench: comment threads on each Skillsaw page,
+and notes that many people edit at the same time. A note goes to git as a Skillsaw page through a
+pull request. Each team (a GitHub organization or account) is a tenant. See
+[CONTRACT.md](CONTRACT.md) and the plan in [docs/](docs/index.html).
+
+## Layout
+
+| Folder | What it is |
+|---|---|
+| `server/` | The server: Hono, `@dovetail-ts/server`, Postgres (PGlite in dev and tests). |
+| `app/` | The Ember app (Vite, Embroider, TypeScript, `.gts`). |
+| `contract/` | `openapi.json`: the JSON:API resources. Millwork codegen reads it. |
+| `e2e/` | `smoke.cjs`: two people in two browsers, on the real server and the built app. |
+| `docs/` | The PRD and the ADRs (Skillsaw). `.skillsaw/config.json` points at them. |
+| `upstream/` | Patch series for other Workbench repos. |
+
+## Run it
+
+```sh
+(cd server && npm ci && npm run dev)     # http://127.0.0.1:8787: the fixture index, the dev sign-in
+(cd app && npm ci && npm start)          # Vite, with the API sent to the server
+```
+
+Checks: `npm run typecheck` and `npm test` in `server/`; `npm run typecheck`, `npm run lint` and
+`npm test` in `app/`. The smoke test: build the app, start the server, then
+`node e2e/smoke.cjs`.
+
+## History
+
+Lumberyard was the folder `ember-workbench/_kb` of
+[joegaudet.github.io](https://github.com/joegaudet/joegaudet.github.io) until 2026-12-06. Its
+history came here with it.
+
 ## Release
 
 Releases use the Ember Workbench release kit (`scripts/release-kit/`). Each publish uses

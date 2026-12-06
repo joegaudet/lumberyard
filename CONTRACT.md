@@ -2,8 +2,9 @@
 
 This file is the contract between the server (`server/`) and the Ember app (`app/`) of
 Lumberyard, the live Workbench knowledge base. Change it first, then change the code on the two
-sides. The code keeps the short name `kb`: the `_kb` folder, the `KB_*` settings, the `kb/`
-modules of the app and the `kb` room.
+sides. The code keeps the short name `kb`: the `KB_*` settings, the `kb/` modules of the app
+and the `kb` room. Lumberyard was the folder `ember-workbench/_kb` of `joegaudet.github.io` until
+2026-12-06; its history came with it.
 
 Lumberyard runs at `https://lumberyard.ember-workbench.dev` (planned).
 
@@ -16,17 +17,18 @@ The app adds two things to the Workbench knowledge base:
    `note` page through a pull request.
 
 Git stays the source of truth for each published page. The app keeps the comments, the drafts and
-the notifications. Jekyll and the `publish-workbench` workflow do not publish folders that start
-with `_`, so this folder is not on the public site.
+the notifications.
 
 ## Layout
 
 ```
-_kb/
-  CONTRACT.md        this file
-  contract/          openapi.json: the JSON:API resources below. Millwork codegen reads it.
-  server/            Node 22 (type stripping), Hono and @dovetail-ts/server. `node --test`.
-  app/               Ember app (Vite, Embroider, TypeScript, .gts). QUnit in headless Chrome.
+CONTRACT.md        this file
+contract/          openapi.json: the JSON:API resources below. Millwork codegen reads it.
+server/            Node 22 (type stripping), Hono and @dovetail-ts/server. `node --test`.
+app/               Ember app (Vite, Embroider, TypeScript, .gts). QUnit in headless Chrome.
+e2e/               smoke.cjs: two people in two browsers, on the real server and the built app.
+docs/              The PRD and the ADRs (Skillsaw pages).
+upstream/          Patch series for other Workbench repos.
 ```
 
 The server serves the app, the API and the Dovetail routes from one origin. Dovetail's server
