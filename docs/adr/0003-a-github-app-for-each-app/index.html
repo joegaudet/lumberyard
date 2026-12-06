@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>ADR-0003 One Shared GitHub App for Lumberyard, Kiln and Benchdog</title>
+<title>ADR-0003 Each App Has Its Own GitHub App</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="adr:number" content="0003">
 <!-- skillsaw:style --><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHJlY3Qgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzhhNWEyYiIvPjwvc3ZnPg=="><script>
@@ -432,7 +432,7 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
 .consequences li[data-kind="good"]::before{content:"+";color:var(--ok)}
 .consequences li[data-kind="bad"]::before{content:"−";color:var(--bad)}
 .consequences li[data-kind="neutral"]::before{content:"·";color:var(--muted)}
-</style><!-- /skillsaw:style --><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="../../index.html#group-plan">Plan</a></li><li><a href="../../prd/2026-12-06-lumberyard-for-teams/index.html">Lumberyard for Many Teams</a></li><li><span aria-current="page">One Shared GitHub App for Lumberyard, Kiln and Benchdog</span></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><script type="application/json" class="sk-nav">{"here":"adr/0003-one-shared-github-app","kb":"../../index.html","groups":[{"title":"Plan","projects":[{"title":"Lumberyard for Many Teams","href":"../../index.html#p-prd-2026-12-06-lumberyard-for-teams","docs":[{"key":"prd/2026-12-06-lumberyard-for-teams","label":"PRD","title":"Lumberyard for Many Teams","href":"../../prd/2026-12-06-lumberyard-for-teams/index.html"},{"key":"adr/0001-tenants-share-one-database","label":"ADR","title":"Tenants Share One Database with Row-Level Security","href":"../0001-tenants-share-one-database/index.html"},{"key":"adr/0002-claude-record-sync-runner","label":"ADR","title":"A Sync Runner in Claude Moves the Record, and Skillsaw Notifies Pages","href":"../0002-claude-record-sync-runner/index.html"},{"key":"adr/0003-one-shared-github-app","label":"ADR","title":"One Shared GitHub App for Lumberyard, Kiln and Benchdog","href":"#"},{"key":"adr/0004-https-links-with-desktop-mirror","label":"ADR","title":"Links Are https URLs with the Organization, and Desktop Apps Mirror Them","href":"../0004-https-links-with-desktop-mirror/index.html"},{"key":"adr/0005-offline-read-cache-in-dovetail","label":"ADR","title":"The Offline Copy Is a Read Cache in Dovetail","href":"../0005-offline-read-cache-in-dovetail/index.html"}]}]}]}</script><script type="application/json" class="sk-share">{"key":"adr/0003-one-shared-github-app","title":"One Shared GitHub App for Lumberyard, Kiln and Benchdog","links":[]}</script><!-- /skillsaw:crumbs -->
+</style><!-- /skillsaw:style --><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="../../index.html#group-plan">Plan</a></li><li><a href="../../prd/2026-12-06-lumberyard-for-teams/index.html">Lumberyard for Many Teams</a></li><li><span aria-current="page">Each App Has Its Own GitHub App</span></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><script type="application/json" class="sk-nav">{"here":"adr/0003-a-github-app-for-each-app","kb":"../../index.html","groups":[{"title":"Plan","projects":[{"title":"Lumberyard for Many Teams","href":"../../index.html#p-prd-2026-12-06-lumberyard-for-teams","docs":[{"key":"prd/2026-12-06-lumberyard-for-teams","label":"PRD","title":"Lumberyard for Many Teams","href":"../../prd/2026-12-06-lumberyard-for-teams/index.html"},{"key":"adr/0001-tenants-share-one-database","label":"ADR","title":"Tenants Share One Database with Row-Level Security","href":"../0001-tenants-share-one-database/index.html"},{"key":"adr/0002-claude-record-sync-runner","label":"ADR","title":"A Sync Runner in Claude Moves the Record, and Skillsaw Notifies Pages","href":"../0002-claude-record-sync-runner/index.html"},{"key":"adr/0003-a-github-app-for-each-app","label":"ADR","title":"Each App Has Its Own GitHub App","href":"#"},{"key":"adr/0004-https-links-with-desktop-mirror","label":"ADR","title":"Links Are https URLs with the Organization, and Desktop Apps Mirror Them","href":"../0004-https-links-with-desktop-mirror/index.html"},{"key":"adr/0005-offline-read-cache-in-dovetail","label":"ADR","title":"The Offline Copy Is a Read Cache in Dovetail","href":"../0005-offline-read-cache-in-dovetail/index.html"},{"key":"adr/0006-hosted-benchdog","label":"ADR","title":"Benchdog Is Hosted Once for All Tenants","href":"../0006-hosted-benchdog/index.html"}]}]}]}</script><script type="application/json" class="sk-share">{"key":"adr/0003-a-github-app-for-each-app","title":"Each App Has Its Own GitHub App","links":[]}</script><!-- /skillsaw:crumbs -->
 
 <div class="shell">
 <nav class="toc" aria-label="Contents"></nav>
@@ -440,10 +440,10 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
 
 <header>
   <div class="overline">Architecture decision record · ADR-0003</div>
-  <h1>One Shared GitHub App for Lumberyard, Kiln and Benchdog</h1>
-  <p class="lead">One GitHub App signs people in to the three apps, reads their repos, and makes a tenant in each app when an owner installs it.</p>
+  <h1>Each App Has Its Own GitHub App</h1>
+  <p class="lead">Lumberyard, Kiln and Benchdog each have their own GitHub App. An install of the Lumberyard GitHub App makes a tenant in Lumberyard.</p>
   <dl class="meta">
-    <div><dt>Status</dt><dd data-meta="status" data-status="proposed"><span class="tag">Proposed</span></dd></div>
+    <div><dt>Status</dt><dd data-meta="status" data-status="accepted"><span class="tag">Accepted</span></dd></div>
     <div><dt>Deciders</dt><dd data-meta="owner">Joe Gaudet</dd></div>
     <div><dt>Created</dt><dd data-meta="created"><time>2026-12-06</time></dd></div>
     <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-06</time></dd></div>
@@ -456,16 +456,18 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
   <h2>Context</h2>
   <p>Lumberyard signs in with a GitHub OAuth app (<code class="path">ember-workbench/_kb/server/src/auth.ts:219</code>). The editors are a list in the config (<code class="path">ember-workbench/_kb/server/src/config.ts:95</code>). A publish uses one token for the deploy (<code class="path">ember-workbench/_kb/server/src/config.ts:107</code>, <code class="path">ember-workbench/_kb/server/src/github.ts:43</code>).</p>
   <p>An OAuth app gives no install event and no install token, so it cannot make a tenant. A tenant is one install of a GitHub App (DEC-2 of the PRD, ADR-0001).</p>
-  <p>Kiln plans its own GitHub App. Kiln ADR-0003 signs in the PWA with it, and Kiln ADR-0004 keeps its secret in an auth worker on Vercel. Kiln ADR-0005 uses the device flow on the desktop. Benchdog has no sign-in: the host app mounts it.</p>
+  <p>Kiln has its own plan for a GitHub App. Kiln ADR-0003 signs in the PWA with it, and Kiln ADR-0004 keeps its secret in an auth worker on Vercel. Kiln ADR-0005 uses the device flow on the desktop.</p>
+  <p>The links between the apps name a tenant by the login of its organization (ADR-0004). That login is the same in each app, whatever app the organization installs.</p>
 </section>
 
 <section id="drivers">
   <h2>Decision drivers</h2>
   <ol class="drivers">
-    <li id="D-1">One install by an owner makes the tenant in the three apps.</li>
-    <li id="D-2">An owner approves a small set of permissions: read of contents, metadata and members, and write of pull requests and branches.</li>
-    <li id="D-3">The install events and the install tokens are there for each app.</li>
-    <li id="D-4">No GitHub token reaches a page in a browser or a renderer process (Kiln ADR-0001, NFR-7).</li>
+    <li id="D-1">The decisions of Kiln stay: Kiln ADR-0003, ADR-0004 and ADR-0005.</li>
+    <li id="D-2">Each app asks an owner for only the permissions that it needs.</li>
+    <li id="D-3">Each app gets its install events and its install tokens with no other app in the path.</li>
+    <li id="D-4">One install by an owner makes the tenant in the three apps.</li>
+    <li id="D-5">No GitHub token reaches a page in a browser or a renderer process (Kiln ADR-0001, NFR-7).</li>
   </ol>
 </section>
 
@@ -473,15 +475,15 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
   <h2>Options considered</h2>
   <article class="option" id="OPT-1">
     <h3><span class="option-id">OPT-1</span>One shared GitHub App</h3>
-    <p>One GitHub App for the three apps. Lumberyard gets its webhook and sends each install event to Kiln and hosted Benchdog with a signed call.</p>
-    <ul class="pros"><li>One install and one approval for each organization.</li><li>A tenant has the same id in the three apps, so the links work.</li></ul>
-    <ul class="cons"><li>The permissions are the union of the needs of the three apps.</li><li>One private key serves three apps. A leak touches each of them.</li></ul>
+    <p>One GitHub App for the three apps. One app gets the webhook and sends each install event to the other two.</p>
+    <ul class="pros"><li>One install and one approval for each organization.</li></ul>
+    <ul class="cons"><li>The permissions are the union of the needs of the three apps.</li><li>Kiln ADR-0003 and ADR-0004 need an amendment.</li><li>One private key serves three apps, and one app forwards the events of the others.</li></ul>
   </article>
   <article class="option" id="OPT-2">
     <h3><span class="option-id">OPT-2</span>One GitHub App for each app</h3>
-    <p>Lumberyard, Kiln and Benchdog each register a GitHub App and get their own installs.</p>
-    <ul class="pros"><li>Each app asks only for its own permissions.</li><li>A leaked key touches one app.</li></ul>
-    <ul class="cons"><li>Three installs for each organization.</li><li>A tenant can exist in one app and not in the next, and a link then fails.</li></ul>
+    <p>Lumberyard, Kiln and Benchdog each register a GitHub App and get their own installs. The Lumberyard app is named Lumberyard, and its bot is <code>lumberyard[bot]</code>.</p>
+    <ul class="pros"><li>Each app asks only for its own permissions.</li><li>The plan of Kiln stays as it is.</li><li>A leaked key touches one app.</li></ul>
+    <ul class="cons"><li>An owner installs up to three apps.</li><li>A tenant can exist in Lumberyard and not in Kiln, so a link can have no target.</li></ul>
   </article>
   <article class="option" id="OPT-3">
     <h3><span class="option-id">OPT-3</span>The OAuth app of today</h3>
@@ -492,37 +494,39 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
   <div class="table-wrap"><table class="matrix">
     <thead><tr><th>Driver</th><th data-option="OPT-1">OPT-1</th><th data-option="OPT-2">OPT-2</th><th data-option="OPT-3">OPT-3</th></tr></thead>
     <tbody>
-      <tr data-driver="D-1"><th>D-1</th><td data-score="good">One install.</td><td data-score="bad">Three installs.</td><td data-score="bad">No install.</td></tr>
-      <tr data-driver="D-2"><th>D-2</th><td data-score="neutral">The union of three apps, still read-only on members.</td><td data-score="good">Each app asks for its own.</td><td data-score="neutral">OAuth scopes are wide.</td></tr>
-      <tr data-driver="D-3"><th>D-3</th><td data-score="good">One webhook, sent on to the other apps.</td><td data-score="good">A webhook for each app.</td><td data-score="bad">None.</td></tr>
-      <tr data-driver="D-4"><th>D-4</th><td data-score="good">The servers and the main processes keep the tokens.</td><td data-score="good">The same.</td><td data-score="neutral">One token in the config of a deploy.</td></tr>
+      <tr data-driver="D-1"><th>D-1</th><td data-score="bad">Two Kiln ADRs change.</td><td data-score="good">No Kiln change.</td><td data-score="neutral">No Kiln change, and no tenant.</td></tr>
+      <tr data-driver="D-2"><th>D-2</th><td data-score="neutral">The union of three apps.</td><td data-score="good">Each app asks for its own.</td><td data-score="neutral">OAuth scopes are wide.</td></tr>
+      <tr data-driver="D-3"><th>D-3</th><td data-score="neutral">One app forwards the events.</td><td data-score="good">A webhook for each app.</td><td data-score="bad">None.</td></tr>
+      <tr data-driver="D-4"><th>D-4</th><td data-score="good">One install.</td><td data-score="bad">Up to three installs.</td><td data-score="bad">No install.</td></tr>
+      <tr data-driver="D-5"><th>D-5</th><td data-score="good">The servers and the main processes keep the tokens.</td><td data-score="good">The same.</td><td data-score="neutral">One token in the config of a deploy.</td></tr>
     </tbody>
   </table></div>
 </section>
 
 <section id="decision">
   <h2>Decision</h2>
-  <p class="chosen" data-option="OPT-1">Chosen: OPT-1, one shared GitHub App. It is best on D-1, which the links of the PRD need. It gives away the smallest set of permissions for each app, and it puts three apps behind one key.</p>
+  <p class="chosen" data-option="OPT-2">Chosen: OPT-2, one GitHub App for each app. Joe Gaudet chose it on D-1: the plan of Kiln stays. It is also best on D-2 and D-3. It gives away D-4: an owner installs each app that the team uses.</p>
 </section>
 
 <section id="consequences">
   <h2>Consequences</h2>
   <ul class="consequences">
-    <li data-kind="good">An owner installs one app, and the tenant exists in Lumberyard, Kiln and Benchdog.</li>
-    <li data-kind="good">The pull requests of a publish come from the bot of the app, with no token of a person.</li>
-    <li data-kind="bad">Kiln ADR-0003 and ADR-0004 need an amendment. Kiln work item WI-16 of the PRD does it, after Joe Gaudet agrees.</li>
-    <li data-kind="bad">Lumberyard is the only receiver of the webhook. When it is down, Kiln and Benchdog get the install events late, from the redelivery of GitHub.</li>
-    <li data-kind="bad">A leak of the private key touches three apps. The key lives in the secret store of the Lumberyard deploy and of the auth worker only.</li>
-    <li data-kind="neutral">To go back to OPT-2, register a second app for Kiln. The tenants stay, with a second install.</li>
+    <li data-kind="good">Kiln ADR-0003, ADR-0004 and ADR-0005 stay as they are.</li>
+    <li data-kind="good">Lumberyard gets only its own webhook, and forwards nothing.</li>
+    <li data-kind="good">A leak of a private key touches one app.</li>
+    <li data-kind="bad">A team can install Lumberyard and not Kiln or Benchdog. The Linked panel then shows the install link of the missing app (FR-11).</li>
+    <li data-kind="bad">Three GitHub Apps to register and maintain, each with its own key and webhook secret.</li>
+    <li data-kind="neutral">Each app names a tenant by the login of its organization, so the links work across apps.</li>
+    <li data-kind="neutral">A move to OPT-1 later needs a new install by each organization.</li>
   </ul>
 </section>
 
 <section id="confirmation">
   <h2>Confirmation</h2>
   <ul>
-    <li>The tests of WI-2 cover each install event, a bad signature and a resend.</li>
-    <li>A test of the forward sends an install event to a fake Kiln and a fake Benchdog, and checks the signature on each.</li>
-    <li>A review check: a change to the permissions of the GitHub App needs an approval from each app team.</li>
+    <li>The tests of WI-2 cover each install event of the Lumberyard GitHub App, a bad signature and a resend.</li>
+    <li>A test of the Linked panel (WI-13) with no Kiln tenant shows the install link of Kiln.</li>
+    <li>A review check: a change to the permissions of the Lumberyard GitHub App names the requirement that needs it.</li>
   </ul>
 </section>
 
@@ -532,13 +536,14 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
   <div class="table-wrap"><table class="interview">
     <thead><tr><th>Question</th><th>Answer</th><th>Source</th></tr></thead>
     <tbody>
-      <tr><td>How does a person sign in?</td><td>One GitHub App.</td><td>User</td></tr>
-      <tr><td>What is a tenant?</td><td>A GitHub organization.</td><td>User</td></tr>
+      <tr><td>How does a person sign in?</td><td>With a GitHub App.</td><td>User</td></tr>
+      <tr><td>Does Kiln change to one shared GitHub App?</td><td>No. Each app keeps its own GitHub App.</td><td>User</td></tr>
+      <tr><td>What is the name of the Lumberyard GitHub App?</td><td>Lumberyard, with the bot <code>lumberyard[bot]</code>.</td><td>User</td></tr>
+      <tr><td>Which service gets the install webhook?</td><td>Lumberyard. With one app for each app, it gets only its own events.</td><td>User</td></tr>
+      <tr><td>What does the Linked panel show for an app that the team did not install?</td><td>An install link.</td><td>User</td></tr>
+      <tr><td>What is a tenant?</td><td>A GitHub organization or a personal account that installs the app.</td><td>User</td></tr>
       <tr><td>How does Lumberyard sign in today?</td><td>A GitHub OAuth app.</td><td>Code (ember-workbench/_kb/server/src/auth.ts:219)</td></tr>
       <tr><td>Does Kiln have a plan for a GitHub App?</td><td>Yes: its own app, with an auth worker on Vercel and the device flow on the desktop.</td><td>Kiln ADR-0003, ADR-0004 and ADR-0005</td></tr>
-      <tr><td>Can this ADR change a Kiln decision?</td><td>Only with a question to Joe. This ADR is that question.</td><td>Kiln CLAUDE.md</td></tr>
-      <tr><td>Which app gets the webhook?</td><td>Lumberyard, and it sends each event to Kiln and Benchdog.</td><td>Assumption</td></tr>
-      <tr><td>What are the name and the bot of the app?</td><td>Unknown. An open question of the PRD.</td><td>Assumption</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -547,7 +552,10 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
   <h2>Changelog</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
-    <tbody><tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Proposed.</td></tr></tbody>
+    <tbody>
+      <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Proposed, with OPT-1: one shared GitHub App.</td></tr>
+      <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Joe Gaudet chose OPT-2: one GitHub App for each app. Accepted, with the new title.</td></tr>
+    </tbody>
   </table></div>
 </section>
 

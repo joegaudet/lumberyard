@@ -409,7 +409,7 @@ table.interview td:first-child{color:var(--ink)}
 ul.assumptions li::marker{color:var(--accent-strong)}
 @media print{figure.uml .uml-bar,.uml-hint{display:none}}
 .decision .review[data-state="in-review"]::before{content:"In review";display:inline-block;font:600 11px/1.5 var(--font-sans);text-transform:uppercase;letter-spacing:.06em;background:var(--info-bg);color:var(--info);border-radius:var(--radius-pill);padding:0 8px;margin-right:var(--space-2)}
-</style><!-- /skillsaw:style --><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="../../index.html#group-plan">Plan</a></li><li><span aria-current="page">Lumberyard for Many Teams</span></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><script type="application/json" class="sk-nav">{"here":"prd/2026-12-06-lumberyard-for-teams","kb":"../../index.html","groups":[{"title":"Plan","projects":[{"title":"Lumberyard for Many Teams","href":"../../index.html#p-prd-2026-12-06-lumberyard-for-teams","docs":[{"key":"prd/2026-12-06-lumberyard-for-teams","label":"PRD","title":"Lumberyard for Many Teams","href":"#"},{"key":"adr/0001-tenants-share-one-database","label":"ADR","title":"Tenants Share One Database with Row-Level Security","href":"../../adr/0001-tenants-share-one-database/index.html"},{"key":"adr/0002-claude-record-sync-runner","label":"ADR","title":"A Sync Runner in Claude Moves the Record, and Skillsaw Notifies Pages","href":"../../adr/0002-claude-record-sync-runner/index.html"},{"key":"adr/0003-one-shared-github-app","label":"ADR","title":"One Shared GitHub App for Lumberyard, Kiln and Benchdog","href":"../../adr/0003-one-shared-github-app/index.html"},{"key":"adr/0004-https-links-with-desktop-mirror","label":"ADR","title":"Links Are https URLs with the Organization, and Desktop Apps Mirror Them","href":"../../adr/0004-https-links-with-desktop-mirror/index.html"},{"key":"adr/0005-offline-read-cache-in-dovetail","label":"ADR","title":"The Offline Copy Is a Read Cache in Dovetail","href":"../../adr/0005-offline-read-cache-in-dovetail/index.html"}]}]}]}</script><script type="application/json" class="sk-share">{"key":"prd/2026-12-06-lumberyard-for-teams","title":"Lumberyard for Many Teams","links":[]}</script><!-- /skillsaw:crumbs -->
+</style><!-- /skillsaw:style --><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="../../index.html#group-plan">Plan</a></li><li><span aria-current="page">Lumberyard for Many Teams</span></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><script type="application/json" class="sk-nav">{"here":"prd/2026-12-06-lumberyard-for-teams","kb":"../../index.html","groups":[{"title":"Plan","projects":[{"title":"Lumberyard for Many Teams","href":"../../index.html#p-prd-2026-12-06-lumberyard-for-teams","docs":[{"key":"prd/2026-12-06-lumberyard-for-teams","label":"PRD","title":"Lumberyard for Many Teams","href":"#"},{"key":"adr/0001-tenants-share-one-database","label":"ADR","title":"Tenants Share One Database with Row-Level Security","href":"../../adr/0001-tenants-share-one-database/index.html"},{"key":"adr/0002-claude-record-sync-runner","label":"ADR","title":"A Sync Runner in Claude Moves the Record, and Skillsaw Notifies Pages","href":"../../adr/0002-claude-record-sync-runner/index.html"},{"key":"adr/0003-a-github-app-for-each-app","label":"ADR","title":"Each App Has Its Own GitHub App","href":"../../adr/0003-a-github-app-for-each-app/index.html"},{"key":"adr/0004-https-links-with-desktop-mirror","label":"ADR","title":"Links Are https URLs with the Organization, and Desktop Apps Mirror Them","href":"../../adr/0004-https-links-with-desktop-mirror/index.html"},{"key":"adr/0005-offline-read-cache-in-dovetail","label":"ADR","title":"The Offline Copy Is a Read Cache in Dovetail","href":"../../adr/0005-offline-read-cache-in-dovetail/index.html"},{"key":"adr/0006-hosted-benchdog","label":"ADR","title":"Benchdog Is Hosted Once for All Tenants","href":"../../adr/0006-hosted-benchdog/index.html"}]}]}]}</script><script type="application/json" class="sk-share">{"key":"prd/2026-12-06-lumberyard-for-teams","title":"Lumberyard for Many Teams","links":[]}</script><!-- /skillsaw:crumbs -->
 
 <div class="shell">
 <nav class="toc" aria-label="Contents"></nav>
@@ -425,20 +425,20 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <div><dt>Created</dt><dd data-meta="created"><time>2026-12-06</time></dd></div>
     <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-06</time></dd></div>
     <div><dt>One-pager</dt><dd data-meta="one-pager">None</dd></div>
-    <div><dt>Related</dt><dd data-meta="related"><a href="../../adr/0001-tenants-share-one-database/index.html" title="Tenants Share One Database with Row-Level Security">ADR-0001</a>, <a href="../../adr/0002-claude-record-sync-runner/index.html" title="A Sync Runner in Claude Moves the Record, and Skillsaw Notifies Pages">ADR-0002</a>, <a href="../../adr/0003-one-shared-github-app/index.html" title="One Shared GitHub App for Lumberyard, Kiln and Benchdog">ADR-0003</a>, <a href="../../adr/0004-https-links-with-desktop-mirror/index.html" title="Links Are https URLs with the Organization, and Desktop Apps Mirror Them">ADR-0004</a>, <a href="../../adr/0005-offline-read-cache-in-dovetail/index.html" title="The Offline Copy Is a Read Cache in Dovetail">ADR-0005</a></dd></div>
+    <div><dt>Related</dt><dd data-meta="related"><a href="../../adr/0001-tenants-share-one-database/index.html" title="Tenants Share One Database with Row-Level Security">ADR-0001</a>, <a href="../../adr/0002-claude-record-sync-runner/index.html" title="A Sync Runner in Claude Moves the Record, and Skillsaw Notifies Pages">ADR-0002</a>, <a href="../../adr/0003-a-github-app-for-each-app/index.html" title="Each App Has Its Own GitHub App">ADR-0003</a>, <a href="../../adr/0004-https-links-with-desktop-mirror/index.html" title="Links Are https URLs with the Organization, and Desktop Apps Mirror Them">ADR-0004</a>, <a href="../../adr/0005-offline-read-cache-in-dovetail/index.html" title="The Offline Copy Is a Read Cache in Dovetail">ADR-0005</a>, <a href="../../adr/0006-hosted-benchdog/index.html" title="Benchdog Is Hosted Once for All Tenants">ADR-0006</a></dd></div>
   </dl>
 </header>
 
 <section id="summary">
   <h2>Summary</h2>
-  <p>Lumberyard serves one team today: one index, one list of editors and one GitHub token, and Postgres is its only store. This PRD makes it serve many teams, with one tenant for each GitHub organization that installs the shared GitHub App. Claude becomes the system of record of the pages, notes and threads. Postgres stays the live store. Three paths keep the two stores in step: the Skillsaw skills, a scheduled Claude task and the desktop app. Lumberyard gets an Electron build that opens each page and note offline. Lumberyard, Kiln and Benchdog stay three apps, and they link to each other for each tenant. The PRD has 18 functional and 7 non-functional requirements. The part with the most risk is the Claude record: no server API writes to it, so each write runs as a Claude user.</p>
+  <p>Lumberyard serves one team today: one index, one list of editors and one GitHub token, and Postgres is its only store. This PRD makes it serve many teams, with one tenant for each GitHub organization that installs the Lumberyard GitHub App. Claude becomes the system of record of the pages, notes and threads. Postgres stays the live store. Three paths keep the two stores in step: the Skillsaw skills, a scheduled Claude task and the desktop app. Lumberyard gets an Electron build that opens each page and note offline. Lumberyard, Kiln and Benchdog stay three apps, and they link to each other for each tenant. The PRD has 18 functional and 7 non-functional requirements. The part with the most risk is the Claude record: no server API writes to it, so each write runs as a Claude user.</p>
 </section>
 
 <section id="glossary">
   <h2>Glossary</h2>
   <dl class="glossary">
-    <div><dt>Tenant</dt><dd>One install of the shared GitHub App on one GitHub organization or user account, with the repos that the install gives.</dd></div>
-    <div><dt>Shared GitHub App</dt><dd>The one GitHub App that Lumberyard, Kiln and Benchdog use for sign-in and for access to repos. Its name is an open question.</dd></div>
+    <div><dt>Tenant</dt><dd>One install of the Lumberyard GitHub App on one GitHub organization or personal account, with the repos that the install gives.</dd></div>
+    <div><dt>Lumberyard GitHub App</dt><dd>The GitHub App of Lumberyard, for sign-in and for access to repos. Its name is Lumberyard, and its bot is lumberyard[bot]. Kiln and Benchdog have their own apps.</dd></div>
     <div><dt>Member</dt><dd>A signed-in person who is a member of the GitHub organization of a tenant, or the owner of the user account of a tenant.</dd></div>
     <div><dt>System of record</dt><dd>The copy that wins when two copies of a record differ, and from which the other copy can be made again.</dd></div>
     <div><dt>Claude record</dt><dd>The claude.ai artifacts of a tenant: the Skillsaw page artifacts, the published note artifacts and the ledger artifact.</dd></div>
@@ -522,7 +522,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <script type="application/json" class="uml-details">
       {"M": {"title": "Member", "summary": "A member of the GitHub organization of the tenant.", "body": "Reads the pages and the notes, and comments on them.", "reqs": ["FR-3"]},
        "E": {"title": "Editor", "summary": "A member with write access to a repo of the tenant.", "body": "Writes and publishes notes.", "reqs": ["FR-3"]},
-       "O": {"title": "Organization owner", "summary": "An owner of the GitHub organization.", "body": "Installs the shared GitHub App, picks the repos and changes the tenant settings.", "reqs": ["FR-1"]},
+       "O": {"title": "Organization owner", "summary": "An owner of the GitHub organization.", "body": "Installs the Lumberyard GitHub App, picks the repos and changes the tenant settings.", "reqs": ["FR-1"]},
        "G": {"title": "Agent with Skillsaw", "summary": "A Claude session with the Skillsaw skills.", "body": "Writes pages, publishes them to claude.ai and notifies Lumberyard. The scheduled sync runner is also an agent.", "reqs": ["FR-5", "FR-6"]},
        "U1": {"title": "Read and comment", "summary": "The use of today, for each tenant.", "body": "Each route and room checks the tenant.", "reqs": ["FR-3", "NFR-1"]},
        "U2": {"title": "Write a note", "summary": "The notes of today, for each tenant.", "body": "A note also goes to the Claude record.", "reqs": ["FR-6", "FR-8"]},
@@ -566,7 +566,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
 
 <section id="proposed">
   <h2 data-state="proposed">Proposed state</h2>
-  <p>Each record of Lumberyard gets a tenant. A tenant is one install of the shared GitHub App (DEC-2). The web app and the new desktop app put the tenant in each URL: <code>/acme-labs/p/billing-api/prd/…</code>. The server keeps each tenant apart in each table, route and room (DEC-5).</p>
+  <p>Each record of Lumberyard gets a tenant. A tenant is one install of the Lumberyard GitHub App (DEC-2). The web app and the new desktop app put the tenant in each URL: <code>/acme-labs/p/billing-api/prd/…</code>. The server keeps each tenant apart in each table, route and room (DEC-5).</p>
   <p>Claude is the system of record (DEC-3). Three paths keep Postgres and Claude in step (DEC-6):</p>
   <ul>
     <li>Claude to Lumberyard: a Skillsaw skill publishes a page to claude.ai, then sends it to the notify API of the tenant.</li>
@@ -592,7 +592,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
         D --> S
         S --> P[(Postgres live store)]:::changed
         S --> I[Tenant index]:::changed
-        S --> H[Shared GitHub App]:::added
+        S --> H[Lumberyard GitHub App]:::added
         S --> F[Hosted Benchdog]:::added
         K[Skillsaw skills]:::changed --> C[Claude record]:::changed
         K --> N[Notify API]:::added
@@ -610,8 +610,8 @@ ul.assumptions li::marker{color:var(--accent-strong)}
        "S": {"title": "Lumberyard server", "summary": "Serves each tenant.", "body": "Each route, room and query has the tenant. It gets the notify API and the sync API.", "reqs": ["FR-1", "NFR-1", "NFR-6"]},
        "P": {"title": "Postgres live store", "summary": "Gets a tenant column in each table.", "body": "It stays the store of the live rooms and the API. Row-level security keeps the tenants apart.", "reqs": ["NFR-1"]},
        "I": {"title": "Index", "summary": "Today one file. Then one index for each tenant.", "body": "The server reads docs/tree.json and links.json of each repo of the install, and each notify changes one page.", "reqs": ["FR-4"]},
-       "G": {"title": "GitHub OAuth app and token", "summary": "Removed.", "body": "The shared GitHub App replaces the OAuth app and the one token."},
-       "H": {"title": "Shared GitHub App", "summary": "New: sign-in and repo access for the three apps.", "body": "Its install makes the tenant. Its install token reads the repos and opens the pull requests of a publish.", "reqs": ["FR-1", "FR-2"]},
+       "G": {"title": "GitHub OAuth app and token", "summary": "Removed.", "body": "The Lumberyard GitHub App replaces the OAuth app and the one token."},
+       "H": {"title": "Lumberyard GitHub App", "summary": "New: sign-in and repo access for Lumberyard.", "body": "Its install makes the tenant. Its install token reads the repos and opens the pull requests of a publish.", "reqs": ["FR-1", "FR-2"]},
        "F": {"title": "Hosted Benchdog", "summary": "New: the flags of each tenant.", "body": "Lumberyard reads its flags from it, and the Linked panel shows the flags that a page names.", "reqs": ["FR-11", "FR-16"]},
        "T": {"title": "workbench-tree script", "summary": "Stays for the public static page.", "body": "Lumberyard no longer needs it: the tenant index comes from the repos."},
        "K": {"title": "Skillsaw skills", "summary": "Notify Lumberyard after each publish.", "body": "The skills also run the sync runner in a scheduled task.", "reqs": ["FR-5", "FR-6"]},
@@ -748,17 +748,17 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   <h2>Requirements</h2>
   <p>A functional requirement is <code>FR-n</code>. A non-functional requirement is <code>NFR-n</code>. Each has Given/When/Then acceptance criteria, which become the first tests.</p>
   <article class="req" id="FR-1">
-    <h3><span class="req-id">FR-1</span>A tenant for each install of the shared GitHub App</h3>
-    <p>When an owner installs the shared GitHub App on an organization or an account, Lumberyard makes a tenant with the repos of the install.</p>
+    <h3><span class="req-id">FR-1</span>A tenant for each install of the Lumberyard GitHub App</h3>
+    <p>When an owner installs the Lumberyard GitHub App on an organization or a personal account, Lumberyard makes a tenant with the repos of the install. After an uninstall, the data stays for 30 days.</p>
     <ul class="ac">
       <li><b>Given</b> an owner of acme-labs<br><b>When</b> the owner installs the app on acme-labs with 5 repos<br><b>Then</b> Lumberyard has the tenant acme-labs with the 5 repos<br><b>And</b> /acme-labs shows the pages of the 5 repos<br></li>
-      <li><b>Given</b> the tenant acme-labs<br><b>When</b> the owner removes the install<br><b>Then</b> nobody can open a page of acme-labs<br><b>And</b> its data stays for the time that the open question decides<br></li>
+      <li><b>Given</b> the tenant acme-labs<br><b>When</b> the owner removes the install<br><b>Then</b> nobody can open a page of acme-labs<br><b>And</b> a new install in 30 days brings back its data<br><b>And</b> after 30 days the server deletes its data<br></li>
       <li><b>Given</b> an install webhook with a bad signature<br><b>When</b> it arrives<br><b>Then</b> the server answers 401 and changes nothing<br></li>
     </ul>
   </article>
   <article class="req" id="FR-2">
-    <h3><span class="req-id">FR-2</span>Sign-in with the shared GitHub App, and the organization menu</h3>
-    <p>A person signs in with the shared GitHub App. The organization menu shows each tenant where the person is a member.</p>
+    <h3><span class="req-id">FR-2</span>Sign-in with the Lumberyard GitHub App, and the organization menu</h3>
+    <p>A person signs in with the Lumberyard GitHub App. The organization menu shows each tenant where the person is a member.</p>
     <ul class="ac">
       <li><b>Given</b> a member of acme-labs and of ember-workbench<br><b>When</b> the person signs in<br><b>Then</b> the organization menu shows the two tenants<br></li>
       <li><b>Given</b> a person who is not a member of acme-labs<br><b>When</b> the person opens /acme-labs<br><b>Then</b> Lumberyard says "You are not a member of acme-labs"<br><b>And</b> shows no page of the tenant<br></li>
@@ -766,10 +766,11 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   </article>
   <article class="req" id="FR-3">
     <h3><span class="req-id">FR-3</span>The roles come from GitHub</h3>
-    <p>A member can read and comment. A member with write access to a repo of the tenant can write notes. An organization owner can change the tenant settings. A tenant can permit public read.</p>
+    <p>A member can read and comment. A member with write access to a repo of the tenant can write notes. An organization owner can change the tenant settings. The pages are public to read when each repo of the tenant is public, and an owner can turn that off.</p>
     <ul class="ac">
       <li><b>Given</b> Bo, a member of acme-labs with read access only<br><b>When</b> Bo opens a note<br><b>Then</b> Bo can comment<br><b>And</b> Bo cannot change the text<br></li>
       <li><b>Given</b> the tenant ember-workbench with public read on<br><b>When</b> a person with no sign-in opens a page<br><b>Then</b> the page shows<br><b>And</b> the comment box asks the person to sign in<br></li>
+      <li><b>Given</b> the tenant acme-labs with one private repo<br><b>When</b> a person with no sign-in opens one of its pages<br><b>Then</b> the server answers 404<br></li>
     </ul>
   </article>
   <article class="req" id="FR-4">
@@ -829,10 +830,11 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   </article>
   <article class="req" id="FR-11">
     <h3><span class="req-id">FR-11</span>Each page and project links to Kiln and Benchdog</h3>
-    <p>The Linked panel of a page shows the Kiln pull requests that change it and the Benchdog flags that it names. Each project on the home page links to its stacks and its flags.</p>
+    <p>The Linked panel of a page shows the Kiln pull requests that change it and the Benchdog flags that it names. Each project on the home page links to its stacks and its flags. When the tenant has no install of Kiln or Benchdog, the panel links to the install of that app.</p>
     <ul class="ac">
       <li><b>Given</b> the PRD Invoice export, which names the flag billing.export_jobs<br><b>When</b> a member opens it<br><b>Then</b> the Linked panel shows the flag and its state in Benchdog<br><b>And</b> the Kiln pull requests that change the page<br></li>
       <li><b>Given</b> Kiln or Benchdog does not answer<br><b>When</b> the panel loads<br><b>Then</b> the panel shows the plain links<br><b>And</b> the page shows with no delay<br></li>
+      <li><b>Given</b> acme-labs with no install of Kiln<br><b>When</b> a member opens a page<br><b>Then</b> the Kiln part of the panel links to the install of the Kiln GitHub App<br></li>
     </ul>
   </article>
   <article class="req" id="FR-12">
@@ -1107,7 +1109,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
          "COMMENT_EVENTS": {"title": "comment_events", "summary": "Gets tenant_id.", "body": "The notifications of a note read them in the tenant only.", "why": "A comment event belongs to the tenant of its note.", "reqs": ["NFR-1"], "paths": ["ember-workbench/_kb/server/src/migrations.ts:59"]},
          "DOC_UPDATES": {"title": "doc_updates", "summary": "Gets tenant_id.", "body": "The room name also gets the tenant.", "why": "The Yjs updates of a note belong to one tenant.", "reqs": ["NFR-1"], "paths": ["ember-workbench/_kb/server/src/migrations.ts:70"]},
          "NOTIFICATIONS": {"title": "notifications", "summary": "Gets tenant_id.", "body": "The inbox shows the tenant of each notification.", "why": "A person in two tenants gets notifications from the two, and each link must open the right tenant.", "reqs": ["NFR-1"], "paths": ["ember-workbench/_kb/server/src/migrations.ts:78"]},
-         "TENANTS": {"title": "tenants (new)", "summary": "One row for each install.", "body": "installation_id comes from the install webhook. account is the organization or user login. state is active, suspended or deleted.", "why": "No table has a tenant today, and each other table needs one to point to.", "reqs": ["FR-1"]},
+         "TENANTS": {"title": "tenants (new)", "summary": "One row for each install.", "body": "installation_id comes from the install webhook. account is the organization or user login. state is active, suspended or uninstalled. The server deletes an uninstalled tenant after 30 days. public_read is the switch of an owner, on when each repo is public.", "why": "No table has a tenant today, and each other table needs one to point to.", "reqs": ["FR-1"]},
          "MEMBERSHIPS": {"title": "memberships (new)", "summary": "The role of a person in a tenant.", "body": "role is member, editor or owner, from GitHub. checked_at gives the age of the check: Lumberyard checks it again after 10 minutes.", "why": "Each request must know the role without a GitHub call each time.", "reqs": ["FR-2", "FR-3"]},
          "TENANT_REPOS": {"title": "tenant_repos (new)", "summary": "The repos of an install.", "body": "The install webhook changes the rows. project is the slug in the tree.", "why": "The index of a tenant comes from its repos.", "reqs": ["FR-1", "FR-4"]},
          "PAGES": {"title": "pages (new)", "summary": "The pages of a tenant.", "body": "The HTML and the sha256 of each page, from its repo or its last notify, and the link of its claude.ai artifact.", "why": "Lumberyard cannot read a claude.ai artifact. The notify gives the HTML, and the server must keep it.", "reqs": ["FR-4", "FR-5", "FR-9"]},
@@ -1122,7 +1124,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <h3 id="api">API</h3>
     <p>Each route of a tenant moves under <code>/api/orgs/{org}/</code>. The server gets the install webhook, the notify API, the sync API and the links. Skillsaw gets two commands.</p>
     <details class="endpoint" id="api-1" data-change="added" data-reqs="FR-1">
-      <summary><span class="method">POST</span><code class="route">/api/github/webhook</code><span class="purpose">Install events of the shared GitHub App</span></summary>
+      <summary><span class="method">POST</span><code class="route">/api/github/webhook</code><span class="purpose">Install events of the Lumberyard GitHub App</span></summary>
       <div class="semantics"><p>GitHub calls it. The server checks the signature with the webhook secret and answers 401 for a bad one. <code>installation</code> events make, suspend or delete a tenant. <code>installation_repositories</code> events change its repos. A resend of the same delivery id changes nothing.</p></div>
       <div class="exchange">
         <div><div class="overline">Request</div><pre class="request"><code>POST /api/github/webhook
@@ -1214,7 +1216,7 @@ Authorization: Bearer lys_…</code></pre></div>
     </details>
     <details class="endpoint" id="api-10" data-change="added" data-reqs="FR-11">
       <summary><span class="method">GET</span><code class="route">/api/orgs/{org}/links</code><span class="purpose">The Kiln and Benchdog links of a page</span></summary>
-      <div class="semantics"><p>The Linked panel calls it. The server asks Kiln and Benchdog with a time limit of 2 seconds. When one does not answer, the list has the plain links of that app.</p></div>
+      <div class="semantics"><p>The Linked panel calls it. The server asks Kiln and Benchdog with a time limit of 2 seconds. When one does not answer, the list has the plain links of that app. When one has no tenant for the organization, the answer gives the install link of that app.</p></div>
       <div class="exchange">
         <div><div class="overline">Request</div><pre class="request"><code>GET /api/orgs/acme-labs/links?page=billing-api/prd/2026-12-01-invoice-export</code></pre></div>
         <div><div class="overline">Response</div><pre class="response"><code>200 OK
@@ -1319,7 +1321,7 @@ Authorization: Bearer lys_…</code></pre></div>
           LinkResolver --> IndexSource
       </script>
       <script type="application/json" class="uml-details">
-        {"Auth": {"title": "Auth", "summary": "Signs in with the shared GitHub App.", "body": "The callback keeps the user token of the GitHub App in the server only. tenantsOf reads the installs where the person is a member.", "why": "The OAuth app and KB_EDITORS give one team only.", "reqs": ["FR-2"], "paths": ["ember-workbench/_kb/server/src/auth.ts:123"]},
+        {"Auth": {"title": "Auth", "summary": "Signs in with the Lumberyard GitHub App.", "body": "The callback keeps the user token of the GitHub App in the server only. tenantsOf reads the installs where the person is a member.", "why": "The OAuth app and KB_EDITORS give one team only.", "reqs": ["FR-2"], "paths": ["ember-workbench/_kb/server/src/auth.ts:123"]},
          "Access": {"title": "Access", "summary": "Roles for each tenant.", "body": "roleOf reads memberships and checks GitHub again after 10 minutes.", "why": "The role of a person differs from one tenant to the next.", "reqs": ["FR-3", "NFR-1"], "paths": ["ember-workbench/_kb/server/src/auth.ts:71"]},
          "IndexSource": {"title": "IndexSource", "summary": "One index for each tenant.", "body": "It reads the repos of the tenant with the install token, and the pages table.", "why": "The index of today is one file for the deploy.", "reqs": ["FR-4"], "paths": ["ember-workbench/_kb/server/src/index-source.ts:143"]},
          "Writes": {"title": "Writes", "summary": "Gets the tenant from the room.", "body": "Each write sets app.tenant_id for row-level security, and bumps the version of the record.", "why": "Each record now has a tenant and a version.", "reqs": ["NFR-1", "FR-6"], "paths": ["ember-workbench/_kb/server/src/writes.ts:131"]},
@@ -1329,7 +1331,7 @@ Authorization: Bearer lys_…</code></pre></div>
          "NotifyApi": {"title": "NotifyApi (new)", "summary": "Pages from the Skillsaw skills.", "body": "Checks the notify token, stores the page and runs Reanchor for it.", "why": "The server cannot read a claude.ai artifact, so the skill sends the page.", "reqs": ["FR-5", "FR-9", "NFR-3"]},
          "SyncApi": {"title": "SyncApi (new)", "summary": "The two calls of the sync runner.", "body": "changes reads the records after the cursor. apply writes the Claude copies, and keeps a lock for each tenant.", "why": "The runner is outside the server and needs a narrow API.", "reqs": ["FR-6", "FR-7"]},
          "RecordHistory": {"title": "RecordHistory (new)", "summary": "Keeps the copies that lost.", "body": "Writes record_history and the notification to the author.", "why": "The Claude copy wins a conflict, and the author must not lose text with no trace.", "reqs": ["FR-6"]},
-         "LinkResolver": {"title": "LinkResolver (new)", "summary": "Links to Kiln and Benchdog.", "body": "Reads the flags that a page names and the pull requests that change its file, with a time limit of 2 seconds.", "why": "The Linked panel needs data from two other apps.", "reqs": ["FR-11"]}}
+         "LinkResolver": {"title": "LinkResolver (new)", "summary": "Links to Kiln and Benchdog.", "body": "Reads the flags that a page names and the pull requests that change its file, with a time limit of 2 seconds. With no tenant in an app, it gives the install link of that app.", "why": "The Linked panel needs data from two other apps.", "reqs": ["FR-11"]}}
       </script>
     </figure>
   </div>
@@ -1429,8 +1431,8 @@ Authorization: Bearer lys_…</code></pre></div>
   <ul>
     <li>Tenants: each route, room and notification checks the tenant and the role. Postgres row-level security checks each row again (NFR-1).</li>
     <li>Tokens: the install token of the GitHub App and the user tokens stay in the server. The notify and sync tokens are random, stored as SHA-256, and good for one tenant. An owner revokes them in the tenant settings.</li>
-    <li>Public read: off for a new tenant. The tenant <code>ember-workbench</code> keeps public read, as today.</li>
-    <li>New data flow: the threads, the comments and the notes of a tenant go to the claude.ai artifacts of its Claude organization. The ledger rules give write access to the sync users only, and read access to the Claude organization of the tenant.</li>
+    <li>Public read: on when each repo of the tenant is public, and off when one repo is private. An owner can turn it off. The repo of <code>ember-workbench</code> is public, so it stays public.</li>
+    <li>New data flow: the threads, the comments and the notes of a tenant go to the claude.ai artifacts of its Claude organization. The ledger rules give write access to the sync users only, and read access to the Claude organization of the tenant. The owner who installs the app owns the ledger and its scheduled task. A second owner can be the backup sync user.</li>
     <li>Notify input: the server keeps the HTML of a notify and serves it in the sandboxed page frame of today. It does not run its scripts in the app origin.</li>
     <li>Desktop: NFR-7. The renderer has no token. The main process keeps the GitHub token in the keychain of the system.</li>
   </ul>
@@ -1482,12 +1484,12 @@ Authorization: Bearer lys_…</code></pre></div>
     <p>The migration adds the tables of the data model and the tenant columns, with row-level security on each tenant table. Each request runs in a transaction with <code>app.tenant_id</code>. A test with two tenants reads and writes each table and finds no row of the other tenant.</p>
   </article>
   <article class="work" id="WI-2" data-depends="WI-1" data-reqs="FR-1 FR-2" data-estimate="3" data-team="Lumberyard" data-issue="">
-    <h3><span class="work-id">WI-2</span>Install webhook of the shared GitHub App</h3>
-    <p>POST /api/github/webhook checks the signature and keeps the tenants and their repos. Tests cover created, suspend, deleted, repos added and removed, a bad signature and a resend.</p>
+    <h3><span class="work-id">WI-2</span>Install webhook of the Lumberyard GitHub App</h3>
+    <p>POST /api/github/webhook checks the signature and keeps the tenants and their repos. After an uninstall, a daily job deletes the data of the tenant at 30 days. Tests cover created, suspend, deleted, repos added and removed, a bad signature and a resend.</p>
   </article>
   <article class="work" id="WI-3" data-depends="WI-2" data-reqs="FR-2 FR-3 FR-10" data-estimate="4" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-3</span>Sign-in, roles and tenant URLs</h3>
-    <p>Sign-in uses the shared GitHub App. GET /api/me gives the tenants and roles. Each app route starts with the organization, and the organization menu changes it. The links of today redirect to the tenant ember-workbench. Acceptance tests cover the menu, a member, an editor, an owner and a person with no tenant.</p>
+    <p>Sign-in uses the Lumberyard GitHub App. GET /api/me gives the tenants and roles. Public read follows the visibility of the repos. Each app route starts with the organization, and the organization menu changes it. The links of today redirect to the tenant ember-workbench. Acceptance tests cover the menu, a member, an editor, an owner and a person with no tenant.</p>
   </article>
   <article class="work" id="WI-4" data-depends="WI-2" data-reqs="FR-4" data-estimate="3" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-4</span>An index for each tenant</h3>
@@ -1511,7 +1513,7 @@ Authorization: Bearer lys_…</code></pre></div>
   </article>
   <article class="work" id="WI-9" data-depends="WI-8" data-reqs="FR-6 NFR-2" data-estimate="4" data-team="Skillsaw" data-issue="">
     <h3><span class="work-id">WI-9</span>The lumberyard skill and the scheduled task</h3>
-    <p>skillsaw lumberyard sync and the lumberyard skill write the ledger with the artifact tools. A scheduled task runs it each hour for each tenant. A test tenant shows a comment in the ledger in 65 minutes or less, and a ledger change back in Lumberyard.</p>
+    <p>skillsaw lumberyard sync and the lumberyard skill write the ledger with the artifact tools. A scheduled task in the Claude account of the owner who installed the app runs it each hour. A test tenant shows a comment in the ledger in 65 minutes or less, and a ledger change back in Lumberyard.</p>
   </article>
   <article class="work" id="WI-10" data-depends="WI-9" data-reqs="FR-7 NFR-4" data-estimate="2" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-10</span>Rebuild from the Claude record</h3>
@@ -1522,24 +1524,24 @@ Authorization: Bearer lys_…</code></pre></div>
     <p>The publish marks the note for the Claude part. The next sync run publishes the artifact and sends its link. The publish panel shows the state of the two parts and the two links.</p>
   </article>
   <article class="work" id="WI-12" data-depends="WI-3" data-reqs="FR-10" data-estimate="2" data-team="Lumberyard" data-issue="">
-    <h3><span class="work-id">WI-12</span>The link package for the three apps</h3>
-    <p>A small package gives the URL of each resource of Lumberyard, Kiln and Benchdog, for the web and the desktop. Lumberyard uses it first. Unit tests cover each route.</p>
+    <h3><span class="work-id">WI-12</span>The link package @ember-workbench/links</h3>
+    <p>A new npm package, @ember-workbench/links, gives the URL of each resource of Lumberyard, Kiln and Benchdog, for the web and the desktop. Lumberyard uses it first. Unit tests cover each route.</p>
   </article>
   <article class="work" id="WI-13" data-depends="WI-12 WI-15 WI-16" data-reqs="FR-11" data-estimate="3" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-13</span>The Linked panel</h3>
-    <p>GET /api/orgs/{org}/links and the panel next to the comments. The home page links each project to its stacks and its flags. A test with a slow Kiln shows the plain links after 2 seconds.</p>
+    <p>GET /api/orgs/{org}/links and the panel next to the comments. The home page links each project to its stacks and its flags. A test with a slow Kiln shows the plain links after 2 seconds. A test with no Kiln tenant shows the install link.</p>
   </article>
   <article class="work" id="WI-14" data-depends="" data-reqs="FR-16" data-estimate="5" data-team="Benchdog" data-issue="">
     <h3><span class="work-id">WI-14</span>Hosted Benchdog with tenants</h3>
-    <p>benchdog.ember-workbench.dev serves the dashboard and the admin API for each tenant of the shared GitHub App, with a read token for each app. The plan of Benchdog gives the details.</p>
+    <p>benchdog.ember-workbench.dev serves the dashboard and the admin API for each organization that installs the Benchdog GitHub App, with a read token for each app. The plan of Benchdog gives the details.</p>
   </article>
   <article class="work" id="WI-15" data-depends="WI-14 WI-3" data-reqs="FR-16" data-estimate="2" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-15</span>Lumberyard flags from hosted Benchdog</h3>
     <p>Lumberyard reads the flags of the tenant from hosted Benchdog and keeps the last read for 5 minutes. KB_FLAGS stays for the dev run and the tests.</p>
   </article>
   <article class="work" id="WI-16" data-depends="WI-12" data-reqs="FR-10 FR-11" data-estimate="4" data-team="Kiln" data-issue="">
-    <h3><span class="work-id">WI-16</span>Kiln tenant URLs, links and the shared GitHub App</h3>
-    <p>Kiln uses the organization in its URLs and the link package, and answers the link query of Lumberyard. Its ADR-0003 and ADR-0004 get an amendment for the shared GitHub App.</p>
+    <h3><span class="work-id">WI-16</span>Kiln tenant URLs and links</h3>
+    <p>Kiln uses the organization in its URLs and the link package, and answers the link query of Lumberyard. Kiln keeps its own GitHub App (Kiln ADR-0003).</p>
   </article>
   <article class="work" id="WI-17" data-depends="WI-3" data-reqs="FR-12 NFR-7" data-estimate="5" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-17</span>The Electron build of Lumberyard</h3>
@@ -1614,7 +1616,7 @@ Authorization: Bearer lys_…</code></pre></div>
     <div class="table-wrap"><table class="options">
       <thead><tr><th>Option</th><th>Cost</th><th>Verdict</th></tr></thead>
       <tbody>
-        <tr class="chosen"><td>One install of the shared GitHub App on an organization or an account</td><td>A webhook and a membership check</td><td>The repos, the members and the roles come from GitHub, with no invites. <a href="#requirements">FR-1</a></td></tr>
+        <tr class="chosen"><td>One install of the Lumberyard GitHub App on an organization or a personal account</td><td>A webhook and a membership check</td><td>The repos, the members and the roles come from GitHub, with no invites. <a href="#requirements">FR-1</a></td></tr>
         <tr class="do-nothing"><td>Do nothing: one deploy for each team</td><td>A deploy, a database and an OAuth app for each team</td><td>Many teams is the main goal of this PRD.</td></tr>
         <tr><td>A Lumberyard workspace with invites</td><td>Invite, member and role screens</td><td>It copies data that GitHub already has.</td></tr>
         <tr><td>One Claude organization</td><td>No API gives its members to a server</td><td>Lumberyard cannot check the members.</td></tr>
@@ -1682,17 +1684,17 @@ Authorization: Bearer lys_…</code></pre></div>
   </article>
   <article class="decision" id="DEC-7" data-kind="technical" data-reqs="FR-1 FR-2 FR-4">
     <h3><span class="decision-id">DEC-7</span>Which GitHub App signs in and reads the repos?</h3>
-    <p>Kiln plans its own GitHub App. Three apps with three installs is three approvals for each organization.</p>
+    <p>Kiln has its own plan for a GitHub App (Kiln ADR-0003). One shared app gives one install for the three apps, with the union of their permissions.</p>
     <div class="table-wrap"><table class="options">
       <thead><tr><th>Option</th><th>Cost</th><th>Verdict</th></tr></thead>
       <tbody>
-        <tr class="chosen"><td>One shared GitHub App for the three apps</td><td>The union of the permissions, and amendments to two Kiln ADRs</td><td>One install makes the tenant in the three apps. <a href="#requirements">FR-1</a></td></tr>
-        <tr><td>One GitHub App for each app</td><td>Three installs for each organization</td><td>A tenant can exist in one app and not in the next.</td></tr>
+        <tr class="chosen"><td>One GitHub App for each app: Lumberyard, Kiln and Benchdog</td><td>Up to three installs for each organization</td><td>Each app asks only for its own permissions, and the Kiln decisions stay. The organization login is the same in each app, so the links work. <a href="#requirements">FR-1</a></td></tr>
+        <tr><td>One shared GitHub App for the three apps</td><td>The union of the permissions, and amendments to two Kiln ADRs</td><td>Joe Gaudet kept one app for each app, and the Kiln decisions.</td></tr>
         <tr><td>The OAuth app of today</td><td>No install event and no install token</td><td>It cannot make a tenant.</td></tr>
       </tbody>
     </table></div>
-    <p class="revisit"><b>Revisit if:</b> an organization refuses the union of the permissions.</p>
-    <p class="adr">Recorded in <a href="../../adr/0003-one-shared-github-app/index.html">ADR-0003</a>.</p>
+    <p class="revisit"><b>Revisit if:</b> most teams install the three apps, and the three installs slow them.</p>
+    <p class="adr">Recorded in <a href="../../adr/0003-a-github-app-for-each-app/index.html">ADR-0003</a>.</p>
   </article>
   <article class="decision" id="DEC-8" data-kind="technical" data-reqs="FR-10">
     <h3><span class="decision-id">DEC-8</span>What is the format of a link between the apps?</h3>
@@ -1734,6 +1736,7 @@ Authorization: Bearer lys_…</code></pre></div>
       </tbody>
     </table></div>
     <p class="revisit"><b>Revisit if:</b> hosted Benchdog is down for more than 1 hour in a month.</p>
+    <p class="adr">Recorded in <a href="../../adr/0006-hosted-benchdog/index.html">ADR-0006</a>.</p>
   </article>
 </section>
 
@@ -1749,7 +1752,7 @@ Authorization: Bearer lys_…</code></pre></div>
       <tr><td>One process cannot serve 50 tenants.</td><td>Medium</td><td>Medium</td><td>The load test of WI-5. Rooms can move to a second process for each group of tenants.</td></tr>
       <tr><td>The artifact db has limits that a large tenant passes.</td><td>Medium</td><td>High</td><td>FW-3 before WI-9. One ledger for each project if needed.</td></tr>
       <tr><td>Three Electron apps triple the security work.</td><td>Medium</td><td>Medium</td><td>One checklist test in CI, and the same main process code for each app.</td></tr>
-      <tr><td>An organization refuses the union of the permissions of the shared GitHub App.</td><td>Low</td><td>Medium</td><td>Ask only for read on contents and pull requests, and write on pull requests.</td></tr>
+      <tr><td>A team installs Lumberyard and not Kiln or Benchdog, so a link has no target.</td><td>Medium</td><td>Low</td><td>The Linked panel shows the install link of the missing app.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -1757,14 +1760,9 @@ Authorization: Bearer lys_…</code></pre></div>
 <section id="open-questions">
   <h2>Open questions</h2>
   <ul>
-    <li>What is the name and the bot user of the shared GitHub App? Joe Gaudet, by 2026-12-13.</li>
-    <li>Who owns the ledger artifact of a tenant, and which Claude organization can read it? Joe Gaudet, by 2026-12-13.</li>
-    <li>What happens to the data of a tenant after an uninstall? Keep it for 30 days, then delete it? Joe Gaudet, by 2026-12-20.</li>
-    <li>Is public read off for each new tenant? Joe Gaudet, by 2026-12-13.</li>
+    <li>Who is the backup sync user of the tenant ember-workbench? Joe Gaudet, by 2026-12-13.</li>
     <li>What are the limits of the artifact db? FW-3 answers it, by 2026-12-20.</li>
     <li>Does a local Claude Code session have the artifact tools? FW-2 answers it, by 2026-12-20.</li>
-    <li>Where does the link package live: in Lumberyard, in Kiln, or in a new repo? Joe Gaudet, by 2026-12-20.</li>
-    <li>Are the domains lumberyard, kiln and benchdog under ember-workbench.dev? Joe Gaudet, by 2026-12-13.</li>
   </ul>
 </section>
 
@@ -1780,7 +1778,10 @@ Authorization: Bearer lys_…</code></pre></div>
       <tr><td>Web first or desktop first?</td><td>Web first.</td><td>User</td></tr>
       <tr><td>Electron or online?</td><td>Both: each app has a web build and an Electron build.</td><td>User</td></tr>
       <tr><td>One shell or separate apps?</td><td>Separate apps. Each app has its own desktop app.</td><td>User</td></tr>
-      <tr><td>How does a person sign in?</td><td>One GitHub App.</td><td>User</td></tr>
+      <tr><td>How does a person sign in?</td><td>With a GitHub App.</td><td>User</td></tr>
+      <tr><td>Does Kiln change to one shared GitHub App?</td><td>No. Each app keeps its own GitHub App (ADR-0003).</td><td>User</td></tr>
+      <tr><td>Which service gets the install webhook?</td><td>Lumberyard. With one app for each app, it gets only its own events.</td><td>User</td></tr>
+      <tr><td>What is the name of the Lumberyard GitHub App?</td><td>Lumberyard, with the bot lumberyard[bot].</td><td>User</td></tr>
       <tr><td>Which Claude features?</td><td>Pages on claude.ai open in Lumberyard, publish notes to Claude, Claude as the store, and Claude Code in the app.</td><td>User</td></tr>
       <tr><td>Does Postgres stay, or does Claude replace it?</td><td>Postgres mirrors the Claude record.</td><td>User</td></tr>
       <tr><td>Is Kiln inside Lumberyard?</td><td>No. Lumberyard is the knowledge base only. It syncs to Postgres and uses Claude as the system of record. The apps link to each other on the web and on the desktop.</td><td>User</td></tr>
@@ -1789,14 +1790,20 @@ Authorization: Bearer lys_…</code></pre></div>
       <tr><td>Who starts the sync with Claude?</td><td>Both the scheduled task and the desktop app. The Skillsaw skills notify Lumberyard.</td><td>User</td></tr>
       <tr><td>What is a tenant?</td><td>A GitHub organization.</td><td>User</td></tr>
       <tr><td>Where does Benchdog run?</td><td>Hosted Benchdog.</td><td>User</td></tr>
+      <tr><td>Where is DEC-10 recorded?</td><td>In ADR-0006 of the Lumberyard docs. Benchdog can copy it later.</td><td>User</td></tr>
+      <tr><td>Where do the three apps live?</td><td>lumberyard, kiln and benchdog under ember-workbench.dev.</td><td>User</td></tr>
+      <tr><td>Whose Claude account owns the ledger of a tenant?</td><td>The owner who installs the app. A second owner can be the backup sync user.</td><td>User</td></tr>
+      <tr><td>What does the Linked panel show for an app that the team did not install?</td><td>An install link.</td><td>User</td></tr>
+      <tr><td>What happens to the data of a tenant after an uninstall?</td><td>It stays for 30 days, then the server deletes it.</td><td>User</td></tr>
+      <tr><td>Where does the link package live?</td><td>In a new npm package, @ember-workbench/links.</td><td>User</td></tr>
       <tr><td>Plan first or build first?</td><td>Write the plan first: a PRD and ADRs. Then build the part of Lumberyard.</td><td>User</td></tr>
       <tr><td>Can a server write a claude.ai artifact?</td><td>No. Only Claude (the artifact tools) or a page on claude.ai, as the viewer, can read or write the artifact db.</td><td>Code (contract 0.2.103 of the artifact tools)</td></tr>
       <tr><td>How often can a scheduled task run?</td><td>Each hour at most, in most projects.</td><td>Code (create_trigger of the claude-code-remote tools)</td></tr>
       <tr><td>Does Dovetail keep a doc for offline reads?</td><td>No. It keeps a doc update only until the server has it.</td><td>Code (Dovetail, packages/core/src/doc-storage.ts)</td></tr>
       <tr><td>Where does the tenant come from today?</td><td>Nowhere. One deploy has one index, one OAuth app and one editor list.</td><td>Code (ember-workbench/_kb/server/src/config.ts:86)</td></tr>
-      <tr><td>Can a tenant be a personal account?</td><td>Yes. An install on a personal account makes a tenant too.</td><td>Assumption</td></tr>
-      <tr><td>Is public read on for ember-workbench?</td><td>Yes, as today. It is off for a new tenant.</td><td>Assumption</td></tr>
-      <tr><td>How long does the history keep a copy?</td><td>90 days.</td><td>Assumption</td></tr>
+      <tr><td>Can a tenant be a personal account?</td><td>Yes. An install on a personal account makes a tenant too.</td><td>User</td></tr>
+      <tr><td>Who can read the pages of a tenant with no sign-in?</td><td>Each person, when each repo of the tenant is public. An owner can turn it off.</td><td>User</td></tr>
+      <tr><td>How long does the history keep a copy?</td><td>90 days.</td><td>User</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -1806,7 +1813,8 @@ Authorization: Bearer lys_…</code></pre></div>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody><tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>First draft.</td></tr>
-      <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Recorded DEC-5 to DEC-9 in ADR-0001 to ADR-0005. DEC-10 goes to the plan of Benchdog.</td></tr></tbody>
+      <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>Recorded DEC-5 to DEC-9 in ADR-0001 to ADR-0005, and DEC-10 in ADR-0006.</td></tr>
+      <tr><td class="num">2026-12-06</td><td>Joe Gaudet (agent)</td><td>The answers of Joe Gaudet: one GitHub App for each app, so DEC-7 and ADR-0003 changed. Public read follows the repos. The Linked panel links to a missing install.</td></tr></tbody>
   </table></div>
 </section>
 
