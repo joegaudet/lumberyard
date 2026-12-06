@@ -14,7 +14,12 @@ import { MemoryDocStorage } from '@dovetail-ts/crdt'
 import type { YjsDocHandle } from '@dovetail-ts/crdt-yjs'
 import { yjsEngine } from '@dovetail-ts/crdt-yjs'
 import type { Resource, StoreOp } from '@dovetail-ts/protocol'
-import { commentOp, createThreadOp, threadStateOp, uuid } from 'kb/lib/records'
+import { createDovetail } from '@dovetail-ts/tiptap'
+import type { Dovetail, Thread } from '@dovetail-ts/tiptap'
+import { yjsBinding } from '@dovetail-ts/tiptap/yjs'
+import { Editor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import { commentEventOp, commentOp, createThreadOp, docRoom, threadStateOp, uuid } from 'kb/lib/records'
 import type { CommentThread } from 'kb/lib/records'
 import type { Anchor } from 'kb/lib/anchor'
 import { presenceUser } from 'kb/services/session'
@@ -155,6 +160,22 @@ export class FakeClient {
     return { handle, session, presence }
   }
 
+  /**
+   * A note open in a headless Tiptap editor, as the app has it: the document `body` of the room
+   * `doc:<id>`, the Dovetail features (threads), and the presence of the user in it.
+   */
+  async note(noteId: string): Promise<FakeNoteEditor> {
+    const room = docRoom(noteId)
+    const { handle, presence } = await this.doc(room)
+    const features = createDovetail({ handle, binding: yjsBinding, user: presenceUser(this.user) })
+    const editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [StarterKit.configure({ undoRedo: false }), features.extension],
+    })
+    this.#stops.push(() => editor.destroy())
+    return new FakeNoteEditor(noteId, editor, features, presence, (op: StoreOp) => this.write(room, op))
+  }
+
   /** Waits until this client has the record. */
   waitForRecord(type: string, id: string): Promise<Resource> {
     return waitFor(() => this.record(type, id))
@@ -180,5 +201,66 @@ export class FakeClient {
       for (const record of [...list, ...included]) this.records.set(key(record.type, record.id), record)
     },
     peek: ref => this.records.get(key(ref.type, ref.id)),
+  }
+}
+
+/**
+ * The editor of a note for a client with no app. The comments are Dovetail threads; each one
+ * also writes a `comment-event`, as the app does.
+ */
+export class FakeNoteEditor {
+  constructor(
+    readonly noteId: string,
+    readonly editor: Editor,
+    readonly features: Dovetail,
+    readonly presence: PresenceRoom,
+    readonly write: (op: StoreOp) => Promise<string>,
+  ) {}
+
+  /** The text of the note. */
+  text(): string {
+    return this.editor.getText()
+  }
+
+  /** Types `text` at the end of the last paragraph. */
+  type(text: string): void {
+    const end = this.editor.state.doc.content.size - 1
+    this.editor.chain().setTextSelection(end).insertContent(text).run()
+  }
+
+  /** Selects the first `text` in the note. */
+  select(text: string): void {
+    let range: { from: number; to: number } | null = null
+    this.editor.state.doc.descendants((node, pos) => {
+      if (range || !node.isText) return !range
+      const at = node.text?.indexOf(text) ?? -1
+      if (at !== -1) range = { from: pos + at, to: pos + at + text.length }
+      return false
+    })
+    if (!range) throw new Error(`The note has no "${text}".`)
+    this.editor.commands.setTextSelection(range)
+  }
+
+  threads(): Thread[] {
+    return this.features.threads.list()
+  }
+
+  /** Starts a thread on `text`, and writes its comment event. Gives the thread. */
+  async comment(text: string, body: string): Promise<Thread> {
+    this.select(text)
+    const thread = this.features.threads.create(body)
+    await this.write(commentEventOp(this.noteId, thread.id, thread.comments[0]?.id ?? '', 'commented'))
+    return thread
+  }
+
+  async reply(threadId: string, body: string): Promise<void> {
+    const comment = this.features.threads.reply(threadId, body)
+    await this.write(commentEventOp(this.noteId, threadId, comment.id, 'replied'))
+  }
+
+  async resolve(threadId: string): Promise<void> {
+    this.features.threads.resolve(threadId)
+    const thread = this.threads().find(t => t.id === threadId)
+    await this.write(commentEventOp(this.noteId, threadId, thread?.comments.at(-1)?.id ?? '', 'resolved'))
   }
 }

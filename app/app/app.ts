@@ -14,6 +14,7 @@ import '@ember-formwright/ember/theme.css'
 import '@ember-lattice/theme/lattice.css'
 import './styles/app.css'
 import './styles/comments.css'
+import './styles/notes.css'
 
 export default class App extends Application {
   modulePrefix = config.modulePrefix

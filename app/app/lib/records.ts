@@ -181,8 +181,12 @@ export interface NoteFields {
   status: string
 }
 
-/** The op that makes or changes a note. The server sets `publish` and the times. */
-export function documentOp(id: string, fields: NoteFields, me: KbUser): StoreOp {
+/**
+ * The op that makes or changes a note. The server sets `publish` and the times, and keeps the
+ * owner of a note that it has. `ownerId` is the owner of a note that changes; a new note is of
+ * the user.
+ */
+export function documentOp(id: string, fields: NoteFields, me: KbUser, ownerId = me.id): StoreOp {
   return {
     op: 'upsert',
     document: {
@@ -197,10 +201,21 @@ export function documentOp(id: string, fields: NoteFields, me: KbUser): StoreOp 
           parent: fields.parent,
           status: fields.status,
         },
-        relationships: { owner: user(me.id) },
+        relationships: { owner: user(ownerId) },
       },
       included: included(me),
     },
+  }
+}
+
+/** The fields of a note record, for its form and its op. */
+export function noteFields(note: Document): NoteFields {
+  return {
+    title: note.title ?? '',
+    project: note.project ?? 'workbench',
+    group: note.group ?? '',
+    parent: note.parent ?? null,
+    status: note.status?.value ?? 'draft',
   }
 }
 

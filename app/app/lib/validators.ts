@@ -45,5 +45,40 @@ export const loginValidator = schema<{ login: string }>(model =>
     : [{ message: 'Give a GitHub login.', path: ['login'] }],
 )
 
-/** The note form: the generated validator of `document`. */
-export const noteValidator = validators.Document
+/** What the note form says for an issue of the generated validator, by the field. */
+const NOTE_MESSAGES: Record<string, string> = {
+  title: 'Give the note a title, of 1 to 200 characters.',
+  project: 'Pick a project.',
+  status: 'Pick a status.',
+}
+
+type NoteInput = StandardSchemaV1.InferInput<typeof validators.Document>
+type NoteResult = StandardSchemaV1.Result<StandardSchemaV1.InferOutput<typeof validators.Document>>
+
+/** The issues of the generated validator, with a message for people (`[millwork] title: …`). */
+function readable(result: NoteResult): NoteResult {
+  if (!result.issues) return result
+  return {
+    issues: result.issues.map(issue => {
+      const first = issue.path?.[0]
+      const field = typeof first === 'object' && first !== null ? first.key : first
+      const message = typeof field === 'string' ? NOTE_MESSAGES[field] : undefined
+      return message ? { ...issue, message } : issue
+    }),
+  }
+}
+
+/**
+ * The note form: the validator that Millwork made from the contract (`validators.Document`), with
+ * the messages of the app.
+ */
+export const noteValidator: StandardSchemaV1<NoteInput, StandardSchemaV1.InferOutput<typeof validators.Document>> = {
+  '~standard': {
+    version: 1,
+    vendor: 'kb',
+    validate(value: unknown) {
+      const result = validators.Document['~standard'].validate(value)
+      return result instanceof Promise ? result.then(readable) : readable(result)
+    },
+  },
+}

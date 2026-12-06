@@ -23,6 +23,7 @@ export interface CommentComposerSignature {
     /** The body to start with, for an edit. */
     body?: string
     placeholder?: string
+    /** Sends the body. `false` keeps the form as it is (the send did not happen). */
     onSubmit: (body: string) => unknown
     onCancel?: () => void
     /** Each change of the body. */
@@ -34,7 +35,8 @@ export default class CommentComposer extends Component<CommentComposerSignature>
   @tracked model: CommentModel = { body: this.args.body ?? '' }
 
   submit = async (model: CommentModel): Promise<void> => {
-    await this.args.onSubmit(model.body.trim())
+    const sent = await this.args.onSubmit(model.body.trim())
+    if (sent === false) return
     // A new model: the form starts again, empty.
     this.model = { body: '' }
   }
