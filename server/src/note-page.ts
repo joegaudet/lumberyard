@@ -22,7 +22,10 @@ export function bodyOf(updates: string[], field = 'default'): JSONContent {
   const doc = new Y.Doc()
   for (const update of updates) if (update) Y.applyUpdate(doc, fromBase64(update))
   // A round trip through JSON gives plain objects (ProseMirror gives attrs with no prototype).
-  const json: unknown = yXmlFragmentToProseMirrorRootNode(doc.getXmlFragment(field), schema).toJSON()
+  const json: unknown = yXmlFragmentToProseMirrorRootNode(
+    doc.getXmlFragment(field),
+    schema,
+  ).toJSON()
   return JSON.parse(JSON.stringify(json)) as JSONContent
 }
 
@@ -116,7 +119,7 @@ export function splitBody(body: JSONContent, title: string): { lead: string; sec
   if (rest.some(n => textOf(n).trim() !== '' || n.type === 'horizontalRule'))
     sections.push({ id: id('Summary'), title: 'Summary', nodes: rest })
   if (first !== -1) {
-    for (let i = first; i < nodes.length; ) {
+    for (let i = first; i < nodes.length;) {
       const heading = nodes[i] as JSONContent
       let end = i + 1
       while (end < nodes.length && !isSectionHeading(nodes[end] as JSONContent)) end++
@@ -129,17 +132,24 @@ export function splitBody(body: JSONContent, title: string): { lead: string; sec
 }
 
 const html = (nodes: JSONContent[]) =>
-  nodes.length === 0 ? '' : renderToHTMLString({ extensions: EXTENSIONS, content: { type: 'doc', content: nodes } })
+  nodes.length === 0
+    ? ''
+    : renderToHTMLString({ extensions: EXTENSIONS, content: { type: 'doc', content: nodes } })
 
 /** The HTML of the note page. */
 export function renderNotePage(page: NotePage): string {
   const e = escapeHtml
   const { lead, sections } = splitBody(page.body, page.title)
   const rows = page.changelog
-    .map(r => `      <tr><td class="num">${e(r.date)}</td><td>${e(r.author)}</td><td>${e(r.change)}</td></tr>`)
+    .map(
+      r =>
+        `      <tr><td class="num">${e(r.date)}</td><td>${e(r.author)}</td><td>${e(r.change)}</td></tr>`,
+    )
     .join('\n')
   const body = sections
-    .map(s => `<section id="${e(s.id)}">\n  <h2>${e(s.title)}</h2>\n  ${html(s.nodes)}\n</section>\n`)
+    .map(
+      s => `<section id="${e(s.id)}">\n  <h2>${e(s.title)}</h2>\n  ${html(s.nodes)}\n</section>\n`,
+    )
     .join('\n')
   return `<!doctype html>
 <meta charset="utf-8">
@@ -185,11 +195,21 @@ ${rows}
 /** The changelog rows and the updated date of a note page that is in git now. */
 export function readNotePage(text: string): { changelog: ChangeRow[]; updated: string } {
   const document = parse(text)
-  const changelog = findElement(document, e => e.tagName === 'section' && attr(e, 'id') === 'changelog')
+  const changelog = findElement(
+    document,
+    e => e.tagName === 'section' && attr(e, 'id') === 'changelog',
+  )
   const rows = (changelog ? findElements(changelog, e => e.tagName === 'tr') : [])
     .map(tr => findElements(tr, e => e.tagName === 'td').map(td => normalizeText(textContent(td))))
     .filter(cells => cells.length >= 3)
-    .map(([date, author, change]) => ({ date: date ?? '', author: author ?? '', change: change ?? '' }))
-  const updated = findElement(document, e => e.tagName === 'dd' && attr(e, 'data-meta') === 'updated')
+    .map(([date, author, change]) => ({
+      date: date ?? '',
+      author: author ?? '',
+      change: change ?? '',
+    }))
+  const updated = findElement(
+    document,
+    e => e.tagName === 'dd' && attr(e, 'data-meta') === 'updated',
+  )
   return { changelog: rows, updated: updated ? normalizeText(textContent(updated)) : '' }
 }

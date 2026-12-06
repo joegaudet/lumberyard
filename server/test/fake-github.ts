@@ -85,10 +85,18 @@ export class FakeGitHub {
   }
 
   #pullJson(p: FakePull) {
-    return { number: p.number, html_url: `https://github.com/${p.repo}/pull/${p.number}`, state: p.state, merged: p.merged }
+    return {
+      number: p.number,
+      html_url: `https://github.com/${p.repo}/pull/${p.number}`,
+      state: p.state,
+      merged: p.merged,
+    }
   }
 
-  readonly fetch = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+  readonly fetch = (async (
+    input: string | URL | Request,
+    init?: RequestInit,
+  ): Promise<Response> => {
     const url = new URL(input instanceof Request ? input.url : String(input))
     const method = (init?.method ?? 'GET').toUpperCase()
     const headers = new Headers(init?.headers)
@@ -98,17 +106,26 @@ export class FakeGitHub {
     const failure = this.failures.get(`${method} ${url.pathname}`)
     if (failure) return Response.json({ message: 'Fake failure' }, { status: failure })
 
-    if (url.host === 'github.com' && url.pathname === '/login/oauth/access_token' && method === 'POST') {
+    if (
+      url.host === 'github.com' &&
+      url.pathname === '/login/oauth/access_token' &&
+      method === 'POST'
+    ) {
       const token = this.codes.get(String(body['code']))
-      return token ? Response.json({ access_token: token, token_type: 'bearer' }) : Response.json({ error: 'bad_verification_code' })
+      return token
+        ? Response.json({ access_token: token, token_type: 'bearer' })
+        : Response.json({ error: 'bad_verification_code' })
     }
     if (url.host !== 'api.github.com') return new Response('no host', { status: 404 })
     const auth = headers.get('authorization') ?? ''
     if (url.pathname === '/user') {
       const user = this.users.get(auth.replace(/^Bearer /, ''))
-      return user ? Response.json(user) : Response.json({ message: 'Bad credentials' }, { status: 401 })
+      return user
+        ? Response.json(user)
+        : Response.json({ message: 'Bad credentials' }, { status: 401 })
     }
-    if (auth !== `Bearer ${this.token}`) return Response.json({ message: 'Bad credentials' }, { status: 401 })
+    if (auth !== `Bearer ${this.token}`)
+      return Response.json({ message: 'Bad credentials' }, { status: 401 })
 
     const match = /^\/repos\/([^/]+\/[^/]+)(\/.*)?$/.exec(url.pathname)
     const repoName = match?.[1] ?? ''
@@ -116,18 +133,24 @@ export class FakeGitHub {
     if (!repo) return Response.json({ message: 'Not Found' }, { status: 404 })
     const rest = match?.[2] ?? ''
 
-    if (rest === '' && method === 'GET') return Response.json({ full_name: repoName, default_branch: repo.defaultBranch })
+    if (rest === '' && method === 'GET')
+      return Response.json({ full_name: repoName, default_branch: repo.defaultBranch })
 
     const ref = /^\/git\/ref\/heads\/(.+)$/.exec(rest)
     if (ref && method === 'GET') {
       const branch = decodeURIComponent(ref[1] ?? '')
-      if (!repo.branches.has(branch)) return Response.json({ message: 'Not Found' }, { status: 404 })
-      return Response.json({ ref: `refs/heads/${branch}`, object: { sha: this.#sha(repoName, branch) } })
+      if (!repo.branches.has(branch))
+        return Response.json({ message: 'Not Found' }, { status: 404 })
+      return Response.json({
+        ref: `refs/heads/${branch}`,
+        object: { sha: this.#sha(repoName, branch) },
+      })
     }
 
     if (rest === '/git/refs' && method === 'POST') {
       const name = String(body['ref']).replace(/^refs\/heads\//, '')
-      if (repo.branches.has(name)) return Response.json({ message: 'Reference already exists' }, { status: 422 })
+      if (repo.branches.has(name))
+        return Response.json({ message: 'Reference already exists' }, { status: 422 })
       const from = [...repo.branches.keys()].find(b => this.#sha(repoName, b) === body['sha'])
       if (!from) return Response.json({ message: 'Object does not exist' }, { status: 422 })
       repo.branches.set(name, new Map(this.branch(repoName, from)))
@@ -141,7 +164,8 @@ export class FakeGitHub {
         const branch = url.searchParams.get('ref') ?? repo.defaultBranch
         const bytes = repo.branches.get(branch)?.get(path)
         if (!bytes) return Response.json({ message: 'Not Found' }, { status: 404 })
-        if (headers.get('accept') !== 'application/vnd.github.raw+json') throw new Error('the fake gives raw files only')
+        if (headers.get('accept') !== 'application/vnd.github.raw+json')
+          throw new Error('the fake gives raw files only')
         return new Response(bytes.slice())
       }
       if (method === 'PUT') {
@@ -149,8 +173,10 @@ export class FakeGitHub {
         const files = repo.branches.get(branch)
         if (!files) return Response.json({ message: 'Branch not found' }, { status: 404 })
         const old = files.get(path)
-        if (old && body['sha'] !== blobSha(old)) return Response.json({ message: 'sha does not match' }, { status: 409 })
-        if (!old && body['sha'] !== undefined) return Response.json({ message: 'no file for sha' }, { status: 422 })
+        if (old && body['sha'] !== blobSha(old))
+          return Response.json({ message: 'sha does not match' }, { status: 409 })
+        if (!old && body['sha'] !== undefined)
+          return Response.json({ message: 'no file for sha' }, { status: 422 })
         files.set(path, new Uint8Array(Buffer.from(String(body['content']), 'base64')))
         return Response.json({ content: { path } }, { status: old ? 200 : 201 })
       }
@@ -167,7 +193,8 @@ export class FakeGitHub {
         state: 'open',
         merged: false,
       }
-      if (!repo.branches.has(pull.head)) return Response.json({ message: 'No head' }, { status: 422 })
+      if (!repo.branches.has(pull.head))
+        return Response.json({ message: 'No head' }, { status: 422 })
       this.pulls.push(pull)
       return Response.json(this.#pullJson(pull), { status: 201 })
     }
@@ -175,7 +202,9 @@ export class FakeGitHub {
     const pullRoute = /^\/pulls\/(\d+)$/.exec(rest)
     if (pullRoute && method === 'GET') {
       const pull = this.pulls.find(p => p.repo === repoName && p.number === Number(pullRoute[1]))
-      return pull ? Response.json(this.#pullJson(pull)) : Response.json({ message: 'Not Found' }, { status: 404 })
+      return pull
+        ? Response.json(this.#pullJson(pull))
+        : Response.json({ message: 'Not Found' }, { status: 404 })
     }
 
     return Response.json({ message: `No fake route ${method} ${url.pathname}` }, { status: 404 })

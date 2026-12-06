@@ -14,16 +14,20 @@ export default class NotesTemplate extends Component {
       {{#if this.session.signedIn}}
         {{outlet}}
       {{else}}
-        <div class="kb-page" data-test-route="notes">
-          <FeatureOff @title="Sign in" @text="Sign in to read and write the notes." data-test-feature="notes" />
+        <div class='kb-page' data-test-route='notes'>
+          <FeatureOff
+            @title='Sign in'
+            @text='Sign in to read and write the notes.'
+            data-test-feature='notes'
+          />
         </div>
       {{/if}}
     {{else}}
-      <div class="kb-page" data-test-route="notes">
+      <div class='kb-page' data-test-route='notes'>
         <FeatureOff
-          @title="Notes are off"
-          @text="The notes of Lumberyard are off for you."
-          data-test-feature="notes"
+          @title='Notes are off'
+          @text='The notes of Lumberyard are off for you.'
+          data-test-feature='notes'
         />
       </div>
     {{/if}}

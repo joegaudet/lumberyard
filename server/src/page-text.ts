@@ -57,10 +57,14 @@ export const attr = (element: Element, name: string): string | undefined =>
 export function pageText(html: string): PageText {
   const document = parse(html)
   const main =
-    findElement(document, e => e.tagName === 'main') ?? findElement(document, e => e.tagName === 'body')
+    findElement(document, e => e.tagName === 'main') ??
+    findElement(document, e => e.tagName === 'body')
   const sections = new Map<string, string>()
   if (main) {
-    for (const section of findElements(main, e => e.tagName === 'section' && Boolean(attr(e, 'id')))) {
+    for (const section of findElements(
+      main,
+      e => e.tagName === 'section' && Boolean(attr(e, 'id')),
+    )) {
       const id = attr(section, 'id') ?? ''
       if (!sections.has(id)) sections.set(id, normalizeText(textContent(section)))
     }

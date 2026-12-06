@@ -56,25 +56,20 @@ export default class CommentComposer extends Component<CommentComposerSignature>
       @validator={{commentValidator}}
       @onSubmit={{this.submit}}
       @onChange={{this.changed}}
-      class="kb-composer"
+      class='kb-composer'
       ...attributes
       as |f|
     >
-      <f.Field
-        @for="body"
-        @label={{@label}}
-        @control="textarea"
-        @placeholder={{@placeholder}}
-      />
-      <div class="kb-composer-actions">
+      <f.Field @for='body' @label={{@label}} @control='textarea' @placeholder={{@placeholder}} />
+      <div class='kb-composer-actions'>
         <f.Submit>{{@submitLabel}}</f.Submit>
         {{#if @onCancel}}
           <Button
-            @variant="ghost"
-            @size="sm"
-            type="button"
+            @variant='ghost'
+            @size='sm'
+            type='button'
             data-test-composer-cancel
-            {{on "click" this.cancel}}
+            {{on 'click' this.cancel}}
           >Cancel</Button>
         {{/if}}
       </div>

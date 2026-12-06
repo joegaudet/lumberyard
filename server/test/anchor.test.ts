@@ -14,7 +14,12 @@ import {
 import type { Anchor } from '../src/anchor.ts'
 import { pageText } from '../src/page-text.ts'
 
-const anchor = (exact: string, prefix = '', suffix = '', section: string | null = null): Anchor => ({
+const anchor = (
+  exact: string,
+  prefix = '',
+  suffix = '',
+  section: string | null = null,
+): Anchor => ({
   section,
   exact,
   prefix,
@@ -81,7 +86,10 @@ describe('findAnchor', () => {
 
   it('finds exact alone when the context changed', () => {
     const text = 'Alpha beta gamma.'
-    assert.deepEqual(findAnchor(text, anchor('beta', 'NEW CONTEXT ', ' OTHER')), { start: 6, end: 10 })
+    assert.deepEqual(findAnchor(text, anchor('beta', 'NEW CONTEXT ', ' OTHER')), {
+      start: 6,
+      end: 10,
+    })
   })
 
   it('takes the occurrence whose prefix and suffix match the most characters', () => {
@@ -119,7 +127,10 @@ describe('findAnchor', () => {
 })
 
 describe('anchorText and isLost', () => {
-  const page = { main: 'All the text. Summary text here.', sections: new Map([['summary', 'Summary text here.']]) }
+  const page = {
+    main: 'All the text. Summary text here.',
+    sections: new Map([['summary', 'Summary text here.']]),
+  }
 
   it('gives the section text, main for null, and an empty text for a section that is gone', () => {
     assert.equal(anchorText(page, 'summary'), 'Summary text here.')

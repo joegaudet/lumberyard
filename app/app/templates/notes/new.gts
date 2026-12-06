@@ -28,14 +28,21 @@ export default class NewNoteTemplate extends Component {
   }
 
   <template>
-    <div class="kb-page" data-test-route="notes/new" data-test-new-note>
-      <header class="kb-page-head">
+    <div class='kb-page' data-test-route='notes/new' data-test-new-note>
+      <header class='kb-page-head'>
         <h1>New note</h1>
-        <p class="kb-muted">Give the note a title and a place in the tree. You write its text next, with the others.</p>
+        <p class='kb-muted'>Give the note a title and a place in the tree. You write its text next,
+          with the others.</p>
       </header>
-      <NoteForm @name="new-note" @submitLabel="Make the note" @onSubmit={{this.create}} @onCancel={{this.cancel}} />
+      <NoteForm
+        @name='new-note'
+        @submitLabel='Make the note'
+        @onSubmit={{this.create}}
+        @onCancel={{this.cancel}}
+      />
       {{#if this.error}}
-        <p class="kb-error" role="alert" data-test-new-note-error>The note was not made: {{this.error}}</p>
+        <p class='kb-error' role='alert' data-test-new-note-error>The note was not made:
+          {{this.error}}</p>
       {{/if}}
     </div>
   </template>

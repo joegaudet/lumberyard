@@ -24,7 +24,8 @@ export const SELECT_FIRST = 'Select text in the note first.'
 /** The state of a thread of a note: resolved, open, or outdated when its text is gone. */
 export function noteThreadState(thread: Thread): ThreadState {
   if (thread.resolved) return ThreadState.Resolved
-  if (thread.from === null || thread.to === null || thread.from >= thread.to) return ThreadState.Outdated
+  if (thread.from === null || thread.to === null || thread.from >= thread.to)
+    return ThreadState.Outdated
   return ThreadState.Open
 }
 
@@ -77,52 +78,71 @@ export class NoteThreadCard extends Component<NoteThreadCardSignature> {
 
   <template>
     <article
-      class="kb-thread {{this.state.className}}"
-      aria-label="Thread by {{@nameOf @thread.by}}"
+      class='kb-thread {{this.state.className}}'
+      aria-label='Thread by {{@nameOf @thread.by}}'
       data-test-note-thread={{@thread.id}}
       data-state={{this.state.value}}
       ...attributes
     >
-      <p class="kb-thread-meta">
-        <Badge @variant={{this.state.badge}} class={{this.state.className}} data-test-note-thread-state>
+      <p class='kb-thread-meta'>
+        <Badge
+          @variant={{this.state.badge}}
+          class={{this.state.className}}
+          data-test-note-thread-state
+        >
           {{this.state.label}}
         </Badge>
         {{#if this.state.isOutdated}}
-          <span class="kb-muted">The text of this thread is gone.</span>
+          <span class='kb-muted'>The text of this thread is gone.</span>
         {{/if}}
       </p>
-      <ol class="kb-comments">
-        {{#each @thread.comments key="id" as |comment|}}
-          <li class="kb-comment" data-test-note-comment={{comment.id}}>
-            <p class="kb-comment-head">
+      <ol class='kb-comments'>
+        {{#each @thread.comments key='id' as |comment|}}
+          <li class='kb-comment' data-test-note-comment={{comment.id}}>
+            <p class='kb-comment-head'>
               <strong data-test-note-comment-author>{{this.author comment}}</strong>
-              <span class="kb-muted">{{this.ago comment.createdAt}}</span>
+              <span class='kb-muted'>{{this.ago comment.createdAt}}</span>
             </p>
-            <p class="kb-comment-body" data-test-note-comment-body>{{comment.body}}</p>
+            <p class='kb-comment-body' data-test-note-comment-body>{{comment.body}}</p>
           </li>
         {{/each}}
       </ol>
       {{#if this.isReplying}}
         <CommentComposer
-          @name="note-reply-{{@thread.id}}"
-          @label="Reply"
-          @submitLabel="Reply"
+          @name='note-reply-{{@thread.id}}'
+          @label='Reply'
+          @submitLabel='Reply'
           @onSubmit={{this.sendReply}}
           @onCancel={{this.close}}
           @onTyping={{@onTyping}}
           data-test-note-reply-form
         />
       {{else}}
-        <div class="kb-thread-actions">
+        <div class='kb-thread-actions'>
           {{#if @thread.resolved}}
-            <Button @variant="ghost" @size="sm" data-test-note-thread-reopen {{on "click" (fn @onReopen @thread)}}>
+            <Button
+              @variant='ghost'
+              @size='sm'
+              data-test-note-thread-reopen
+              {{on 'click' (fn @onReopen @thread)}}
+            >
               Reopen
             </Button>
           {{else}}
-            <Button @variant="outline" @size="sm" data-test-note-thread-reply {{on "click" this.startReply}}>
+            <Button
+              @variant='outline'
+              @size='sm'
+              data-test-note-thread-reply
+              {{on 'click' this.startReply}}
+            >
               Reply
             </Button>
-            <Button @variant="ghost" @size="sm" data-test-note-thread-resolve {{on "click" (fn @onResolve @thread)}}>
+            <Button
+              @variant='ghost'
+              @size='sm'
+              data-test-note-thread-resolve
+              {{on 'click' (fn @onResolve @thread)}}
+            >
               Resolve
             </Button>
           {{/if}}
@@ -218,25 +238,30 @@ export default class NoteThreads extends Component<NoteThreadsSignature> {
   }
 
   <template>
-    <section class="kb-note-threads" aria-labelledby="kb-note-threads-title" data-test-note-threads {{this.listen @ready}}>
-      <h2 id="kb-note-threads-title" class="kb-margin-title">
+    <section
+      class='kb-note-threads'
+      aria-labelledby='kb-note-threads-title'
+      data-test-note-threads
+      {{this.listen @ready}}
+    >
+      <h2 id='kb-note-threads-title' class='kb-margin-title'>
         Comments
-        <span class="kb-muted" data-test-note-threads-count>{{this.count}}</span>
+        <span class='kb-muted' data-test-note-threads-count>{{this.count}}</span>
       </h2>
       <CommentComposer
-        @name="note-comment"
-        @label="Comment on the selected text"
-        @submitLabel="Comment"
-        @placeholder="Select text in the note, then write here."
+        @name='note-comment'
+        @label='Comment on the selected text'
+        @submitLabel='Comment'
+        @placeholder='Select text in the note, then write here.'
         @onSubmit={{this.start}}
         @onTyping={{@onTyping}}
         data-test-note-comment-form
       />
       {{#if this.error}}
-        <p class="kb-error" role="alert" data-test-note-threads-error>{{this.error}}</p>
+        <p class='kb-error' role='alert' data-test-note-threads-error>{{this.error}}</p>
       {{/if}}
 
-      {{#each this.open key="id" as |thread|}}
+      {{#each this.open key='id' as |thread|}}
         <NoteThreadCard
           @thread={{thread}}
           @nameOf={{@nameOf}}
@@ -247,8 +272,8 @@ export default class NoteThreads extends Component<NoteThreadsSignature> {
         />
       {{/each}}
       {{#if this.resolved.length}}
-        <h3 class="kb-margin-section">Resolved</h3>
-        {{#each this.resolved key="id" as |thread|}}
+        <h3 class='kb-margin-section'>Resolved</h3>
+        {{#each this.resolved key='id' as |thread|}}
           <NoteThreadCard
             @thread={{thread}}
             @nameOf={{@nameOf}}

@@ -7,7 +7,10 @@ import type { Actor, FlagSet, GroupRegistry, Json } from '@benchdog-ts/core'
 import type { KbUser } from './types.ts'
 
 /** The flags of the app and their defaults. */
-export const DEFAULT_FLAGS = { 'kb.comments': true, 'kb.editing': false } as const satisfies Record<string, Json>
+export const DEFAULT_FLAGS = { 'kb.comments': true, 'kb.editing': false } as const satisfies Record<
+  string,
+  Json
+>
 
 /** The groups that a flag can name: `editors` and `signed-in`. */
 export const GROUPS: GroupRegistry = {

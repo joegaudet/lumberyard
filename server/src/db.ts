@@ -5,7 +5,10 @@ import pg from 'pg'
 import { MIGRATIONS } from './migrations.ts'
 
 export interface Db {
-  query<R extends object = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: R[] }>
+  query<R extends object = Record<string, unknown>>(
+    sql: string,
+    params?: unknown[],
+  ): Promise<{ rows: R[] }>
   /** Runs `work` in one transaction. A throw rolls it back. */
   transaction<T>(work: (tx: Db) => Promise<T>): Promise<T>
   close(): Promise<void>
@@ -15,8 +18,9 @@ interface Queryable {
   query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>
 }
 
-const run = async <R>(target: Queryable, sql: string, params: unknown[] = []) =>
-  ({ rows: (await target.query(sql, params)).rows as R[] })
+const run = async <R>(target: Queryable, sql: string, params: unknown[] = []) => ({
+  rows: (await target.query(sql, params)).rows as R[],
+})
 
 /** A Db on a `pg` pool. */
 export function postgresDb(connectionString: string): Db {
@@ -81,14 +85,18 @@ export function tenantDb(db: Db, tenantId: string): Db {
       return work(inner)
     })
   return {
-    query: <R extends object>(sql: string, params?: unknown[]) => scoped(tx => tx.query<R>(sql, params)),
+    query: <R extends object>(sql: string, params?: unknown[]) =>
+      scoped(tx => tx.query<R>(sql, params)),
     transaction: scoped,
     close: async () => {},
   }
 }
 
 /** Opens the database of the config and brings its tables up to date. */
-export async function openDb(options: { databaseUrl: string | null; dataDir: string | null }): Promise<Db> {
+export async function openDb(options: {
+  databaseUrl: string | null
+  dataDir: string | null
+}): Promise<Db> {
   const db = options.databaseUrl
     ? postgresDb(options.databaseUrl)
     : await pgliteDb(options.dataDir ?? undefined)
@@ -109,7 +117,10 @@ export async function migrate(db: Db): Promise<number[]> {
       await tx.query('select pg_advisory_xact_lock(81723)')
       const found = await tx.query('select 1 from kb_migrations where version = $1', [version])
       if (found.rows.length > 0) return false
-      for (const statement of sql.split(/;\s*$/m).map(s => s.trim()).filter(Boolean))
+      for (const statement of sql
+        .split(/;\s*$/m)
+        .map(s => s.trim())
+        .filter(Boolean))
         await tx.query(statement)
       await tx.query('insert into kb_migrations (version) values ($1)', [version])
       return true

@@ -19,13 +19,28 @@ const SET: FlagSet = {
 describe('flags', () => {
   it('gives the defaults with no flag set', async () => {
     assert.deepEqual(flagsFor(await loadFlagSet(null), null, false), DEFAULT_FLAGS)
-    assert.deepEqual(flagsFor({ flags: {} }, ANA, true), { 'kb.comments': true, 'kb.editing': false })
+    assert.deepEqual(flagsFor({ flags: {} }, ANA, true), {
+      'kb.comments': true,
+      'kb.editing': false,
+    })
   })
 
   it('evaluates the groups editors and signed-in, and the other flags of the set', () => {
-    assert.deepEqual(flagsFor(SET, ANA, true), { 'kb.comments': true, 'kb.editing': true, 'kb.beta': false })
-    assert.deepEqual(flagsFor(SET, BO, false), { 'kb.comments': true, 'kb.editing': false, 'kb.beta': true })
-    assert.deepEqual(flagsFor(SET, null, false), { 'kb.comments': false, 'kb.editing': false, 'kb.beta': false })
+    assert.deepEqual(flagsFor(SET, ANA, true), {
+      'kb.comments': true,
+      'kb.editing': true,
+      'kb.beta': false,
+    })
+    assert.deepEqual(flagsFor(SET, BO, false), {
+      'kb.comments': true,
+      'kb.editing': false,
+      'kb.beta': true,
+    })
+    assert.deepEqual(flagsFor(SET, null, false), {
+      'kb.comments': false,
+      'kb.editing': false,
+      'kb.beta': false,
+    })
   })
 
   it('reads KB_FLAGS as inline JSON or as a path, and refuses a value that is not a flag set', async () => {

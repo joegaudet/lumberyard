@@ -7,7 +7,15 @@ import globals from 'globals'
 
 export default ts.config(
   {
-    ignores: ['dist/', 'dist-test/', 'dist-jig/', 'tmp/', 'node_modules/', 'app/generated/', 'public/'],
+    ignores: [
+      'dist/',
+      'dist-test/',
+      'dist-jig/',
+      'tmp/',
+      'node_modules/',
+      'app/generated/',
+      'public/',
+    ],
   },
   js.configs.recommended,
   ...ts.configs.recommended,

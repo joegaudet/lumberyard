@@ -11,25 +11,24 @@ pull request. Each team (a GitHub organization or account) is a tenant. See
 
 ## Layout
 
-| Folder | What it is |
-|---|---|
-| `server/` | The server: Hono, `@dovetail-ts/server`, Postgres (PGlite in dev and tests). |
-| `app/` | The Ember app (Vite, Embroider, TypeScript, `.gts`). |
-| `contract/` | `openapi.json`: the JSON:API resources. Millwork codegen reads it. |
-| `e2e/` | `smoke.cjs`: two people in two browsers, on the real server and the built app. |
-| `docs/` | The PRD and the ADRs (Skillsaw). `.skillsaw/config.json` points at them. |
-| `upstream/` | Patch series for other Workbench repos. |
+| Folder      | What it is                                                                     |
+| ----------- | ------------------------------------------------------------------------------ |
+| `server/`   | The server: Hono, `@dovetail-ts/server`, Postgres (PGlite in dev and tests).   |
+| `app/`      | The Ember app (Vite, Embroider, TypeScript, `.gts`).                           |
+| `contract/` | `openapi.json`: the JSON:API resources. Millwork codegen reads it.             |
+| `e2e/`      | `smoke.cjs`: two people in two browsers, on the real server and the built app. |
+| `docs/`     | The PRD and the ADRs (Skillsaw). `.skillsaw/config.json` points at them.       |
+| `upstream/` | Patch series for other Workbench repos.                                        |
 
 ## Run it
 
 ```sh
-(cd server && npm ci && npm run dev)     # http://127.0.0.1:8787: the fixture index, the dev sign-in
-(cd app && npm ci && npm start)          # Vite, with the API sent to the server
+pnpm install
+pnpm dev                          # the server at http://127.0.0.1:8787: the fixture index, the dev sign-in
+pnpm --filter kb start            # Vite, with the API sent to the server
 ```
 
-Checks: `npm run typecheck` and `npm test` in `server/`; `npm run typecheck`, `npm run lint` and
-`npm test` in `app/`. The smoke test: build the app, start the server, then
-`node e2e/smoke.cjs`.
+The gate is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## History
 

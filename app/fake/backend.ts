@@ -165,7 +165,8 @@ export class FakeBackend {
     let url = this.#urls.get(pageId)
     if (!url) {
       const html =
-        this.html(pageId) ?? '<!doctype html><title>Not found</title><p>The server has no such page.</p>'
+        this.html(pageId) ??
+        '<!doctype html><title>Not found</title><p>The server has no such page.</p>'
       url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
       this.#urls.set(pageId, url)
     }
@@ -202,7 +203,11 @@ export class FakeBackend {
       this.#lost.set(thread.id, lost)
       const old = attrs(thread)['state']
       const state = old === 'resolved' ? 'resolved' : lost ? 'outdated' : 'open'
-      if (state !== old) this.#save({ ...thread, attributes: { ...attrs(thread), state } }, [pageRoom(pageId), kbRoom()])
+      if (state !== old)
+        this.#save({ ...thread, attributes: { ...attrs(thread), state } }, [
+          pageRoom(pageId),
+          kbRoom(),
+        ])
     }
   }
 
@@ -218,7 +223,12 @@ export class FakeBackend {
       dbName: name,
       docStorage: new MemoryDocStorage(),
       connection: { network: this.network, backoff: { base: 20, max: 200 } },
-      sync: { locks: LOCAL_LOCKS, lockName: name, channel: undefined, backoff: { base: 20, max: 200 } },
+      sync: {
+        locks: LOCAL_LOCKS,
+        lockName: name,
+        channel: undefined,
+        backoff: { base: 20, max: 200 },
+      },
     }
   }
 
@@ -256,18 +266,28 @@ export class FakeBackend {
       const role = this.editors.has(me.login) ? 'editor' : null
       return json({
         data: this.userResource(me),
-        meta: { editor: role !== null, tenants: [{ org: 'ember-workbench', name: 'Ember Workbench', role, kind: 'configured' }] },
+        meta: {
+          editor: role !== null,
+          tenants: [{ org: 'ember-workbench', name: 'Ember Workbench', role, kind: 'configured' }],
+        },
       })
     }
     if (method === 'GET' && path === '/api/token') {
       if (!me) return error(401, 'Sign in.')
-      return json({ token: `fake:${me.id}`, expiresAt: new Date(Date.now() + 600_000).toISOString() })
+      return json({
+        token: `fake:${me.id}`,
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      })
     }
     if (method === 'GET' && path === '/api/flags') {
-      return json({ 'kb.comments': this.flags['kb.comments'], 'kb.editing': this.flags['kb.editing'] })
+      return json({
+        'kb.comments': this.flags['kb.comments'],
+        'kb.editing': this.flags['kb.editing'],
+      })
     }
     if (method === 'GET' && path === '/api/threads') {
-      if (!me || !this.editors.has(me.login)) return error(me ? 403 : 401, 'Only an editor reads the comments.')
+      if (!me || !this.editors.has(me.login))
+        return error(me ? 403 : 401, 'Only an editor reads the comments.')
       return json(this.threadsDocument(url.searchParams.get('page'), url.searchParams.get('state')))
     }
     if (method === 'GET' && path === '/api/documents') {
@@ -284,7 +304,9 @@ export class FakeBackend {
     if (method === 'POST' && publish?.[1]) return this.#publish(decodeURIComponent(publish[1]))
     if (method === 'POST' && path === '/auth/dev') {
       if (!this.devLogin) return error(404, 'Not found.')
-      const body = JSON.parse(typeof init.body === 'string' ? init.body : '{}') as { login?: string }
+      const body = JSON.parse(typeof init.body === 'string' ? init.body : '{}') as {
+        login?: string
+      }
       const login = body.login ?? ''
       let user = this.users.find(u => u.login === login)
       if (!user) {
@@ -356,7 +378,8 @@ export class FakeBackend {
   /** `GET /api/threads`: the threads, with their comments and their users in `included`. */
   threadsDocument(page: string | null, state: string | null): JsonApiDocument {
     const threads = this.all('comment-thread').filter(
-      thread => (!page || attrs(thread)['page'] === page) && (!state || attrs(thread)['state'] === state),
+      thread =>
+        (!page || attrs(thread)['page'] === page) && (!state || attrs(thread)['state'] === state),
     )
     const ids = new Set(threads.map(thread => thread.id))
     const comments = this.all('comment').filter(comment => ids.has(relId(comment, 'thread') ?? ''))
@@ -383,7 +406,13 @@ export class FakeBackend {
    */
   seedThread(options: {
     page: string
-    anchor: { section: string | null; exact: string; prefix?: string; suffix?: string; pageHash?: string }
+    anchor: {
+      section: string | null
+      exact: string
+      prefix?: string
+      suffix?: string
+      pageHash?: string
+    }
     author: KbUser
     comments: { author: KbUser; body: string }[]
     state?: 'open' | 'resolved' | 'outdated'
@@ -430,7 +459,13 @@ export class FakeBackend {
   }
 
   /** Puts a note in the server, as if a user had made it. Gives its id. */
-  seedDocument(fields: { title: string; owner: KbUser; project?: string; group?: string; status?: string }): string {
+  seedDocument(fields: {
+    title: string
+    owner: KbUser
+    project?: string
+    group?: string
+    status?: string
+  }): string {
     const id = crypto.randomUUID()
     const time = this.now()
     this.#save(
@@ -495,9 +530,13 @@ export class FakeBackend {
     const state = attrs(data)['state']
     if (old) {
       if (attrs(old)['page'] !== page) return reject(422, 'The thread is on another page.')
-      const same: WriteResult = { ok: true, document: { data: old, included: this.#usersOf([old]) } }
+      const same: WriteResult = {
+        ok: true,
+        document: { data: old, included: this.#usersOf([old]) },
+      }
       if (state === undefined) return same
-      if (typeof state !== 'string' || !THREAD_STATES.includes(state)) return reject(422, 'The state is not known.')
+      if (typeof state !== 'string' || !THREAD_STATES.includes(state))
+        return reject(422, 'The state is not known.')
       const resolved = state === 'resolved'
       // Only a resolve or a reopen changes the state. A reopen of a thread whose text is gone
       // gives `outdated`: only the server sets it.
@@ -516,34 +555,54 @@ export class FakeBackend {
       }
       const author = relId(old, 'author')
       if (resolved && attrs(old)['state'] !== 'resolved' && author && author !== user.id) {
-        void this.#notify(author, user, 'resolved', { type: 'comment-thread', id: old.id }, this.#pageAttributes(page))
+        void this.#notify(
+          author,
+          user,
+          'resolved',
+          { type: 'comment-thread', id: old.id },
+          this.#pageAttributes(page),
+        )
       }
       return { ok: true, document: this.#save(next, [room, kbRoom()]) }
     }
-    if (attrs(data)['page'] !== page) return reject(422, 'The page of a thread is the page of its room.')
+    if (attrs(data)['page'] !== page)
+      return reject(422, 'The page of a thread is the page of its room.')
     const anchor = attrs(data)['anchor']
-    if (!anchor || typeof anchor !== 'object' || Array.isArray(anchor)) return reject(422, 'A thread needs its anchor.')
+    if (!anchor || typeof anchor !== 'object' || Array.isArray(anchor))
+      return reject(422, 'A thread needs its anchor.')
     // The checks of the server (server/src/writes.ts, `checkAnchor`).
     const { section, exact, prefix, suffix, pageHash } = anchor
-    if (section !== null && (typeof section !== 'string' || section === '' || section.length > 256)) {
+    if (
+      section !== null &&
+      (typeof section !== 'string' || section === '' || section.length > 256)
+    ) {
       return reject(422, 'The section is the id of a section of the page, or null.')
     }
     if (typeof exact !== 'string' || exact === '' || exact.length > MAX_EXACT) {
       return reject(422, `The exact text has 1 to ${MAX_EXACT} characters.`)
     }
     for (const part of [prefix, suffix]) {
-      if (typeof part !== 'string' || part.length > CONTEXT) return reject(422, `The prefix and the suffix have at most ${CONTEXT} characters.`)
+      if (typeof part !== 'string' || part.length > CONTEXT)
+        return reject(422, `The prefix and the suffix have at most ${CONTEXT} characters.`)
     }
-    if (typeof pageHash !== 'string' || pageHash.length > 128) return reject(422, 'The pageHash is the sha256 of the page.')
+    if (typeof pageHash !== 'string' || pageHash.length > 128)
+      return reject(422, 'The pageHash is the sha256 of the page.')
     const entry = this.index.pages.find(p => p.id === page)
     if (!entry) return reject(422, `No page ${page} in the index.`)
     // The client made the anchor on another version of the page: the server checks it.
-    const lost = anchor['pageHash'] !== entry.sha256 && this.isLost(page, anchor as unknown as Anchor)
+    const lost =
+      anchor['pageHash'] !== entry.sha256 && this.isLost(page, anchor as unknown as Anchor)
     this.#lost.set(data.id, lost)
     const next: Resource = {
       type: 'comment-thread',
       id: data.id,
-      attributes: { page, anchor, state: lost ? 'outdated' : 'open', createdAt: this.now(), resolvedAt: null },
+      attributes: {
+        page,
+        anchor,
+        state: lost ? 'outdated' : 'open',
+        createdAt: this.now(),
+        resolvedAt: null,
+      },
       relationships: { author: userRef(user.id), resolvedBy: { data: null } },
     }
     return { ok: true, document: this.#save(next, [room, kbRoom()]) }
@@ -553,11 +612,13 @@ export class FakeBackend {
     const threadId = relId(data, 'thread')
     const thread = threadId ? this.get('comment-thread', threadId) : undefined
     if (!thread) return reject(422, 'The thread of the comment is not there.')
-    if (room !== pageRoom(String(attrs(thread)['page']))) return reject(422, 'The thread is on another page.')
+    if (room !== pageRoom(String(attrs(thread)['page'])))
+      return reject(422, 'The thread is on another page.')
     const old = this.get('comment', data.id)
     const body = attrs(data)['body']
     if (old) {
-      if (relId(old, 'author') !== user.id) return reject(403, 'Only the author can change a comment.')
+      if (relId(old, 'author') !== user.id)
+        return reject(403, 'Only the author can change a comment.')
       if (attrs(data)['deleted'] === true) {
         const next = { ...old, attributes: { ...attrs(old), body: '', deleted: true } }
         return { ok: true, document: this.#save(next, [room]) }
@@ -589,9 +650,18 @@ export class FakeBackend {
       const owner = this.index.pages.find(p => p.id === attrs(thread)['page'])?.owner ?? ''
       const login = PEOPLE[owner]
       const to = this.users.find(u => u.login === login)
-      if (to && to.id !== user.id) void this.#notify(to.id, user, 'commented', target, this.#pageAttributes(String(attrs(thread)['page']), body))
+      if (to && to.id !== user.id)
+        void this.#notify(
+          to.id,
+          user,
+          'commented',
+          target,
+          this.#pageAttributes(String(attrs(thread)['page']), body),
+        )
     } else {
-      const authors = new Set(earlier.map(c => relId(c, 'author')).filter(id => id && id !== user.id))
+      const authors = new Set(
+        earlier.map(c => relId(c, 'author')).filter(id => id && id !== user.id),
+      )
       const attributes = this.#pageAttributes(String(attrs(thread)['page']), body)
       for (const id of authors) if (id) void this.#notify(id, user, 'replied', target, attributes)
     }
@@ -606,7 +676,8 @@ export class FakeBackend {
       return reject(422, 'A title has 1 to 200 characters.')
     }
     const status = fields['status']
-    if (typeof status !== 'string' || !STATUSES.includes(status)) return reject(422, 'The status is not known.')
+    if (typeof status !== 'string' || !STATUSES.includes(status))
+      return reject(422, 'The status is not known.')
     const old = this.get('document', data.id)
     const time = this.now()
     const next: Resource = {
@@ -663,20 +734,33 @@ export class FakeBackend {
       threadId: String(attrs(data)['threadId'] ?? ''),
       commentId: String(attrs(data)['commentId'] ?? ''),
     }
-    for (const id of to) void this.#notify(id, user, kind, { type: 'document', id: documentId }, attributes)
+    for (const id of to)
+      void this.#notify(id, user, kind, { type: 'document', id: documentId }, attributes)
     return { ok: true, document: { data: next } }
   }
 
   /** A notification, with the attributes that the server gives (server/src/writes.ts). */
-  #notify(to: string, actor: KbUser, verb: string, target: ResourceIdentifier, attributes: JsonObject = {}) {
-    return this.live.server.notify(to, { verb, actor: { type: 'user', id: actor.id }, target, attributes })
+  #notify(
+    to: string,
+    actor: KbUser,
+    verb: string,
+    target: ResourceIdentifier,
+    attributes: JsonObject = {},
+  ) {
+    return this.live.server.notify(to, {
+      verb,
+      actor: { type: 'user', id: actor.id },
+      target,
+      attributes,
+    })
   }
 
   /** The attributes of a notification on a thread: the page, its title, and the comment. */
   #pageAttributes(pageId: string, body?: string): JsonObject {
     const title = this.index.pages.find(p => p.id === pageId)?.title ?? pageId
     const attributes: JsonObject = { page: pageId, title }
-    if (body !== undefined) attributes['excerpt'] = body.length > 140 ? `${body.slice(0, 139)}…` : body
+    if (body !== undefined)
+      attributes['excerpt'] = body.length > 140 ? `${body.slice(0, 139)}…` : body
     return attributes
   }
 
@@ -714,7 +798,10 @@ export class FakeBackend {
     if (!note) throw new Error(`No note ${id}.`)
     const next = {
       ...note,
-      attributes: { ...attrs(note), publish: { prUrl: null, key: null, hash: null, error: null, ...publish } },
+      attributes: {
+        ...attrs(note),
+        publish: { prUrl: null, key: null, hash: null, error: null, ...publish },
+      },
     }
     this.#save(next, [docRoom(id), kbRoom()])
     return next

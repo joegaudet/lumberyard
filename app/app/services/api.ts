@@ -78,7 +78,8 @@ export default class ApiService extends Service {
     const response = await this.fetch(`/api/pages/${pagePath(pageId)}?kb=1`, {
       headers: { accept: 'text/html' },
     })
-    if (!response.ok) throw new ApiError(response.status, null, `The page did not load (${response.status}).`)
+    if (!response.ok)
+      throw new ApiError(response.status, null, `The page did not load (${response.status}).`)
     return response.text()
   }
 

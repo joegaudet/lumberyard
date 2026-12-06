@@ -35,7 +35,7 @@ class Offline extends Component {
 
   <template>
     <div {{this.network props.online}}>
-      <div class="kb-bar kb-sync" style="padding: 0.5rem 1rem; color: #f8fafc">
+      <div class='kb-bar kb-sync' style='padding: 0.5rem 1rem; color: #f8fafc'>
         <ConnectionBadge />
         <SyncStatus />
       </div>

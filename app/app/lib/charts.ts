@@ -5,7 +5,7 @@ import { Machine, State, transition } from '@switchyard-ts/core'
 
 /** What a thread card shows: the comments, a reply form, an edit form, or a delete question. */
 export class ThreadMode extends State {
-  private declare readonly brand: never
+  declare private readonly brand: never
   static Viewing = ThreadMode.of('viewing')
   static Replying = ThreadMode.of('replying')
   static Editing = ThreadMode.of('editing')
@@ -61,7 +61,7 @@ export class ThreadChart extends Machine<ThreadMode> {
  * only start a publish, or retry one that failed.
  */
 export class PublishFlow extends State {
-  private declare readonly brand: never
+  declare private readonly brand: never
   static None = PublishFlow.of('none')
   static Pending = PublishFlow.of('pending')
   static Open = PublishFlow.of('open')

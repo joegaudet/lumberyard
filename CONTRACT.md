@@ -44,38 +44,47 @@ server reads it from `KB_INDEX` (a path or a URL).
 {
   "version": 1,
   "name": "Ember Workbench",
-  "url": "https://ember-workbench.dev/knowledge-base/",   // null for a local build
-  "changed": "2026-12-05",                                // newest change; no build time, so a build is the same each day
+  "url": "https://ember-workbench.dev/knowledge-base/", // null for a local build
+  "changed": "2026-12-05", // newest change; no build time, so a build is the same each day
   "projects": [
     {
-      "slug": "millwork", "repo": "joegaudet/millwork", "name": "Millwork",
-      "docs": "https://joegaudet.com/millwork/",          // family.json url, or ""
+      "slug": "millwork",
+      "repo": "joegaudet/millwork",
+      "name": "Millwork",
+      "docs": "https://joegaudet.com/millwork/", // family.json url, or ""
       "pagesUrl": "https://joegaudet.com/millwork/docs/", // tracker.pagesUrl, or ""
-      "kb": "https://…/docs/index.html",                  // the knowledge base of the project, or ""
-      "problem": "",                                       // why the project was not read, or ""
-      "groups": [{ "id": "codegen", "title": "Codegen", "summary": "", "pages": ["millwork/prd/2026-11-20-codegen"] }]
-    }
+      "kb": "https://…/docs/index.html", // the knowledge base of the project, or ""
+      "problem": "", // why the project was not read, or ""
+      "groups": [
+        {
+          "id": "codegen",
+          "title": "Codegen",
+          "summary": "",
+          "pages": ["millwork/prd/2026-11-20-codegen"],
+        },
+      ],
+    },
   ],
   "pages": [
     {
-      "id": "millwork/prd/2026-11-20-codegen",            // <project slug>/<skillsaw key>
+      "id": "millwork/prd/2026-11-20-codegen", // <project slug>/<skillsaw key>
       "project": "millwork",
       "key": "prd/2026-11-20-codegen",
-      "kind": "prd",                                       // one-pager | prd | design-review | adr | walkthrough | quality | triage | note
+      "kind": "prd", // one-pager | prd | design-review | adr | walkthrough | quality | triage | note
       "title": "Codegen from one contract",
-      "status": "Draft",                                   // the label of the status tag
-      "state": "draft",                                    // data-status
+      "status": "Draft", // the label of the status tag
+      "state": "draft", // data-status
       "owner": "Bo",
       "summary": "…",
-      "date": "2026-11-20",                                // created or date, or ""
+      "date": "2026-11-20", // created or date, or ""
       "url": "https://joegaudet.com/millwork/docs/prd/2026-11-20-codegen/index.html", // relative to index.json in a local build
-      "parent": null,                                      // the id of the parent page, or null for a root page
+      "parent": null, // the id of the parent page, or null for a root page
       "group": "Codegen",
       "sections": [{ "id": "summary", "title": "Summary" }], // each main section[id] with its h2
-      "sha256": "…",                                       // of the page file, for the anchors
-      "changes": [{ "date": "2026-11-20", "author": "Bo", "change": "First version" }]
-    }
-  ]
+      "sha256": "…", // of the page file, for the anchors
+      "changes": [{ "date": "2026-11-20", "author": "Bo", "change": "First version" }],
+    },
+  ],
 }
 ```
 
@@ -93,12 +102,12 @@ lower case. The slug is the URL segment and the room prefix.
 - An unknown, suspended or uninstalled tenant answers 404. So does a private tenant to a user
   with no role in it.
 
-| Role | Pages | Comments and notes | Comment | Write a note, publish |
-|---|---|---|---|---|
-| `owner`, `editor` | yes | yes | yes | yes |
-| `member` | yes | yes | yes | no |
-| none, signed in | when public | with `KB_PUBLIC_COMMENTS=1` (configured tenant) | no | no |
-| nobody | when public | no | no | no |
+| Role              | Pages       | Comments and notes                              | Comment | Write a note, publish |
+| ----------------- | ----------- | ----------------------------------------------- | ------- | --------------------- |
+| `owner`, `editor` | yes         | yes                                             | yes     | yes                   |
+| `member`          | yes         | yes                                             | yes     | no                    |
+| none, signed in   | when public | with `KB_PUBLIC_COMMENTS=1` (configured tenant) | no      | no                    |
+| nobody            | when public | no                                              | no      | no                    |
 
 ## Identity and sign-in
 
@@ -123,21 +132,21 @@ lower case. The slug is the URL segment and the room prefix.
 The routes of a tenant are under `/api/orgs/<slug>/`. The same routes under `/api/` are the
 routes of the configured tenant. The base of a page of a tenant is `/api/orgs/<slug>/files/`.
 
-| Route | Answer |
-|---|---|
-| `GET /api/index` | `index.json`. |
-| `GET /api/pages/<page id>` | The HTML of the page, from its `url`, with a `<base href>` so that its relative files load. Only the hosts of the URLs in the index. A local `url` is read from the disk, in `KB_PAGES_ROOT` (default: the folder of `index.json`). Cached by `sha256`. |
-| `GET /api/files/<page id>/<path>` | A file in the folder of a local page (the `<base href>` of a local page). |
-| `GET /api/me` | `{ data: user, meta: { editor, tenants } }`, or 401. `editor` is for the configured tenant. `tenants` is a list of `{ org, name, role, kind }`: the configured tenant, then each installed tenant where the user has a role. |
-| `GET /api/token` | `{ token, expiresAt }` for the Dovetail client, or 401. |
-| `GET /api/threads?page=<page id>&state=open` | JSON:API: `comment-thread` records, with their `comment` records and users in `included`. `page` and `state` are optional. Agents use this route too. |
-| `GET /api/documents` | JSON:API: the `document` records. |
-| `GET /api/documents/<id>` | JSON:API: one `document`. It also reads the state of an open pull request. |
-| `POST /api/documents/<id>/publish` | Starts the publish of a note. 202 with the `document`. |
-| `GET /api/flags` | `{ "kb.comments": true, "kb.editing": false }` for the current user (Benchdog). |
-| `GET /auth/github`, `GET /auth/github/callback`, `POST /auth/logout`, `POST /auth/dev` | Sign-in. |
-| `/dovetail/ws`, `/dovetail/sse`, `/dovetail/notifications`, `/dovetail/notifications/read-all` | `dovetailRoutes` of `@dovetail-ts/server`. |
-| everything else | The built app (`app/dist`), with `index.html` for each app route. |
+| Route                                                                                          | Answer                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/index`                                                                               | `index.json`.                                                                                                                                                                                                                                           |
+| `GET /api/pages/<page id>`                                                                     | The HTML of the page, from its `url`, with a `<base href>` so that its relative files load. Only the hosts of the URLs in the index. A local `url` is read from the disk, in `KB_PAGES_ROOT` (default: the folder of `index.json`). Cached by `sha256`. |
+| `GET /api/files/<page id>/<path>`                                                              | A file in the folder of a local page (the `<base href>` of a local page).                                                                                                                                                                               |
+| `GET /api/me`                                                                                  | `{ data: user, meta: { editor, tenants } }`, or 401. `editor` is for the configured tenant. `tenants` is a list of `{ org, name, role, kind }`: the configured tenant, then each installed tenant where the user has a role.                            |
+| `GET /api/token`                                                                               | `{ token, expiresAt }` for the Dovetail client, or 401.                                                                                                                                                                                                 |
+| `GET /api/threads?page=<page id>&state=open`                                                   | JSON:API: `comment-thread` records, with their `comment` records and users in `included`. `page` and `state` are optional. Agents use this route too.                                                                                                   |
+| `GET /api/documents`                                                                           | JSON:API: the `document` records.                                                                                                                                                                                                                       |
+| `GET /api/documents/<id>`                                                                      | JSON:API: one `document`. It also reads the state of an open pull request.                                                                                                                                                                              |
+| `POST /api/documents/<id>/publish`                                                             | Starts the publish of a note. 202 with the `document`.                                                                                                                                                                                                  |
+| `GET /api/flags`                                                                               | `{ "kb.comments": true, "kb.editing": false }` for the current user (Benchdog).                                                                                                                                                                         |
+| `GET /auth/github`, `GET /auth/github/callback`, `POST /auth/logout`, `POST /auth/dev`         | Sign-in.                                                                                                                                                                                                                                                |
+| `/dovetail/ws`, `/dovetail/sse`, `/dovetail/notifications`, `/dovetail/notifications/read-all` | `dovetailRoutes` of `@dovetail-ts/server`.                                                                                                                                                                                                              |
+| everything else                                                                                | The built app (`app/dist`), with `index.html` for each app route.                                                                                                                                                                                       |
 
 ## Dovetail rooms
 
@@ -145,12 +154,12 @@ A room of a tenant starts with its slug: `<slug>/page:<page id>`, `<slug>/doc:<i
 The `user:` room has no slug, because the inbox of a user spans tenants. The tables below name
 the rooms with no slug.
 
-| Room | Store feed | Presence | Doc |
-|---|---|---|---|
-| `page:<page id>` | `comment-thread`, `comment`, `user` of the page | readers of the page | none |
-| `doc:<document id>` | the `document`, `comment-event` | editors of the note | `body`: the Tiptap document (Yjs) |
-| `kb` | each `document` and each `comment-thread` (for the lists) | none | none |
-| `user:<user id>` | notifications (Dovetail) | none | none |
+| Room                | Store feed                                                | Presence            | Doc                               |
+| ------------------- | --------------------------------------------------------- | ------------------- | --------------------------------- |
+| `page:<page id>`    | `comment-thread`, `comment`, `user` of the page           | readers of the page | none                              |
+| `doc:<document id>` | the `document`, `comment-event`                           | editors of the note | `body`: the Tiptap document (Yjs) |
+| `kb`                | each `document` and each `comment-thread` (for the lists) | none                | none                              |
+| `user:<user id>`    | notifications (Dovetail)                                  | none                | none                              |
 
 `authorize(user, room, action)` uses the role of the user in the tenant of the room. An owner
 or an editor can `join` and `write` each room. A member can `join` each room, and `write` in a
@@ -167,13 +176,13 @@ record. The server also feeds the record to `kb` when the table says so.
 
 ### `comment-thread` (rooms `page:<page id>` and `kb`)
 
-| Attribute | Type | Rule |
-|---|---|---|
-| `page` | page id | Must be the page of the room. Fixed after create. |
-| `anchor` | `Anchor` | Fixed after create. |
-| `state` | `'open' \| 'resolved' \| 'outdated'` | An editor can resolve and reopen. The server sets `outdated` when the text of an open thread is gone, and `open` again when the text comes back. To reopen a thread whose text is gone gives `outdated`. |
-| `anchorLost` | boolean | Set by the server: the text of the anchor is not in the page. |
-| `createdAt`, `resolvedAt` | ISO time | Set by the server. |
+| Attribute                 | Type                                 | Rule                                                                                                                                                                                                     |
+| ------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page`                    | page id                              | Must be the page of the room. Fixed after create.                                                                                                                                                        |
+| `anchor`                  | `Anchor`                             | Fixed after create.                                                                                                                                                                                      |
+| `state`                   | `'open' \| 'resolved' \| 'outdated'` | An editor can resolve and reopen. The server sets `outdated` when the text of an open thread is gone, and `open` again when the text comes back. To reopen a thread whose text is gone gives `outdated`. |
+| `anchorLost`              | boolean                              | Set by the server: the text of the anchor is not in the page.                                                                                                                                            |
+| `createdAt`, `resolvedAt` | ISO time                             | Set by the server.                                                                                                                                                                                       |
 
 Relationships: `author` (`user`, set by the server), `resolvedBy` (`user`, set by the server).
 
@@ -199,11 +208,11 @@ A thread with no comment is not shown. The client writes the thread, then its fi
 
 ### `comment` (room `page:<page id>`)
 
-| Attribute | Type | Rule |
-|---|---|---|
-| `body` | plain text, 1 to 10000 characters | Only the author can change it. |
-| `createdAt`, `editedAt` | ISO time | Set by the server. `editedAt` is null until an edit. |
-| `deleted` | boolean | Only the author can delete. A delete keeps the record, with `body: ''` and `deleted: true`. |
+| Attribute               | Type                              | Rule                                                                                        |
+| ----------------------- | --------------------------------- | ------------------------------------------------------------------------------------------- |
+| `body`                  | plain text, 1 to 10000 characters | Only the author can change it.                                                              |
+| `createdAt`, `editedAt` | ISO time                          | Set by the server. `editedAt` is null until an edit.                                        |
+| `deleted`               | boolean                           | Only the author can delete. A delete keeps the record, with `body: ''` and `deleted: true`. |
 
 Relationships: `thread` (`comment-thread`), `author` (`user`, set by the server).
 
@@ -213,16 +222,16 @@ Relationships: `thread` (`comment-thread`), `author` (`user`, set by the server)
 
 ### `document` (rooms `doc:<id>` and `kb`)
 
-| Attribute | Type | Rule |
-|---|---|---|
-| `title` | string, 1 to 200 characters | |
-| `kind` | `'note'` | |
-| `project` | project slug, or `'workbench'` | Where the note goes. |
-| `group` | string | The group of the tree, or `''`. |
-| `parent` | page id, or null | The page above the note in the tree. |
-| `status` | `'draft' \| 'in-review' \| 'current' \| 'superseded'` | |
-| `createdAt`, `updatedAt` | ISO time | Set by the server. |
-| `publish` | `{ state: 'none' \| 'pending' \| 'open' \| 'merged' \| 'failed', prUrl, key, hash, error }` | Set by the server only. |
+| Attribute                | Type                                                                                        | Rule                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `title`                  | string, 1 to 200 characters                                                                 |                                      |
+| `kind`                   | `'note'`                                                                                    |                                      |
+| `project`                | project slug, or `'workbench'`                                                              | Where the note goes.                 |
+| `group`                  | string                                                                                      | The group of the tree, or `''`.      |
+| `parent`                 | page id, or null                                                                            | The page above the note in the tree. |
+| `status`                 | `'draft' \| 'in-review' \| 'current' \| 'superseded'`                                       |                                      |
+| `createdAt`, `updatedAt` | ISO time                                                                                    | Set by the server.                   |
+| `publish`                | `{ state: 'none' \| 'pending' \| 'open' \| 'merged' \| 'failed', prUrl, key, hash, error }` | Set by the server only.              |
 
 Relationships: `owner` (`user`). The body of the note is the Yjs document `body` of the room
 `doc:<id>`, not an attribute.
@@ -245,12 +254,12 @@ A notification about a page also has `page` and `title` (the page title), and th
 have `excerpt` (at most 140 characters). A notification about a note has `title` (the note
 title) and `threadId`.
 
-| Event | Verb | To | Target |
-|---|---|---|---|
-| New thread on a page | `commented` | the page owner (through `people.json`) | `comment-thread` |
-| Reply | `replied` | the author of each earlier comment of the thread | `comment-thread` |
-| Resolve | `resolved` | the author of the thread | `comment-thread` |
-| `comment-event` on a note | its `kind` | the note owner and the earlier authors | `document` |
+| Event                     | Verb        | To                                               | Target           |
+| ------------------------- | ----------- | ------------------------------------------------ | ---------------- |
+| New thread on a page      | `commented` | the page owner (through `people.json`)           | `comment-thread` |
+| Reply                     | `replied`   | the author of each earlier comment of the thread | `comment-thread` |
+| Resolve                   | `resolved`  | the author of the thread                         | `comment-thread` |
+| `comment-event` on a note | its `kind`  | the note owner and the earlier authors           | `document`       |
 
 Nobody gets a notification about their own action. Each notification also has `org` (the slug
 of the tenant) and `tenant` (its id).

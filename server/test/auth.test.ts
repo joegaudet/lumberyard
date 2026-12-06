@@ -3,7 +3,15 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import { Hono } from 'hono'
-import { Access, Auth, OAUTH_COOKIE, SESSION_COOKIE, Signer, isKbRoom, safeReturn } from '../src/auth.ts'
+import {
+  Access,
+  Auth,
+  OAUTH_COOKIE,
+  SESSION_COOKIE,
+  Signer,
+  isKbRoom,
+  safeReturn,
+} from '../src/auth.ts'
 import type { AuthOptions } from '../src/auth.ts'
 import type { Db } from '../src/db.ts'
 import { Repos } from '../src/repos.ts'
@@ -65,14 +73,20 @@ describe('Access', () => {
   it('lets an editor join and write each room, in any case of the login', () => {
     assert.ok(closed.isEditor(ana))
     for (const room of ['kb', 'page:p', DOC])
-      for (const action of ['join', 'write'] as const) assert.equal(closed.authorize(ana, room, action), true)
+      for (const action of ['join', 'write'] as const)
+        assert.equal(closed.authorize(ana, room, action), true)
     assert.equal(closed.authorize(ana, 'other', 'join'), false)
-    assert.equal(closed.authorize(ana, 'user:gh:zed', 'join'), false, 'not the room of another user')
+    assert.equal(
+      closed.authorize(ana, 'user:gh:zed', 'join'),
+      false,
+      'not the room of another user',
+    )
   })
 
   it('lets each user join only the own user room, when the comments are not public', () => {
     assert.equal(closed.authorize(zed, 'user:gh:zed', 'join'), true)
-    for (const room of ['kb', 'page:p', DOC]) assert.equal(closed.authorize(zed, room, 'join'), false)
+    for (const room of ['kb', 'page:p', DOC])
+      assert.equal(closed.authorize(zed, room, 'join'), false)
     assert.equal(closed.authorize(null, 'kb', 'join'), false)
     assert.equal(closed.canRead(zed), false)
     assert.equal(closed.canRead(ana), true)
@@ -98,7 +112,16 @@ describe('Access', () => {
 describe('safeReturn', () => {
   it('keeps a path of this site, and gives / for each other value', () => {
     assert.equal(safeReturn('/notes/x?y=1#z'), '/notes/x?y=1#z')
-    for (const bad of [undefined, '', 'https://evil.example/', '//evil.example', '/\\evil.example', '/\t/evil.example', '/\n/evil.example', 'notes'])
+    for (const bad of [
+      undefined,
+      '',
+      'https://evil.example/',
+      '//evil.example',
+      '/\\evil.example',
+      '/\t/evil.example',
+      '/\n/evil.example',
+      'notes',
+    ])
       assert.equal(safeReturn(bad), '/', String(bad))
   })
 })
@@ -127,7 +150,9 @@ describe('Auth', () => {
     const auth = new Auth({
       signer: new Signer(SECRET),
       repos,
-      meta: async user => ({ editor: new Access({ editors: new Set(['ana']), publicComments: false }).isEditor(user) }),
+      meta: async user => ({
+        editor: new Access({ editors: new Set(['ana']), publicComments: false }).isEditor(user),
+      }),
       publicUrl: 'https://kb.example',
       github: { clientId: 'client-1', clientSecret: 'secret-1' },
       devLogin: false,
@@ -160,7 +185,12 @@ describe('Auth', () => {
   /** Signs in Ana (GitHub id 4242) with OAuth, and gives the session cookie. */
   async function githubSignIn(app: Hono, returnTo = '/notes/x') {
     gh.codes.set('code-1', 'gho_user_token')
-    gh.users.set('gho_user_token', { id: 4242, login: 'Ana', name: 'Ana Lima', avatar_url: 'https://avatars.example/4242' })
+    gh.users.set('gho_user_token', {
+      id: 4242,
+      login: 'Ana',
+      name: 'Ana Lima',
+      avatar_url: 'https://avatars.example/4242',
+    })
     const start = await app.request(`/auth/github?return=${encodeURIComponent(returnTo)}`)
     const location = new URL(start.headers.get('location') ?? '')
     const oauth = cookies(start).get(OAUTH_COOKIE)
@@ -179,7 +209,10 @@ describe('Auth', () => {
     assert.equal(start.status, 302)
     assert.equal(location.origin + location.pathname, 'https://github.com/login/oauth/authorize')
     assert.equal(location.searchParams.get('client_id'), 'client-1')
-    assert.equal(location.searchParams.get('redirect_uri'), 'https://kb.example/auth/github/callback')
+    assert.equal(
+      location.searchParams.get('redirect_uri'),
+      'https://kb.example/auth/github/callback',
+    )
     assert.equal(location.searchParams.get('allow_signup'), 'false')
     assert.ok((location.searchParams.get('state') ?? '').length >= 32)
     assert.match(oauth.attributes, /HttpOnly/)
@@ -196,8 +229,15 @@ describe('Auth', () => {
     assert.equal(cookies(back).get(OAUTH_COOKIE)?.value, '', 'the state cookie is removed')
     assert.deepEqual(gh.calls, ['POST /login/oauth/access_token', 'GET /user'])
 
-    const me = await app.request('/me', { headers: { cookie: `${SESSION_COOKIE}=${session.value}` } })
-    assert.deepEqual(await me.json(), { id: 'gh:4242', login: 'Ana', name: 'Ana Lima', avatarUrl: 'https://avatars.example/4242' })
+    const me = await app.request('/me', {
+      headers: { cookie: `${SESSION_COOKIE}=${session.value}` },
+    })
+    assert.deepEqual(await me.json(), {
+      id: 'gh:4242',
+      login: 'Ana',
+      name: 'Ana Lima',
+      avatarUrl: 'https://avatars.example/4242',
+    })
     assert.ok(await repos.user('gh:4242'))
   })
 
@@ -232,7 +272,9 @@ describe('Auth', () => {
     await failed(`/auth/github/callback?code=code-1&state=${state}`, cookie)
     now -= 11 * 60 * 1000
 
-    const ok = await app.request(`/auth/github/callback?code=code-1&state=${state}`, { headers: { cookie } })
+    const ok = await app.request(`/auth/github/callback?code=code-1&state=${state}`, {
+      headers: { cookie },
+    })
     assert.equal(ok.headers.get('location'), '/')
     assert.equal((await repos.user('gh:4242'))?.name, 'Ana', 'no name: the login')
   })
@@ -255,24 +297,41 @@ describe('Auth', () => {
     const response = await post(app, { login: 'Ana' })
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('content-type'), 'application/vnd.api+json')
-    const body = (await response.json()) as { data: { id: string; attributes: { login: string } }; meta: { editor: boolean } }
+    const body = (await response.json()) as {
+      data: { id: string; attributes: { login: string } }
+      meta: { editor: boolean }
+    }
     assert.equal(body.data.id, 'gh:dev-ana')
     assert.equal(body.data.attributes.login, 'Ana')
     assert.equal(body.meta.editor, true)
     const session = cookies(response).get(SESSION_COOKIE)
     assert.ok(session)
-    const me = await app.request('/me', { headers: { cookie: `${SESSION_COOKIE}=${session.value}` } })
+    const me = await app.request('/me', {
+      headers: { cookie: `${SESSION_COOKIE}=${session.value}` },
+    })
     assert.equal(((await me.json()) as KbUser).id, 'gh:dev-ana')
 
-    const other = (await (await post(app, { login: 'zed' })).json()) as { meta: { editor: boolean } }
+    const other = (await (await post(app, { login: 'zed' })).json()) as {
+      meta: { editor: boolean }
+    }
     assert.equal(other.meta.editor, false)
-    for (const bad of [{}, { login: '' }, { login: '-ana' }, { login: 'a b' }, { login: 'x'.repeat(40) }, 'ana'])
+    for (const bad of [
+      {},
+      { login: '' },
+      { login: '-ana' },
+      { login: 'a b' },
+      { login: 'x'.repeat(40) },
+      'ana',
+    ])
       assert.equal((await post(app, bad)).status, 422, JSON.stringify(bad))
   })
 
   it('signs out: the session cookie is removed', async () => {
     const { app } = server()
-    const response = await app.request('/auth/logout', { method: 'POST', headers: { origin: 'https://kb.example' } })
+    const response = await app.request('/auth/logout', {
+      method: 'POST',
+      headers: { origin: 'https://kb.example' },
+    })
     assert.equal(response.status, 204)
     const session = cookies(response).get(SESSION_COOKIE)
     assert.equal(session?.value, '')
@@ -290,22 +349,33 @@ describe('Auth', () => {
 
     assert.equal(await auth.authenticate(undefined), null)
     assert.equal(await auth.authenticate(`${token}x`), null)
-    assert.equal(await auth.authenticate(new Signer(SECRET).sign('session', { u: ANA.id, e: now + 1000 })), null, 'a session is not a token')
+    assert.equal(
+      await auth.authenticate(new Signer(SECRET).sign('session', { u: ANA.id, e: now + 1000 })),
+      null,
+      'a session is not a token',
+    )
     assert.equal(await auth.authenticate(auth.token(BO).token.replace(/^./, 'x')), null)
     now += 10 * 60 * 1000
     assert.equal(await auth.authenticate(token), null, 'expired')
-    assert.equal((await app.request('/me', { headers: { authorization: `Bearer ${token}` } })).status, 401)
+    assert.equal(
+      (await app.request('/me', { headers: { authorization: `Bearer ${token}` } })).status,
+      401,
+    )
   })
 
   it('gives no user for a session of a user that is not in the database', async () => {
     const { app } = server()
     const cookie = new Signer(SECRET).sign('session', { u: 'gh:999', e: now + 1000 })
-    assert.equal((await app.request('/me', { headers: { cookie: `${SESSION_COOKIE}=${cookie}` } })).status, 401)
+    assert.equal(
+      (await app.request('/me', { headers: { cookie: `${SESSION_COOKIE}=${cookie}` } })).status,
+      401,
+    )
   })
 
   it('refuses a POST from another origin', async () => {
     const { app } = server()
-    const post = (headers: Record<string, string>) => app.request('/thing', { method: 'POST', headers })
+    const post = (headers: Record<string, string>) =>
+      app.request('/thing', { method: 'POST', headers })
     assert.equal((await post({ origin: 'https://kb.example' })).status, 200)
     assert.equal((await post({ origin: 'https://evil.example' })).status, 403)
     assert.equal((await post({ origin: 'null' })).status, 403)
@@ -313,12 +383,17 @@ describe('Auth', () => {
     assert.equal((await post({ 'sec-fetch-site': 'same-site' })).status, 403)
     assert.equal((await post({ 'sec-fetch-site': 'same-origin' })).status, 200)
     assert.equal((await post({})).status, 200, 'not a browser: an agent with a token')
-    assert.equal((await app.request('/me', { headers: { origin: 'https://evil.example' } })).status, 401, 'a GET is not checked')
+    assert.equal(
+      (await app.request('/me', { headers: { origin: 'https://evil.example' } })).status,
+      401,
+      'a GET is not checked',
+    )
   })
 
   it('compares the origin with the Host header when KB_PUBLIC_URL is not set', async () => {
     const { app } = server({ publicUrl: null })
-    const post = (origin: string) => app.request('/thing', { method: 'POST', headers: { origin, host: 'localhost:8787' } })
+    const post = (origin: string) =>
+      app.request('/thing', { method: 'POST', headers: { origin, host: 'localhost:8787' } })
     assert.equal((await post('http://localhost:8787')).status, 200)
     assert.equal((await post('http://localhost:9999')).status, 403)
     assert.equal((await post('not a url')).status, 403)

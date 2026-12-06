@@ -10,7 +10,9 @@ if (!name) {
 
 try {
   const { token, entry } = makeApiToken(name)
-  console.log(`A new read-only API token for "${name}". Give it to the agent. The server keeps only its sha256.\n`)
+  console.log(
+    `A new read-only API token for "${name}". Give it to the agent. The server keeps only its sha256.\n`,
+  )
   console.log(`${token}\n`)
   console.log('Add this entry to KB_API_TOKENS (put a comma between two entries):\n')
   console.log(`KB_API_TOKENS=${entry}`)

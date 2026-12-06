@@ -14,7 +14,9 @@
           "200": {
             "description": "The user.",
             "content": {
-              "application/vnd.api+json": { "schema": { "$ref": "#/components/schemas/UserDocument" } }
+              "application/vnd.api+json": {
+                "schema": { "$ref": "#/components/schemas/UserDocument" }
+              }
             }
           },
           "401": { "description": "Not signed in." }
@@ -27,13 +29,20 @@
         "summary": "The comment threads, with their comments and users in `included`.",
         "parameters": [
           { "name": "page", "in": "query", "required": false, "schema": { "type": "string" } },
-          { "name": "state", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/ThreadState" } }
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/ThreadState" }
+          }
         ],
         "responses": {
           "200": {
             "description": "The threads.",
             "content": {
-              "application/vnd.api+json": { "schema": { "$ref": "#/components/schemas/CommentThreadListDocument" } }
+              "application/vnd.api+json": {
+                "schema": { "$ref": "#/components/schemas/CommentThreadListDocument" }
+              }
             }
           }
         }
@@ -47,7 +56,9 @@
           "200": {
             "description": "The documents.",
             "content": {
-              "application/vnd.api+json": { "schema": { "$ref": "#/components/schemas/DocumentListDocument" } }
+              "application/vnd.api+json": {
+                "schema": { "$ref": "#/components/schemas/DocumentListDocument" }
+              }
             }
           }
         }
@@ -57,12 +68,16 @@
       "post": {
         "operationId": "publishDocument",
         "summary": "Starts the publish of a note. 202 with the document.",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
         "responses": {
           "202": {
             "description": "The publish started.",
             "content": {
-              "application/vnd.api+json": { "schema": { "$ref": "#/components/schemas/DocumentDocument" } }
+              "application/vnd.api+json": {
+                "schema": { "$ref": "#/components/schemas/DocumentDocument" }
+              }
             }
           }
         }
@@ -84,7 +99,16 @@
       "DocumentKind": {
         "type": "string",
         "description": "The kind of a Skillsaw page. A note is always `note`.",
-        "enum": ["one-pager", "prd", "design-review", "adr", "walkthrough", "quality", "triage", "note"]
+        "enum": [
+          "one-pager",
+          "prd",
+          "design-review",
+          "adr",
+          "walkthrough",
+          "quality",
+          "triage",
+          "note"
+        ]
       },
       "PublishState": {
         "type": "string",
@@ -107,10 +131,29 @@
             "readOnly": true,
             "description": "The id of the `main section[id]` of the selection, or null for the whole page."
           },
-          "exact": { "type": "string", "readOnly": true, "maxLength": 1000, "description": "The selected text, normalised." },
-          "prefix": { "type": "string", "readOnly": true, "maxLength": 32, "description": "The 32 characters before `exact`." },
-          "suffix": { "type": "string", "readOnly": true, "maxLength": 32, "description": "The 32 characters after `exact`." },
-          "pageHash": { "type": "string", "readOnly": true, "description": "The sha256 of the page when the thread was made." }
+          "exact": {
+            "type": "string",
+            "readOnly": true,
+            "maxLength": 1000,
+            "description": "The selected text, normalised."
+          },
+          "prefix": {
+            "type": "string",
+            "readOnly": true,
+            "maxLength": 32,
+            "description": "The 32 characters before `exact`."
+          },
+          "suffix": {
+            "type": "string",
+            "readOnly": true,
+            "maxLength": 32,
+            "description": "The 32 characters after `exact`."
+          },
+          "pageHash": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The sha256 of the page when the thread was made."
+          }
         }
       },
       "Publish": {
@@ -182,7 +225,11 @@
           "page": { "type": "string", "description": "The page id. Fixed after create." },
           "anchor": { "$ref": "#/components/schemas/Anchor" },
           "state": { "$ref": "#/components/schemas/ThreadState" },
-          "anchorLost": { "type": "boolean", "readOnly": true, "description": "Set by the server: the text of the anchor is not in the page." },
+          "anchorLost": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Set by the server: the text of the anchor is not in the page."
+          },
           "createdAt": { "type": "string", "readOnly": true, "description": "ISO time." },
           "resolvedAt": { "type": ["string", "null"], "readOnly": true }
         }
@@ -209,7 +256,11 @@
         "type": "object",
         "required": ["body"],
         "properties": {
-          "body": { "type": "string", "maxLength": 10000, "description": "Plain text, 1 to 10000 characters. Empty only when deleted." },
+          "body": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Plain text, 1 to 10000 characters. Empty only when deleted."
+          },
           "createdAt": { "type": "string", "readOnly": true, "description": "ISO time." },
           "editedAt": { "type": ["string", "null"], "readOnly": true },
           "deleted": { "type": "boolean" }
@@ -241,7 +292,10 @@
           "kind": { "$ref": "#/components/schemas/DocumentKind" },
           "project": { "type": "string", "description": "A project slug, or `workbench`." },
           "group": { "type": "string", "description": "The group of the tree, or ''." },
-          "parent": { "type": ["string", "null"], "description": "The page above the note in the tree." },
+          "parent": {
+            "type": ["string", "null"],
+            "description": "The page above the note in the tree."
+          },
           "status": { "$ref": "#/components/schemas/DocumentStatus" },
           "createdAt": { "type": "string", "readOnly": true, "description": "ISO time." },
           "updatedAt": { "type": "string", "readOnly": true, "description": "ISO time." },
@@ -282,7 +336,10 @@
         "type": "object",
         "required": ["data"],
         "properties": {
-          "data": { "type": "array", "items": { "$ref": "#/components/schemas/CommentThreadResource" } },
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CommentThreadResource" }
+          },
           "included": {
             "type": "array",
             "items": {

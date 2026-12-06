@@ -68,7 +68,8 @@ export class PageError extends Error {
 }
 
 const HTTP = /^https?:\/\//i
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
 const MAX_PAGE_BYTES = 10 * 1024 * 1024
 const MAX_FILE_BYTES = 20 * 1024 * 1024
 const MAX_REDIRECTS = 3
@@ -114,15 +115,22 @@ export interface ServedPage {
 /** Checks the parts of `index.json` that the server uses. Throws with the first problem. */
 export function checkIndex(value: unknown): KbIndex {
   if (!isRecord(value)) throw new Error('index.json is not an object')
-  if (value['version'] !== 1) throw new Error(`index.json has version ${String(value['version'])}, not 1`)
+  if (value['version'] !== 1)
+    throw new Error(`index.json has version ${String(value['version'])}, not 1`)
   const { projects, pages } = value
-  if (!Array.isArray(projects) || !Array.isArray(pages)) throw new Error('index.json has no projects or pages')
+  if (!Array.isArray(projects) || !Array.isArray(pages))
+    throw new Error('index.json has no projects or pages')
   for (const [i, p] of projects.entries()) {
     if (!isRecord(p) || typeof p['slug'] !== 'string' || typeof p['repo'] !== 'string')
       throw new Error(`index.json: projects[${i}] has no slug or repo`)
   }
   for (const [i, p] of pages.entries()) {
-    if (!isRecord(p) || typeof p['id'] !== 'string' || typeof p['url'] !== 'string' || typeof p['sha256'] !== 'string')
+    if (
+      !isRecord(p) ||
+      typeof p['id'] !== 'string' ||
+      typeof p['url'] !== 'string' ||
+      typeof p['sha256'] !== 'string'
+    )
       throw new Error(`index.json: pages[${i}] has no id, url or sha256`)
     if (!Array.isArray(p['sections'])) throw new Error(`index.json: pages[${i}] has no sections`)
   }
@@ -142,7 +150,14 @@ export interface IndexSourceOptions {
 }
 
 /** An index with no project and no page. */
-export const emptyIndex = (name: string): KbIndex => ({ version: 1, name, url: null, changed: '', projects: [], pages: [] })
+export const emptyIndex = (name: string): KbIndex => ({
+  version: 1,
+  name,
+  url: null,
+  changed: '',
+  projects: [],
+  pages: [],
+})
 
 /** The loaded index, and the HTML of its pages, cached by sha256. */
 export class IndexSource {
@@ -200,7 +215,11 @@ export class IndexSource {
   async load(): Promise<string[]> {
     const index = this.#memory
       ? checkIndex(this.#memory)
-      : checkIndex(JSON.parse(this.#remote ? await this.#fetchIndex() : await readFile(this.location, 'utf8')))
+      : checkIndex(
+          JSON.parse(
+            this.#remote ? await this.#fetchIndex() : await readFile(this.location, 'utf8'),
+          ),
+        )
     const old = this.#pages
     const pages = new Map(index.pages.map(p => [p.id, p]))
     const changed = [...pages.values()]
@@ -237,7 +256,8 @@ export class IndexSource {
       const known = projects.get(page.project)
       projects.set(page.project, known === undefined || known === docs ? docs : null)
     }
-    for (const [project, docs] of projects) if (docs !== null && !mounts.has(project)) mounts.set(project, docs)
+    for (const [project, docs] of projects)
+      if (docs !== null && !mounts.has(project)) mounts.set(project, docs)
     return mounts
   }
 
@@ -288,7 +308,12 @@ export class IndexSource {
   async file(path: string[]): Promise<{ bytes: Uint8Array; type: string }> {
     const missing = new PageError(404, 'No such file.')
     // A part with `/`, `\`, a control character, or a first `.` (`.`, `..`, a hidden file) is refused.
-    if (path.some(part => part === '' || part.startsWith('.') || /[/\\\u0000-\u001f\u007f]/.test(part))) throw missing
+    if (
+      path.some(
+        part => part === '' || part.startsWith('.') || /[/\\\u0000-\u001f\u007f]/.test(part),
+      )
+    )
+      throw missing
     for (let i = path.length - 1; i >= 1; i--) {
       const folder = this.#mounts.get(path.slice(0, i).join('/'))
       if (folder !== undefined) return this.#mounted(folder, path.slice(i))
@@ -301,7 +326,9 @@ export class IndexSource {
     const type = typeOf(rest.at(-1) ?? '')
     if (!type) throw missing
     const [root, realFolder, real] = await Promise.all(
-      [this.#pagesRoot ?? dirname(this.location), folder, join(folder, ...rest)].map(p => realpath(p).catch(() => null)),
+      [this.#pagesRoot ?? dirname(this.location), folder, join(folder, ...rest)].map(p =>
+        realpath(p).catch(() => null),
+      ),
     )
     if (!root || !realFolder || !real) throw missing
     if (!real.startsWith(realFolder + sep) || !real.startsWith(root + sep)) throw missing
@@ -322,7 +349,10 @@ export class IndexSource {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       if (!/^https?:$/.test(at.protocol) || !this.#hosts.has(at.host))
         throw new PageError(502, `The host of ${at.href} is not in the index.`)
-      const response = await this.#fetch(at, { redirect: 'manual', headers: { accept: 'text/html' } })
+      const response = await this.#fetch(at, {
+        redirect: 'manual',
+        headers: { accept: 'text/html' },
+      })
       const location = response.headers.get('location')
       if (response.status >= 300 && response.status < 400 && location) {
         at = new URL(location, at)
@@ -348,7 +378,8 @@ export class IndexSource {
     }
     const real = await realpath(file).catch(() => null)
     if (!root || !real) throw new PageError(502, `No file for ${page.id}.`)
-    if (!real.startsWith(root + sep)) throw new PageError(502, `The file of ${page.id} is not in the pages folder.`)
+    if (!real.startsWith(root + sep))
+      throw new PageError(502, `The file of ${page.id} is not in the pages folder.`)
     if (!['.html', '.htm'].includes(extname(real).toLowerCase()))
       throw new PageError(502, `The file of ${page.id} is not an HTML file.`)
     return new Uint8Array(await readFile(real))

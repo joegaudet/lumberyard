@@ -8,7 +8,8 @@ if (process.env['NODE_ENV'] === 'production') {
   process.exit(1)
 }
 
-const fixture = (name: string) => fileURLToPath(new URL(`../test/fixtures/${name}`, import.meta.url))
+const fixture = (name: string) =>
+  fileURLToPath(new URL(`../test/fixtures/${name}`, import.meta.url))
 
 const DEFAULTS: Record<string, string> = {
   HOST: '127.0.0.1',
@@ -16,7 +17,9 @@ const DEFAULTS: Record<string, string> = {
   KB_EDITORS: 'ana,bo',
   KB_INDEX_RELOAD_SECONDS: '10',
   // Each part of the app: the editors can write notes too.
-  KB_FLAGS: JSON.stringify({ flags: { 'kb.editing': { key: 'kb.editing', gates: { groups: ['editors'] } } } }),
+  KB_FLAGS: JSON.stringify({
+    flags: { 'kb.editing': { key: 'kb.editing', gates: { groups: ['editors'] } } },
+  }),
   // The people of the fixture go with the fixture index only.
   ...(process.env['KB_INDEX'] === undefined
     ? { KB_INDEX: fixture('index.json'), KB_PEOPLE: fixture('people.json') }
@@ -31,5 +34,9 @@ for (const [name, value] of Object.entries(DEFAULTS)) {
 // with it opens a real pull request. Set KB_DEV_GITHUB_TOKEN to publish from a dev run.
 process.env['GITHUB_TOKEN'] = process.env['KB_DEV_GITHUB_TOKEN'] ?? ''
 
-console.log('kb: dev run. Sign in with POST /auth/dev { "login": "ana" } (KB_EDITORS: ' + process.env['KB_EDITORS'] + ')')
+console.log(
+  'kb: dev run. Sign in with POST /auth/dev { "login": "ana" } (KB_EDITORS: ' +
+    process.env['KB_EDITORS'] +
+    ')',
+)
 await import('./main.ts')

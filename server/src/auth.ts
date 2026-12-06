@@ -41,7 +41,11 @@ export class Signer {
   }
 
   /** The value, or null when the signature is wrong or the value has expired (`e`, in ms). */
-  verify(purpose: string, signed: string | undefined, now = Date.now()): Record<string, unknown> | null {
+  verify(
+    purpose: string,
+    signed: string | undefined,
+    now = Date.now(),
+  ): Record<string, unknown> | null {
     if (!signed) return null
     const [body, mac, extra] = signed.split('.')
     if (!body || !mac || extra !== undefined) return null
@@ -91,7 +95,10 @@ export class Auth {
   /** A short-lived token for the Dovetail client. */
   token(user: KbUser): { token: string; expiresAt: string } {
     const e = this.#now() + TOKEN_MS
-    return { token: this.#o.signer.sign('token', { u: user.id, e }), expiresAt: new Date(e).toISOString() }
+    return {
+      token: this.#o.signer.sign('token', { u: user.id, e }),
+      expiresAt: new Date(e).toISOString(),
+    }
   }
 
   /** The `authenticate` hook of Dovetail: the user of a token, or null. */
@@ -124,13 +131,18 @@ export class Auth {
   }
 
   #signIn(c: Context, user: KbUser): void {
-    setCookie(c, SESSION_COOKIE, this.#o.signer.sign('session', { u: user.id, e: this.#now() + SESSION_MS }), {
-      httpOnly: true,
-      sameSite: 'Lax',
-      secure: this.#secure(c),
-      path: '/',
-      maxAge: SESSION_MS / 1000,
-    })
+    setCookie(
+      c,
+      SESSION_COOKIE,
+      this.#o.signer.sign('session', { u: user.id, e: this.#now() + SESSION_MS }),
+      {
+        httpOnly: true,
+        sameSite: 'Lax',
+        secure: this.#secure(c),
+        path: '/',
+        maxAge: SESSION_MS / 1000,
+      },
+    )
   }
 
   #origin(c: Context): string {
@@ -147,12 +159,18 @@ export class Auth {
       if (origin !== undefined) {
         ok = this.#o.publicUrl
           ? origin === this.#origin(c)
-          : origin !== 'null' && URL.canParse(origin) && new URL(origin).host === c.req.header('host')
+          : origin !== 'null' &&
+            URL.canParse(origin) &&
+            new URL(origin).host === c.req.header('host')
       } else {
         // A browser sends Origin with each POST. A client with neither header is not a browser.
         ok = site === undefined || site === 'same-origin' || site === 'none'
       }
-      if (!ok) return c.json({ errors: [apiError(403, 'Forbidden', 'The request is not from this origin.')] }, 403)
+      if (!ok)
+        return c.json(
+          { errors: [apiError(403, 'Forbidden', 'The request is not from this origin.')] },
+          403,
+        )
       return next()
     }
   }
@@ -166,13 +184,18 @@ export class Auth {
       if (!clientId) return c.json({ errors: [apiError(503, 'GitHub sign-in is not set up')] }, 503)
       const state = b64(randomBytes(24))
       const back = safeReturn(c.req.query('return'))
-      setCookie(c, OAUTH_COOKIE, this.#o.signer.sign('oauth', { s: state, r: back, e: this.#now() + OAUTH_MS }), {
-        httpOnly: true,
-        sameSite: 'Lax',
-        secure: this.#secure(c),
-        path: '/auth',
-        maxAge: OAUTH_MS / 1000,
-      })
+      setCookie(
+        c,
+        OAUTH_COOKIE,
+        this.#o.signer.sign('oauth', { s: state, r: back, e: this.#now() + OAUTH_MS }),
+        {
+          httpOnly: true,
+          sameSite: 'Lax',
+          secure: this.#secure(c),
+          path: '/auth',
+          maxAge: OAUTH_MS / 1000,
+        },
+      )
       const url = new URL('https://github.com/login/oauth/authorize')
       url.searchParams.set('client_id', clientId)
       url.searchParams.set('redirect_uri', `${this.#origin(c)}/auth/github/callback`)
@@ -207,12 +230,21 @@ export class Auth {
     app.post('/dev', async c => {
       if (!this.#o.devLogin) return c.json({ errors: [apiError(404, 'Not found')] }, 404)
       const body: unknown = await c.req.json().catch(() => null)
-      const login = typeof body === 'object' && body !== null && 'login' in body ? body.login : undefined
+      const login =
+        typeof body === 'object' && body !== null && 'login' in body ? body.login : undefined
       if (typeof login !== 'string' || !LOGIN.test(login)) {
-        return c.json({ errors: [apiError(422, 'Invalid login', 'Give a GitHub login.', '/login')] }, 422)
+        return c.json(
+          { errors: [apiError(422, 'Invalid login', 'Give a GitHub login.', '/login')] },
+          422,
+        )
       }
       // A dev user has no GitHub id, so its id names the dev sign-in.
-      const user = await this.#o.repos.upsertUser({ id: `gh:dev-${login.toLowerCase()}`, login, name: login, avatarUrl: '' })
+      const user = await this.#o.repos.upsertUser({
+        id: `gh:dev-${login.toLowerCase()}`,
+        login,
+        name: login,
+        avatarUrl: '',
+      })
       this.#signIn(c, user)
       return c.json({ data: userResource(user), meta: await this.#o.meta(user) }, 200, {
         'content-type': JSON_API,
@@ -238,8 +270,11 @@ export class Auth {
     })
     const tokenBody: unknown = await tokenResponse.json().catch(() => null)
     const accessToken =
-      typeof tokenBody === 'object' && tokenBody !== null && 'access_token' in tokenBody ? tokenBody.access_token : null
-    if (!tokenResponse.ok || typeof accessToken !== 'string') throw new Error('GitHub refused the code.')
+      typeof tokenBody === 'object' && tokenBody !== null && 'access_token' in tokenBody
+        ? tokenBody.access_token
+        : null
+    if (!tokenResponse.ok || typeof accessToken !== 'string')
+      throw new Error('GitHub refused the code.')
     const userResponse = await this.#fetch('https://api.github.com/user', {
       headers: {
         accept: 'application/vnd.github+json',
@@ -253,7 +288,8 @@ export class Auth {
     const field = (name: string) => (name in gh ? (gh as Record<string, unknown>)[name] : undefined)
     const id = field('id')
     const login = field('login')
-    if (typeof id !== 'number' || typeof login !== 'string') throw new Error('GitHub gave no id or login.')
+    if (typeof id !== 'number' || typeof login !== 'string')
+      throw new Error('GitHub gave no id or login.')
     const name = field('name')
     const avatar = field('avatar_url')
     return {
@@ -268,7 +304,13 @@ export class Auth {
 /** A path on this site to go back to after the sign-in, or `/`. */
 export function safeReturn(value: string | undefined): string {
   // A browser removes tabs and new lines from a URL, so `/\t/x.com` is `//x.com`: refuse them all.
-  if (!value || !value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(value)) return '/'
+  if (
+    !value ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    /[\\\u0000-\u001f\u007f]/.test(value)
+  )
+    return '/'
   const base = 'http://kb.invalid'
   const url = new URL(value, base)
   return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : '/'

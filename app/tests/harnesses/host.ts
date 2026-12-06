@@ -13,7 +13,10 @@ const context = (name: string) =>
   }) as unknown as ClassDecoratorContext
 
 /** Sets the host element of a harness class, as `@Harness({ host })` does. */
-export function host<T extends abstract new (...args: never[]) => unknown>(cls: T, selector: Selector): T {
+export function host<T extends abstract new (...args: never[]) => unknown>(
+  cls: T,
+  selector: Selector,
+): T {
   return Harness({ host: selector })(cls, context(cls.name))
 }
 
@@ -22,6 +25,8 @@ export function host<T extends abstract new (...args: never[]) => unknown>(cls: 
  * Harnessed 0.10 and has its types; Vite gives it the one Harnessed of the app at run time
  * (`resolve.dedupe`), so the class works, but its type lacks the newer members (`should`).
  */
-export function harnessOf<T>(cls: abstract new (...args: never[]) => T): ScopedHarnessConstructor<T & ScopedHarness> {
+export function harnessOf<T>(
+  cls: abstract new (...args: never[]) => T,
+): ScopedHarnessConstructor<T & ScopedHarness> {
   return cls as unknown as ScopedHarnessConstructor<T & ScopedHarness>
 }

@@ -88,7 +88,10 @@ export default class CommentsService extends Service {
     const comment = this.comment(commentId)
     const thread = comment?.thread
     if (!comment || !thread || !this.isMine(comment)) return
-    await this.dovetail.write(pageRoom(thread.page), commentOp(commentId, thread.id, body.trim(), me))
+    await this.dovetail.write(
+      pageRoom(thread.page),
+      commentOp(commentId, thread.id, body.trim(), me),
+    )
   }
 
   /** Deletes an own comment: the record stays, with no body and `deleted: true`. */

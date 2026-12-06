@@ -44,13 +44,23 @@ for (const [name, open] of notificationStores) {
   describe(name, () => {
     it('lists the newest first, in pages, with a cursor for the next page', async () => {
       const store = await open()
-      for (let i = 1; i <= 5; i++) await store.add('u1', make(`n${i}`, `2026-12-03T10:00:0${i}.000Z`))
+      for (let i = 1; i <= 5; i++)
+        await store.add('u1', make(`n${i}`, `2026-12-03T10:00:0${i}.000Z`))
       const first = await store.list('u1', { limit: 2 })
-      assert.deepEqual(first.data.map(n => n.id), ['n5', 'n4'])
+      assert.deepEqual(
+        first.data.map(n => n.id),
+        ['n5', 'n4'],
+      )
       const second = await store.list('u1', { limit: 2, before: first.next ?? '' })
-      assert.deepEqual(second.data.map(n => n.id), ['n3', 'n2'])
+      assert.deepEqual(
+        second.data.map(n => n.id),
+        ['n3', 'n2'],
+      )
       const last = await store.list('u1', { limit: 2, before: second.next ?? '' })
-      assert.deepEqual(last.data.map(n => n.id), ['n1'])
+      assert.deepEqual(
+        last.data.map(n => n.id),
+        ['n1'],
+      )
       assert.equal(last.next, null)
     })
 
@@ -78,7 +88,10 @@ for (const [name, open] of notificationStores) {
       await store.add('u1', make('n3', '2026-12-03T10:00:03.000Z'))
       await store.update('u1', 'n1', { readAt: '2026-12-03T10:30:00.000Z' })
       const changed = await store.markAllRead('u1', '2026-12-03T11:00:00.000Z')
-      assert.deepEqual(changed.map(n => n.id), ['n2', 'n3'])
+      assert.deepEqual(
+        changed.map(n => n.id),
+        ['n2', 'n3'],
+      )
       assert.equal(changed[0]?.attributes.readAt, '2026-12-03T11:00:00.000Z')
       assert.equal(await store.unreadCount('u1'), 0)
       assert.equal((await store.get('u1', 'n1'))?.attributes.readAt, '2026-12-03T10:30:00.000Z')
@@ -113,14 +126,21 @@ for (const [name, open] of notificationStores) {
       await store.add('u1', make('n1', '2026-12-03T10:00:01.000Z'))
       await store.add('u1', make('n2', '2026-12-03T10:00:02.000Z'))
       await store.update('u1', 'n2', { readAt: '2026-12-03T11:00:00.000Z' })
-      assert.deepEqual(await store.list('u1', { filter: 'unread', before: 'n2' }), { data: [], next: null })
+      assert.deepEqual(await store.list('u1', { filter: 'unread', before: 'n2' }), {
+        data: [],
+        next: null,
+      })
       assert.deepEqual(await store.list('u1', { before: 'nope' }), { data: [], next: null })
-      assert.deepEqual((await store.list('u1', { before: 'n2' })).data.map(n => n.id), ['n1'])
+      assert.deepEqual(
+        (await store.list('u1', { before: 'n2' })).data.map(n => n.id),
+        ['n1'],
+      )
     })
 
     it('keeps the limit between 1 and 100', async () => {
       const store = await open()
-      for (let i = 0; i < 3; i++) await store.add('u1', make(`n${i}`, `2026-12-03T10:00:0${i}.000Z`))
+      for (let i = 0; i < 3; i++)
+        await store.add('u1', make(`n${i}`, `2026-12-03T10:00:0${i}.000Z`))
       assert.equal((await store.list('u1', { limit: 0 })).data.length, 1)
       assert.equal((await store.list('u1', { limit: 1000 })).data.length, 3)
     })
@@ -129,7 +149,11 @@ for (const [name, open] of notificationStores) {
 
 const docStores: [string, (maxDocBytes?: number) => Promise<DocPersistence>][] = [
   ['MemoryDocPersistence', async maxDocBytes => new MemoryDocPersistence({ maxDocBytes })],
-  ['SqlDocPersistence', async maxDocBytes => new SqlDocPersistence(tenantDb(await fresh(), CONFIGURED_TENANT), { maxDocBytes })],
+  [
+    'SqlDocPersistence',
+    async maxDocBytes =>
+      new SqlDocPersistence(tenantDb(await fresh(), CONFIGURED_TENANT), { maxDocBytes }),
+  ],
 ]
 
 for (const [name, open] of docStores) {
@@ -167,7 +191,10 @@ describe('MemoryNotificationStore reads', () => {
 describe('SqlDocPersistence compaction', () => {
   it('merges the updates of a document into one, and keeps the content', async () => {
     const merge = (updates: string[]) => toBase64(Y.mergeUpdates(updates.map(fromBase64)))
-    const docs = new SqlDocPersistence(tenantDb(await fresh(), CONFIGURED_TENANT), { merge, compactAfter: 3 })
+    const docs = new SqlDocPersistence(tenantDb(await fresh(), CONFIGURED_TENANT), {
+      merge,
+      compactAfter: 3,
+    })
     const doc = new Y.Doc()
     doc.on('update', (update: Uint8Array) => void docs.append('doc:1', 'body', toBase64(update)))
     const text = doc.getText('t')

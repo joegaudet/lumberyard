@@ -6,7 +6,9 @@ import { openDb } from './db.ts'
 async function main(): Promise<void> {
   const config = readConfig(process.env, message => console.warn(`kb: ${message}`))
   const db = await openDb(config)
-  console.log(`kb: database ${config.databaseUrl ? 'Postgres' : config.dataDir ? `PGlite in ${config.dataDir}` : 'PGlite in memory'}`)
+  console.log(
+    `kb: database ${config.databaseUrl ? 'Postgres' : config.dataDir ? `PGlite in ${config.dataDir}` : 'PGlite in memory'}`,
+  )
   const kb = await createKb({ config, db })
   const { url } = await kb.listen()
   console.log(`kb: index ${config.index} (${kb.index.index.pages.length} pages)`)

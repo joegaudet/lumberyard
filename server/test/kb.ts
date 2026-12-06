@@ -31,7 +31,11 @@ export interface TestKb {
 }
 
 /** A server on `db` with empty tables and the users Ana, Bo and Cy. Ana and Bo are editors. */
-export async function testKb(db: Db, env: Env = {}, options: Partial<KbOptions> = {}): Promise<TestKb> {
+export async function testKb(
+  db: Db,
+  env: Env = {},
+  options: Partial<KbOptions> = {},
+): Promise<TestKb> {
   await world(db)
   const config = readConfig({
     KB_SECRET: SECRET,
@@ -46,7 +50,13 @@ export async function testKb(db: Db, env: Env = {}, options: Partial<KbOptions> 
     ...env,
   })
   const errors: unknown[] = []
-  const kb = await createKb({ config, db, log: () => {}, onError: error => void errors.push(error), ...options })
+  const kb = await createKb({
+    config,
+    db,
+    log: () => {},
+    onError: error => void errors.push(error),
+    ...options,
+  })
   return { kb, config, errors }
 }
 

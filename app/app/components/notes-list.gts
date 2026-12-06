@@ -145,14 +145,14 @@ export default class NotesList extends Component {
   }
 
   <template>
-    <section class="kb-notes" data-test-notes-list>
-      <div class="kb-filters" role="search">
-        <div class="kb-filter">
-          <Label for="kb-notes-status">Status</Label>
+    <section class='kb-notes' data-test-notes-list>
+      <div class='kb-filters' role='search'>
+        <div class='kb-filter'>
+          <Label for='kb-notes-status'>Status</Label>
           <NativeSelect
-            id="kb-notes-status"
-            @size="sm"
-            @name="status"
+            id='kb-notes-status'
+            @size='sm'
+            @name='status'
             @value={{this.statusFilter}}
             @onValueChange={{this.setStatus}}
             data-test-notes-status
@@ -163,46 +163,48 @@ export default class NotesList extends Component {
             {{/each}}
           </NativeSelect>
         </div>
-        <div class="kb-filter kb-filter--grow">
-          <Label for="kb-notes-query">Filter</Label>
+        <div class='kb-filter kb-filter--grow'>
+          <Label for='kb-notes-query'>Filter</Label>
           <Input
-            id="kb-notes-query"
-            type="search"
-            placeholder="Title, project or owner"
+            id='kb-notes-query'
+            type='search'
+            placeholder='Title, project or owner'
             @value={{this.query}}
             @onValueChange={{this.setQuery}}
             data-test-notes-query
           />
         </div>
-        <p class="kb-muted kb-filter-count" data-test-notes-count>{{this.count}}</p>
-        <div class="kb-view-switch" role="group" aria-label="View">
+        <p class='kb-muted kb-filter-count' data-test-notes-count>{{this.count}}</p>
+        <div class='kb-view-switch' role='group' aria-label='View'>
           <Button
-            @variant={{if this.isTable "secondary" "ghost"}}
-            @size="sm"
-            aria-pressed={{if this.isTable "true" "false"}}
-            data-test-notes-view="table"
-            {{on "click" (fn this.show "table")}}
+            @variant={{if this.isTable 'secondary' 'ghost'}}
+            @size='sm'
+            aria-pressed={{if this.isTable 'true' 'false'}}
+            data-test-notes-view='table'
+            {{on 'click' (fn this.show 'table')}}
           >Table</Button>
           <Button
-            @variant={{if this.isBoard "secondary" "ghost"}}
-            @size="sm"
-            aria-pressed={{if this.isBoard "true" "false"}}
-            data-test-notes-view="board"
-            {{on "click" (fn this.show "board")}}
+            @variant={{if this.isBoard 'secondary' 'ghost'}}
+            @size='sm'
+            aria-pressed={{if this.isBoard 'true' 'false'}}
+            data-test-notes-view='board'
+            {{on 'click' (fn this.show 'board')}}
           >Board</Button>
         </div>
       </div>
 
       {{#if this.error}}
-        <p class="kb-error" role="alert" data-test-notes-error>The notes did not load: {{this.error}}</p>
+        <p class='kb-error' role='alert' data-test-notes-error>The notes did not load:
+          {{this.error}}</p>
       {{else if this.isBoard}}
         {{#if this.moveError}}
-          <p class="kb-error" role="alert" data-test-notes-move-error>The move did not save: {{this.moveError}}</p>
+          <p class='kb-error' role='alert' data-test-notes-move-error>The move did not save:
+            {{this.moveError}}</p>
         {{/if}}
-        <div class="kb-board-box">
+        <div class='kb-board-box'>
           <LatticeBoard
             @items={{this.rows}}
-            @label="Notes by status"
+            @label='Notes by status'
             @getItemId={{this.rowId}}
             @lanes={{LANES}}
             @laneOf={{this.laneOf}}
@@ -210,46 +212,60 @@ export default class NotesList extends Component {
             @onMove={{this.move}}
             as |row|
           >
-            <div class="kb-note-card">
-              <LinkTo @route="notes.note" @model={{row.id}} data-test-notes-open={{row.id}}>{{row.title}}</LinkTo>
-              <span class="kb-muted">{{row.project}} · {{row.owner}}</span>
+            <div class='kb-note-card'>
+              <LinkTo
+                @route='notes.note'
+                @model={{row.id}}
+                data-test-notes-open={{row.id}}
+              >{{row.title}}</LinkTo>
+              <span class='kb-muted'>{{row.project}} · {{row.owner}}</span>
             </div>
           </LatticeBoard>
         </div>
       {{else if this.rows.length}}
-        <div class="kb-grid-box">
+        <div class='kb-grid-box'>
           <LatticeGrid
             @data={{this.rows}}
-            @label="Notes"
+            @label='Notes'
             @getRowId={{this.rowId}}
-            @initialState={{hash sorting=(array (hash id="updatedAt" desc=true))}}
+            @initialState={{hash sorting=(array (hash id='updatedAt' desc=true))}}
             @onCellActivate={{this.open}}
             as |g|
           >
-            <g.Column @id="title" @label="Title" @sortable={{true}} @flex={{3}}>
+            <g.Column @id='title' @label='Title' @sortable={{true}} @flex={{3}}>
               <:cell as |c|>
-                <LinkTo @route="notes.note" @model={{c.data.id}} data-test-notes-open={{c.data.id}}>{{c.data.title}}</LinkTo>
+                <LinkTo
+                  @route='notes.note'
+                  @model={{c.data.id}}
+                  data-test-notes-open={{c.data.id}}
+                >{{c.data.title}}</LinkTo>
               </:cell>
             </g.Column>
-            <g.Column @id="project" @label="Project" @sortable={{true}} @flex={{1}} />
-            <g.Column @id="status" @label="Status" @size={{130}}>
+            <g.Column @id='project' @label='Project' @sortable={{true}} @flex={{1}} />
+            <g.Column @id='status' @label='Status' @size={{130}}>
               <:cell as |c|>
-                <Badge @variant={{c.data.status.badge}} class={{c.data.status.className}}>{{c.data.status.label}}</Badge>
+                <Badge
+                  @variant={{c.data.status.badge}}
+                  class={{c.data.status.className}}
+                >{{c.data.status.label}}</Badge>
               </:cell>
             </g.Column>
-            <g.Column @id="owner" @label="Owner" @sortable={{true}} @flex={{1}} />
-            <g.Column @id="updatedAt" @label="Changed" @sortable={{true}} @size={{120}}>
+            <g.Column @id='owner' @label='Owner' @sortable={{true}} @flex={{1}} />
+            <g.Column @id='updatedAt' @label='Changed' @sortable={{true}} @size={{120}}>
               <:cell as |c|>{{this.ago c.value}}</:cell>
             </g.Column>
-            <g.Column @id="publish" @label="Publish" @size={{170}}>
+            <g.Column @id='publish' @label='Publish' @size={{170}}>
               <:cell as |c|>
-                <Badge @variant={{c.data.publish.badge}} class={{c.data.publish.className}}>{{c.data.publish.label}}</Badge>
+                <Badge
+                  @variant={{c.data.publish.badge}}
+                  class={{c.data.publish.className}}
+                >{{c.data.publish.label}}</Badge>
               </:cell>
             </g.Column>
           </LatticeGrid>
         </div>
       {{else if this.loading}}
-        <p class="kb-muted" data-test-notes-loading>Loading the notes…</p>
+        <p class='kb-muted' data-test-notes-loading>Loading the notes…</p>
       {{else}}
         <Empty data-test-notes-empty as |e|>
           <e.Header>

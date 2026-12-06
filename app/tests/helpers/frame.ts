@@ -71,12 +71,16 @@ export async function clickInPage(text: string, options: { section?: string } = 
   const x = rect.left + rect.width / 2
   const y = rect.top + rect.height / 2
   const target = doc.elementFromPoint(x, y) ?? doc.body
-  target.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }))
+  target.dispatchEvent(
+    new win.MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }),
+  )
   await settled()
 }
 
 /** The text of each range that the app painted with the highlight `name`, in the page. */
-export async function painted(name: 'kb-thread' | 'kb-thread-active' | 'kb-draft'): Promise<string[]> {
+export async function painted(
+  name: 'kb-thread' | 'kb-thread-active' | 'kb-draft',
+): Promise<string[]> {
   const doc = await pageDocument()
   const win = doc.defaultView as (Window & typeof globalThis) | null
   const highlight = win?.CSS.highlights.get(name)

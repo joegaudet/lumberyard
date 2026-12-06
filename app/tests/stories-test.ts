@@ -48,10 +48,19 @@ const CHECKS: Record<string, () => Promise<void>> = {
     await margin.typing.should.equal('Ben Okafor is typing')
   },
   'Comments/Highlights': async () => {
-    const active = await eventually(() => painted('kb-thread-active'), list => list.length === 1)
-    expect(active[0] === 'The generated files are committed.', `the thread in focus: ${active.join(', ')}`)
+    const active = await eventually(
+      () => painted('kb-thread-active'),
+      list => list.length === 1,
+    )
+    expect(
+      active[0] === 'The generated files are committed.',
+      `the thread in focus: ${active.join(', ')}`,
+    )
     expect(painted('kb-thread').join() === 'the same contract', 'the open threads')
-    expect(painted('kb-draft').join() === 'the schemas, the enums and the validators', 'the new thread')
+    expect(
+      painted('kb-draft').join() === 'the schemas, the enums and the validators',
+      'the new thread',
+    )
   },
   'Live/Offline': async () => {
     await new ThreadHarness(ember()).comments.should.deep.equal([

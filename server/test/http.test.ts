@@ -46,7 +46,12 @@ function call(kb: Kb, path: string, user: KbUser | null = null, init: RequestIni
 
 const json = async (response: Response) => (await response.json()) as Record<string, unknown>
 
-async function thread(kb: Kb, page: string, state: Thread['state'], comments: KbUser[]): Promise<string> {
+async function thread(
+  kb: Kb,
+  page: string,
+  state: Thread['state'],
+  comments: KbUser[],
+): Promise<string> {
   const id = randomUUID()
   await kb.repos.insertThread({
     id,
@@ -93,9 +98,16 @@ async function note(kb: Kb, text: string | null): Promise<string> {
     baseHash: null,
   })
   if (text !== null) {
-    const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }
+    const body = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+    }
     const ydoc = prosemirrorJSONToYDoc(getSchema(EXTENSIONS), body, 'default')
-    await new SqlDocPersistence(tenantDb(db, CONFIGURED_TENANT)).append(`doc:${id}`, 'body', toBase64(Y.encodeStateAsUpdate(ydoc)))
+    await new SqlDocPersistence(tenantDb(db, CONFIGURED_TENANT)).append(
+      `doc:${id}`,
+      'body',
+      toBase64(Y.encodeStateAsUpdate(ydoc)),
+    )
   }
   return id
 }
@@ -113,11 +125,17 @@ describe('the index and the pages', () => {
     assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8')
     assert.equal(page.headers.get('x-content-type-options'), 'nosniff')
     const etag = page.headers.get('etag') ?? ''
-    assert.match(etag, new RegExp(`^"${PRD_HASH}-[0-9a-f]{8}"$`), 'the sha256 of the file, and the base')
+    assert.match(
+      etag,
+      new RegExp(`^"${PRD_HASH}-[0-9a-f]{8}"$`),
+      'the sha256 of the file, and the base',
+    )
     const text = await page.text()
     assert.ok(text.startsWith(`<!doctype html><base href="/api/files/${PRD}/">`))
     assert.match(text, /<h1>/)
-    const again = await call(kb, `/api/pages/${encodeURIComponent(PRD)}`, null, { headers: { 'if-none-match': etag } })
+    const again = await call(kb, `/api/pages/${encodeURIComponent(PRD)}`, null, {
+      headers: { 'if-none-match': etag },
+    })
     assert.equal(again.status, 304, 'an encoded id is the same page')
     assert.equal((await call(kb, `/api/pages/${ADR}?kb=1`)).status, 200)
   })
@@ -125,7 +143,10 @@ describe('the index and the pages', () => {
   it('serves the files of a local page under /api/files, so its relative URLs work', async () => {
     const dir = await fixtureCopy()
     const docs = join(dir, 'pages', 'millwork')
-    await writeFile(join(docs, 'prd', '2026-11-20-codegen', 'diagram.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    await writeFile(
+      join(docs, 'prd', '2026-11-20-codegen', 'diagram.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    )
     await mkdir(join(docs, 'assets'))
     await writeFile(join(docs, 'assets', 'site.css'), 'body { color: black }')
     await writeFile(join(docs, '.env'), 'SECRET=1')
@@ -141,14 +162,28 @@ describe('the index and the pages', () => {
     assert.equal(await css.text(), 'body { color: black }')
     assert.equal(css.headers.get('content-type'), 'text/css; charset=utf-8')
 
-    for (const path of ['/api/files/millwork/.env', '/api/files/millwork/..%2F..%2Findex.json', '/api/files/millwork/assets', '/api/files/nothing/x.css', '/api/files/'])
+    for (const path of [
+      '/api/files/millwork/.env',
+      '/api/files/millwork/..%2F..%2Findex.json',
+      '/api/files/millwork/assets',
+      '/api/files/nothing/x.css',
+      '/api/files/',
+    ])
       assert.equal((await call(kb, path)).status, 404, path)
-    assert.equal((await call(kb, '/api/files/millwork/assets/site.css', null, { method: 'POST' })).status, 404)
+    assert.equal(
+      (await call(kb, '/api/files/millwork/assets/site.css', null, { method: 'POST' })).status,
+      404,
+    )
   })
 
   it('answers 404 for a page that is not in the index, also for a path out of the folder', async () => {
     const { kb } = await testKb(db)
-    for (const path of ['/api/pages/millwork/nothing', '/api/pages/..%2F..%2Fpackage.json', '/api/pages/%E0%A4%A', '/api/pages/'])
+    for (const path of [
+      '/api/pages/millwork/nothing',
+      '/api/pages/..%2F..%2Fpackage.json',
+      '/api/pages/%E0%A4%A',
+      '/api/pages/',
+    ])
       assert.equal((await call(kb, path)).status, 404, path)
     const body = await json(await call(kb, '/api/pages/millwork/nothing'))
     assert.deepEqual((body['errors'] as { status: string }[])[0]?.status, '404')
@@ -167,17 +202,31 @@ describe('the user routes', () => {
     const me = await call(kb, '/api/me', ANA)
     assert.equal(me.headers.get('content-type'), 'application/vnd.api+json')
     assert.deepEqual(await me.json(), {
-      data: { type: 'user', id: ANA.id, attributes: { login: 'ana', name: 'Ana Lima', avatarUrl: ANA.avatarUrl } },
-      meta: { editor: true, tenants: [{ org: 'ember-workbench', name: 'Ember Workbench', role: 'editor', kind: 'configured' }] },
+      data: {
+        type: 'user',
+        id: ANA.id,
+        attributes: { login: 'ana', name: 'Ana Lima', avatarUrl: ANA.avatarUrl },
+      },
+      meta: {
+        editor: true,
+        tenants: [
+          { org: 'ember-workbench', name: 'Ember Workbench', role: 'editor', kind: 'configured' },
+        ],
+      },
     })
-    assert.equal(((await json(await call(kb, '/api/me', CY)))['meta'] as { editor: boolean }).editor, false)
+    assert.equal(
+      ((await json(await call(kb, '/api/me', CY)))['meta'] as { editor: boolean }).editor,
+      false,
+    )
 
     const token = await call(kb, '/api/token', ANA)
     assert.equal(token.headers.get('cache-control'), 'no-store')
     const body = (await token.json()) as { token: string; expiresAt: string }
     assert.ok(Date.parse(body.expiresAt) > Date.now())
     assert.deepEqual(await kb.auth.authenticate(body.token), ANA)
-    const bearer = await call(kb, '/api/me', null, { headers: { authorization: `Bearer ${body.token}` } })
+    const bearer = await call(kb, '/api/me', null, {
+      headers: { authorization: `Bearer ${body.token}` },
+    })
     assert.equal(bearer.status, 200, 'an agent can use the token')
   })
 
@@ -220,10 +269,21 @@ describe('GET /api/threads', () => {
     assert.deepEqual(ids.sort(), [open, resolved, other].sort())
     const included = all['included'] as { type: string; id: string }[]
     assert.equal(included.filter(r => r.type === 'comment').length, 4)
-    assert.deepEqual(included.filter(r => r.type === 'user').map(r => r.id).sort(), [ANA.id, BO.id, CY.id])
+    assert.deepEqual(
+      included
+        .filter(r => r.type === 'user')
+        .map(r => r.id)
+        .sort(),
+      [ANA.id, BO.id, CY.id],
+    )
 
-    const onPage = await json(await call(kb, `/api/threads?page=${encodeURIComponent(PRD)}&state=open`, BO))
-    assert.deepEqual((onPage['data'] as { id: string }[]).map(t => t.id), [open])
+    const onPage = await json(
+      await call(kb, `/api/threads?page=${encodeURIComponent(PRD)}&state=open`, BO),
+    )
+    assert.deepEqual(
+      (onPage['data'] as { id: string }[]).map(t => t.id),
+      [open],
+    )
     assert.equal((await call(kb, '/api/threads?state=closed', BO)).status, 400)
   })
 
@@ -242,8 +302,14 @@ describe('the documents and the publish', () => {
     const { kb } = await testKb(db)
     const id = await note(kb, 'Text.')
     const list = await json(await call(kb, '/api/documents', BO))
-    assert.deepEqual((list['data'] as { id: string }[]).map(d => d.id), [id])
-    assert.deepEqual((list['included'] as { id: string }[]).map(u => u.id), [ANA.id])
+    assert.deepEqual(
+      (list['data'] as { id: string }[]).map(d => d.id),
+      [id],
+    )
+    assert.deepEqual(
+      (list['included'] as { id: string }[]).map(u => u.id),
+      [ANA.id],
+    )
     const one = await json(await call(kb, `/api/documents/${id}`, BO))
     assert.equal((one['data'] as { id: string }).id, id)
     assert.equal((await call(kb, `/api/documents/${randomUUID()}`, BO)).status, 404)
@@ -253,10 +319,22 @@ describe('the documents and the publish', () => {
   it('answers 503 to a publish with no GitHub token, and 403 to a user that is not an editor', async () => {
     const { kb } = await testKb(db)
     const id = await note(kb, 'Text.')
-    assert.equal((await call(kb, `/api/documents/${id}/publish`, ANA, { method: 'POST' })).status, 503)
-    assert.equal((await call(kb, `/api/documents/${id}/publish`, CY, { method: 'POST' })).status, 403)
-    assert.equal((await call(kb, `/api/documents/${id}/publish`, null, { method: 'POST' })).status, 401)
-    const evil = await call(kb, `/api/documents/${id}/publish`, ANA, { method: 'POST', headers: { origin: 'https://evil.example' } })
+    assert.equal(
+      (await call(kb, `/api/documents/${id}/publish`, ANA, { method: 'POST' })).status,
+      503,
+    )
+    assert.equal(
+      (await call(kb, `/api/documents/${id}/publish`, CY, { method: 'POST' })).status,
+      403,
+    )
+    assert.equal(
+      (await call(kb, `/api/documents/${id}/publish`, null, { method: 'POST' })).status,
+      401,
+    )
+    const evil = await call(kb, `/api/documents/${id}/publish`, ANA, {
+      method: 'POST',
+      headers: { origin: 'https://evil.example' },
+    })
     assert.equal(evil.status, 403)
   })
 
@@ -268,7 +346,8 @@ describe('the documents and the publish', () => {
 
     const started = await call(kb, `/api/documents/${id}/publish`, BO, { method: 'POST' })
     assert.equal(started.status, 202)
-    const publish = (d: Record<string, unknown>) => (d['data'] as { attributes: { publish: { state: string } } }).attributes.publish
+    const publish = (d: Record<string, unknown>) =>
+      (d['data'] as { attributes: { publish: { state: string } } }).attributes.publish
     assert.equal(publish(await json(started)).state, 'pending')
     await kb.publisher.settled()
 
@@ -296,29 +375,63 @@ describe('the read-only API tokens of the agents', () => {
     assert.equal((await call(kb, '/api/documents', null, bearer(other.token))).status, 200)
     assert.equal((await call(kb, `/api/documents/${id}`, null, bearer(agent.token))).status, 200)
 
-    assert.equal((await call(kb, '/api/threads', null, bearer(`${agent.token}x`))).status, 401, 'a wrong token')
-    assert.equal((await call(kb, '/api/threads', null, { headers: { authorization: agent.token } })).status, 401, 'no Bearer')
-    for (const path of ['/api/me', '/api/token']) assert.equal((await call(kb, path, null, bearer(agent.token))).status, 401, path)
-    const publish = await call(kb, `/api/documents/${id}/publish`, null, { method: 'POST', ...bearer(agent.token) })
+    assert.equal(
+      (await call(kb, '/api/threads', null, bearer(`${agent.token}x`))).status,
+      401,
+      'a wrong token',
+    )
+    assert.equal(
+      (await call(kb, '/api/threads', null, { headers: { authorization: agent.token } })).status,
+      401,
+      'no Bearer',
+    )
+    for (const path of ['/api/me', '/api/token'])
+      assert.equal((await call(kb, path, null, bearer(agent.token))).status, 401, path)
+    const publish = await call(kb, `/api/documents/${id}/publish`, null, {
+      method: 'POST',
+      ...bearer(agent.token),
+    })
     assert.equal(publish.status, 401, 'never on a write')
     assert.equal(await kb.auth.authenticate(agent.token), null, 'never for Dovetail')
-    assert.equal((await call(kb, '/api/flags', null, bearer(agent.token))).status, 200, 'the flags are public')
+    assert.equal(
+      (await call(kb, '/api/flags', null, bearer(agent.token))).status,
+      200,
+      'the flags are public',
+    )
   })
 
   it('are refused when KB_API_TOKENS is not set', async () => {
     const agent = makeApiToken('ci')
     const { kb } = await testKb(db)
-    assert.equal((await call(kb, '/api/threads', null, { headers: { authorization: `Bearer ${agent.token}` } })).status, 401)
+    assert.equal(
+      (
+        await call(kb, '/api/threads', null, {
+          headers: { authorization: `Bearer ${agent.token}` },
+        })
+      ).status,
+      401,
+    )
   })
 })
 
 describe('GET /api/flags', () => {
   it('gives the flags of the user, with KB_FLAGS', async () => {
-    const flags = JSON.stringify({ flags: { 'kb.editing': { key: 'kb.editing', gates: { groups: ['editors'] } } } })
+    const flags = JSON.stringify({
+      flags: { 'kb.editing': { key: 'kb.editing', gates: { groups: ['editors'] } } },
+    })
     const { kb } = await testKb(db, { KB_FLAGS: flags })
-    assert.deepEqual(await (await call(kb, '/api/flags')).json(), { 'kb.comments': true, 'kb.editing': false })
-    assert.deepEqual(await (await call(kb, '/api/flags', ANA)).json(), { 'kb.comments': true, 'kb.editing': true })
-    assert.deepEqual(await (await call(kb, '/api/flags', CY)).json(), { 'kb.comments': true, 'kb.editing': false })
+    assert.deepEqual(await (await call(kb, '/api/flags')).json(), {
+      'kb.comments': true,
+      'kb.editing': false,
+    })
+    assert.deepEqual(await (await call(kb, '/api/flags', ANA)).json(), {
+      'kb.comments': true,
+      'kb.editing': true,
+    })
+    assert.deepEqual(await (await call(kb, '/api/flags', CY)).json(), {
+      'kb.comments': true,
+      'kb.editing': false,
+    })
   })
 })
 
@@ -351,7 +464,12 @@ describe('the built app', () => {
     await writeFile(join(outside, 'secret.txt'), 'secret')
     const { kb, config } = await testKb(db)
     await symlink(join(outside, 'secret.txt'), join(config.appDist, 'link.txt'))
-    for (const path of ['/..%2Fsecret.txt', '/link.txt', '/assets/..%5C..%5Csecret.txt', '/..%2F..%2F..%2Fetc%2Fhosts']) {
+    for (const path of [
+      '/..%2Fsecret.txt',
+      '/link.txt',
+      '/assets/..%5C..%5Csecret.txt',
+      '/..%2F..%2F..%2Fetc%2Fhosts',
+    ]) {
       const response = await call(kb, path)
       assert.equal(response.status, 404, path)
       assert.ok(!(await response.text()).includes('secret'), path)
@@ -374,7 +492,10 @@ describe('readConfig', () => {
 
   it('has defaults, and warns about what is missing', () => {
     const warnings: string[] = []
-    const config = readConfig({ KB_INDEX: 'index.json', KB_EDITORS: ' Ana, ,BO ' }, w => void warnings.push(w))
+    const config = readConfig(
+      { KB_INDEX: 'index.json', KB_EDITORS: ' Ana, ,BO ' },
+      w => void warnings.push(w),
+    )
     assert.equal(config.port, 8787)
     assert.equal(config.host, '0.0.0.0')
     assert.equal(config.secret.length >= 32, true)
@@ -384,7 +505,10 @@ describe('readConfig', () => {
     assert.equal(config.indexReloadSeconds, 300)
     assert.equal(config.publicUrl, null)
     assert.equal(config.devLogin, false)
-    assert.deepEqual(warnings.map(w => w.split(' ')[0]), ['KB_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_TOKEN'])
+    assert.deepEqual(
+      warnings.map(w => w.split(' ')[0]),
+      ['KB_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_TOKEN'],
+    )
   })
 
   it('reads each value', () => {
@@ -423,6 +547,7 @@ describe('readConfig', () => {
       [{ ...base, KB_WORKBENCH_REPO: 'nope' }, /owner\/name/],
       [{ ...base, GITHUB_CLIENT_ID: 'id' }, /together/],
     ]
-    for (const [env, message] of bad) assert.throws(() => readConfig(env), message, JSON.stringify(env))
+    for (const [env, message] of bad)
+      assert.throws(() => readConfig(env), message, JSON.stringify(env))
   })
 })

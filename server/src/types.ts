@@ -51,7 +51,13 @@ export interface PublishState {
   error: string | null
 }
 
-export const NO_PUBLISH: PublishState = { state: 'none', prUrl: null, key: null, hash: null, error: null }
+export const NO_PUBLISH: PublishState = {
+  state: 'none',
+  prUrl: null,
+  key: null,
+  hash: null,
+  error: null,
+}
 
 export interface KbDocument {
   id: string

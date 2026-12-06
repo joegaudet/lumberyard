@@ -19,13 +19,20 @@ export function describeNotification(item: NotificationItem, store: Store, kb: T
   // The user record wins. Else the name that the server put in the notification, because the
   // store has no user record for an actor who is not on the page that is open.
   const attributes = item.resource.attributes ?? {}
-  const who = actor?.name || actor?.login || text(attributes['actorName']) || text(attributes['actorLogin']) || 'Someone'
+  const who =
+    actor?.name ||
+    actor?.login ||
+    text(attributes['actorName']) ||
+    text(attributes['actorLogin']) ||
+    'Someone'
   const verb = VERBS[item.verb] ?? item.verb
   const { type, id } = item.target
   // The server gives the title of the page or of the note (`attributes.title`).
   let what = text(attributes['title'])
   if (!what && type === 'comment-thread') {
-    const page = text(attributes['page']) || store.peekRecord<CommentThread>({ type: 'comment-thread', id })?.page
+    const page =
+      text(attributes['page']) ||
+      store.peekRecord<CommentThread>({ type: 'comment-thread', id })?.page
     what = page ? kb.pageTitle(page) : 'a page'
   } else if (!what && type === 'document') {
     const note = store.peekRecord<Document>({ type: 'document', id })

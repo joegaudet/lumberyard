@@ -41,7 +41,10 @@ function addStyle(doc: Document, win: FrameWindow): void {
 }
 
 /** Paints each layer of ranges in the document. An empty layer is removed. */
-export function paint(doc: Document, layers: Partial<Record<keyof typeof HIGHLIGHT, Range[]>>): void {
+export function paint(
+  doc: Document,
+  layers: Partial<Record<keyof typeof HIGHLIGHT, Range[]>>,
+): void {
   const win = windowOf(doc)
   if (!win || !canHighlight(doc)) return
   addStyle(doc, win)
@@ -60,7 +63,11 @@ export function unpaint(doc: Document): void {
 }
 
 /** The DOM point under `(x, y)` of the viewport of a document, or null. */
-export function pointAt(doc: Document, x: number, y: number): { node: Node; offset: number } | null {
+export function pointAt(
+  doc: Document,
+  x: number,
+  y: number,
+): { node: Node; offset: number } | null {
   if (typeof doc.caretPositionFromPoint === 'function') {
     const position = doc.caretPositionFromPoint(x, y)
     return position ? { node: position.offsetNode, offset: position.offset } : null

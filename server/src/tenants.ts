@@ -59,9 +59,14 @@ interface TenantRow {
 }
 
 const iso = (value: Date | string | null): string | null =>
-  value === null ? null : value instanceof Date ? value.toISOString() : new Date(value).toISOString()
+  value === null
+    ? null
+    : value instanceof Date
+      ? value.toISOString()
+      : new Date(value).toISOString()
 
-const num = (value: string | number | null): number | null => (value === null ? null : Number(value))
+const num = (value: string | number | null): number | null =>
+  value === null ? null : Number(value)
 
 function tenantOf(r: TenantRow): Tenant {
   return {
@@ -78,8 +83,11 @@ function tenantOf(r: TenantRow): Tenant {
   }
 }
 
-const COLUMNS = 'id, slug, account, account_id, account_type, kind, installation_id, public_read, state, uninstalled_at'
-const T_COLUMNS = COLUMNS.split(', ').map(c => `t.${c}`).join(', ')
+const COLUMNS =
+  'id, slug, account, account_id, account_type, kind, installation_id, public_read, state, uninstalled_at'
+const T_COLUMNS = COLUMNS.split(', ')
+  .map(c => `t.${c}`)
+  .join(', ')
 
 export class TenantStore {
   readonly #db: Db
@@ -89,19 +97,26 @@ export class TenantStore {
   }
 
   async bySlug(slug: string): Promise<Tenant | null> {
-    const { rows } = await this.#db.query<TenantRow>(`select ${COLUMNS} from tenants where slug = $1`, [slug])
+    const { rows } = await this.#db.query<TenantRow>(
+      `select ${COLUMNS} from tenants where slug = $1`,
+      [slug],
+    )
     return rows[0] ? tenantOf(rows[0]) : null
   }
 
   async byId(id: string): Promise<Tenant | null> {
-    const { rows } = await this.#db.query<TenantRow>(`select ${COLUMNS} from tenants where id = $1`, [id])
+    const { rows } = await this.#db.query<TenantRow>(
+      `select ${COLUMNS} from tenants where id = $1`,
+      [id],
+    )
     return rows[0] ? tenantOf(rows[0]) : null
   }
 
   async byInstallation(installationId: number): Promise<Tenant | null> {
-    const { rows } = await this.#db.query<TenantRow>(`select ${COLUMNS} from tenants where installation_id = $1`, [
-      installationId,
-    ])
+    const { rows } = await this.#db.query<TenantRow>(
+      `select ${COLUMNS} from tenants where installation_id = $1`,
+      [installationId],
+    )
     return rows[0] ? tenantOf(rows[0]) : null
   }
 
@@ -112,7 +127,8 @@ export class TenantStore {
 
   /** Makes the configured tenant, or changes its slug and account. */
   async ensureConfigured(id: string, slug: string, account: string): Promise<Tenant> {
-    if (!SLUG.test(slug)) throw new Error(`KB_TENANT must be a GitHub login in lower case, not ${slug}.`)
+    if (!SLUG.test(slug))
+      throw new Error(`KB_TENANT must be a GitHub login in lower case, not ${slug}.`)
     const { rows } = await this.#db.query<TenantRow>(
       `insert into tenants (id, slug, account, kind) values ($1, $2, $3, 'configured')
        on conflict (id) do update set slug = excluded.slug, account = excluded.account, updated_at = now()
@@ -165,7 +181,10 @@ export class TenantStore {
   }
 
   async setPublicRead(id: string, on: boolean): Promise<void> {
-    await this.#db.query('update tenants set public_read = $2, updated_at = now() where id = $1', [id, on])
+    await this.#db.query('update tenants set public_read = $2, updated_at = now() where id = $1', [
+      id,
+      on,
+    ])
   }
 
   /** Deletes each tenant that is uninstalled since before `before`, with all its data. */
@@ -180,11 +199,21 @@ export class TenantStore {
   // ---- repos ----
 
   async repos(tenantId: string): Promise<TenantRepo[]> {
-    const { rows } = await this.#db.query<{ repo: string; repo_id: string | number; private: boolean; project: string }>(
+    const { rows } = await this.#db.query<{
+      repo: string
+      repo_id: string | number
+      private: boolean
+      project: string
+    }>(
       'select repo, repo_id, private, project from tenant_repos where tenant_id = $1 order by repo',
       [tenantId],
     )
-    return rows.map(r => ({ repo: r.repo, repoId: Number(r.repo_id), private: r.private, project: r.project }))
+    return rows.map(r => ({
+      repo: r.repo,
+      repoId: Number(r.repo_id),
+      private: r.private,
+      project: r.project,
+    }))
   }
 
   async addRepos(tenantId: string, repos: Omit<TenantRepo, 'project'>[]): Promise<void> {
@@ -199,7 +228,10 @@ export class TenantStore {
 
   async removeRepos(tenantId: string, repos: string[]): Promise<void> {
     if (repos.length === 0) return
-    await this.#db.query('delete from tenant_repos where tenant_id = $1 and repo = any($2::text[])', [tenantId, repos])
+    await this.#db.query(
+      'delete from tenant_repos where tenant_id = $1 and repo = any($2::text[])',
+      [tenantId, repos],
+    )
   }
 
   /** Replaces the repos of a tenant. */
@@ -211,7 +243,10 @@ export class TenantStore {
   // ---- memberships ----
 
   /** The role of a user in a tenant, and the time of its check, or null. */
-  async membership(tenantId: string, userId: string): Promise<{ role: Role; checkedAt: string } | null> {
+  async membership(
+    tenantId: string,
+    userId: string,
+  ): Promise<{ role: Role; checkedAt: string } | null> {
     const { rows } = await this.#db.query<{ role: Role; checked_at: Date | string }>(
       'select role, checked_at from memberships where tenant_id = $1 and user_id = $2',
       [tenantId, userId],
@@ -227,7 +262,11 @@ export class TenantStore {
        where m.user_id = $1 and t.state = 'active' order by t.slug`,
       [userId],
     )
-    return rows.map(r => ({ tenant: tenantOf(r), role: r.role, checkedAt: iso(r.checked_at) ?? '' }))
+    return rows.map(r => ({
+      tenant: tenantOf(r),
+      role: r.role,
+      checkedAt: iso(r.checked_at) ?? '',
+    }))
   }
 
   async setMembership(tenantId: string, userId: string, role: Role): Promise<void> {
@@ -240,7 +279,10 @@ export class TenantStore {
   }
 
   async removeMembership(tenantId: string, userId: string): Promise<void> {
-    await this.#db.query('delete from memberships where tenant_id = $1 and user_id = $2', [tenantId, userId])
+    await this.#db.query('delete from memberships where tenant_id = $1 and user_id = $2', [
+      tenantId,
+      userId,
+    ])
   }
 
   // ---- webhook deliveries ----

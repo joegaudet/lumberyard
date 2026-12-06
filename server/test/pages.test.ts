@@ -33,7 +33,8 @@ function fakeFetch(table: Record<string, () => Response>) {
   return { fetch: fetch as typeof globalThis.fetch, calls }
 }
 
-const page = (html: string) => () => new Response(html, { headers: { 'content-type': 'text/html' } })
+const page = (html: string) => () =>
+  new Response(html, { headers: { 'content-type': 'text/html' } })
 
 describe('the fixtures', () => {
   it('have the sha256 of each page in the index', async () => {
@@ -50,7 +51,10 @@ describe('checkIndex', () => {
     assert.throws(() => checkIndex({ version: 2, projects: [], pages: [] }), /version 2/)
     assert.throws(() => checkIndex({ version: 1, projects: [] }), /no projects or pages/)
     assert.throws(() => checkIndex({ version: 1, projects: [{}], pages: [] }), /projects\[0\]/)
-    assert.throws(() => checkIndex({ version: 1, projects: [], pages: [{ id: 'x', url: 'y' }] }), /pages\[0\]/)
+    assert.throws(
+      () => checkIndex({ version: 1, projects: [], pages: [{ id: 'x', url: 'y' }] }),
+      /pages\[0\]/,
+    )
   })
 })
 
@@ -76,7 +80,10 @@ describe('IndexSource with a local index', () => {
   it('gives 404 for a page that is not in the index', async () => {
     const source = new IndexSource({ location: join(FIXTURES, 'index.json') })
     await source.load()
-    await assert.rejects(source.html('../../package.json'), (e: unknown) => e instanceof PageError && e.status === 404)
+    await assert.rejects(
+      source.html('../../package.json'),
+      (e: unknown) => e instanceof PageError && e.status === 404,
+    )
   })
 
   it('keeps a page by its sha256, and reads it again when the sha256 changes', async () => {
@@ -85,7 +92,10 @@ describe('IndexSource with a local index', () => {
     await source.load()
     const file = join(dir, 'pages/millwork/prd/2026-11-20-codegen/index.html')
     const first = await source.html(PRD)
-    await writeFile(file, first.html.replace('Codegen from one contract</h1>', 'Codegen, version 2</h1>'))
+    await writeFile(
+      file,
+      first.html.replace('Codegen from one contract</h1>', 'Codegen, version 2</h1>'),
+    )
     assert.equal((await source.html(PRD)).html, first.html, 'the cache has the page of this sha256')
     const next = sha(await readFile(file))
     await writeIndex(dir, index => {
@@ -121,8 +131,14 @@ describe('IndexSource with a local index', () => {
     })
     const source = new IndexSource({ location: join(dir, 'index.json') })
     await source.load()
-    await assert.rejects(source.html(PRD), (e: unknown) => e instanceof PageError && /not in the pages folder/.test(e.message))
-    await assert.rejects(source.html(PRD), (e: unknown) => e instanceof PageError && e.status === 502)
+    await assert.rejects(
+      source.html(PRD),
+      (e: unknown) => e instanceof PageError && /not in the pages folder/.test(e.message),
+    )
+    await assert.rejects(
+      source.html(PRD),
+      (e: unknown) => e instanceof PageError && e.status === 502,
+    )
     // KB_PAGES_ROOT can name a larger folder, for a local build that links to the checkouts.
     const wide = new IndexSource({ location: join(dir, 'index.json'), pagesRoot: join(dir, '..') })
     await wide.load()
@@ -144,7 +160,11 @@ describe('IndexSource with a local index', () => {
     }
     await writeIndex(dir, index => {
       for (const p of index.pages) p.url = urls[p.id] ?? p.url
-      index.pages.push({ ...index.pages[0]!, id: 'x/encoded', url: 'pages/%2e%2e/%2e%2e/etc/passwd' })
+      index.pages.push({
+        ...index.pages[0]!,
+        id: 'x/encoded',
+        url: 'pages/%2e%2e/%2e%2e/etc/passwd',
+      })
     })
     const source = new IndexSource({ location: join(dir, 'index.json') })
     await source.load()
@@ -158,18 +178,49 @@ describe('IndexSource with a local index', () => {
 
 describe('IndexSource with remote pages', () => {
   const html = '<main><section id="s"><h2>S</h2><p>Remote text</p></section></main>'
-  const index = (pages: { id: string; url: string; sha256?: string }[], url: string | null = 'https://kb.example/knowledge-base/') => ({
+  const index = (
+    pages: { id: string; url: string; sha256?: string }[],
+    url: string | null = 'https://kb.example/knowledge-base/',
+  ) => ({
     version: 1,
     name: 'W',
     url,
     changed: '',
-    projects: [{ slug: 'p', repo: 'o/p', name: 'P', docs: 'https://docs.example/p/', pagesUrl: '', kb: '', problem: '', groups: [] }],
-    pages: pages.map(p => ({ ...p, project: 'p', key: 'k', kind: 'prd', title: 'T', status: '', state: '', owner: '', summary: '', date: '', parent: null, group: '', sections: [], changes: [], sha256: p.sha256 ?? sha(html) })),
+    projects: [
+      {
+        slug: 'p',
+        repo: 'o/p',
+        name: 'P',
+        docs: 'https://docs.example/p/',
+        pagesUrl: '',
+        kb: '',
+        problem: '',
+        groups: [],
+      },
+    ],
+    pages: pages.map(p => ({
+      ...p,
+      project: 'p',
+      key: 'k',
+      kind: 'prd',
+      title: 'T',
+      status: '',
+      state: '',
+      owner: '',
+      summary: '',
+      date: '',
+      parent: null,
+      group: '',
+      sections: [],
+      changes: [],
+      sha256: p.sha256 ?? sha(html),
+    })),
   })
 
   it('fetches a page from a host of the index', async () => {
     const { fetch, calls } = fakeFetch({
-      'https://kb.example/index.json': () => Response.json(index([{ id: 'p/a', url: 'https://docs.example/p/a/index.html' }])),
+      'https://kb.example/index.json': () =>
+        Response.json(index([{ id: 'p/a', url: 'https://docs.example/p/a/index.html' }])),
       'https://docs.example/p/a/index.html': page(html),
     })
     const source = new IndexSource({ location: 'https://kb.example/index.json', fetch })
@@ -177,12 +228,17 @@ describe('IndexSource with remote pages', () => {
     assert.deepEqual([...source.hosts].sort(), ['docs.example', 'kb.example'])
     assert.equal((await source.html('p/a')).html, html)
     assert.equal((await source.html('p/a')).html, html)
-    assert.equal(calls.filter(c => c.includes('/p/a/')).length, 1, 'the second read comes from the cache')
+    assert.equal(
+      calls.filter(c => c.includes('/p/a/')).length,
+      1,
+      'the second read comes from the cache',
+    )
   })
 
   it('reads a relative page URL against the URL of a remote index', async () => {
     const { fetch } = fakeFetch({
-      'https://kb.example/kb/index.json': () => Response.json(index([{ id: 'p/a', url: 'pages/a.html' }], null)),
+      'https://kb.example/kb/index.json': () =>
+        Response.json(index([{ id: 'p/a', url: 'pages/a.html' }], null)),
       'https://kb.example/kb/pages/a.html': page(html),
     })
     const source = new IndexSource({ location: 'https://kb.example/kb/index.json', fetch })
@@ -193,13 +249,17 @@ describe('IndexSource with remote pages', () => {
   it('follows a redirect only to a host of the index', async () => {
     const { fetch, calls } = fakeFetch({
       'https://kb.example/index.json': () =>
-        Response.json(index([
-          { id: 'p/a', url: 'https://docs.example/p/a/' },
-          { id: 'p/b', url: 'https://docs.example/p/b/', sha256: 'other' },
-        ])),
-      'https://docs.example/p/a/': () => new Response(null, { status: 301, headers: { location: '/p/a/index.html' } }),
+        Response.json(
+          index([
+            { id: 'p/a', url: 'https://docs.example/p/a/' },
+            { id: 'p/b', url: 'https://docs.example/p/b/', sha256: 'other' },
+          ]),
+        ),
+      'https://docs.example/p/a/': () =>
+        new Response(null, { status: 301, headers: { location: '/p/a/index.html' } }),
       'https://docs.example/p/a/index.html': page(html),
-      'https://docs.example/p/b/': () => new Response(null, { status: 302, headers: { location: 'https://evil.example/x' } }),
+      'https://docs.example/p/b/': () =>
+        new Response(null, { status: 302, headers: { location: 'https://evil.example/x' } }),
     })
     const source = new IndexSource({ location: 'https://kb.example/index.json', fetch })
     await source.load()
@@ -211,11 +271,17 @@ describe('IndexSource with remote pages', () => {
   it('gives 502 when the source fails, and keeps the old index when a reload fails', async () => {
     let up = true
     const { fetch } = fakeFetch({
-      'https://kb.example/index.json': () => (up ? Response.json(index([{ id: 'p/a', url: 'https://docs.example/gone' }])) : new Response('', { status: 500 })),
+      'https://kb.example/index.json': () =>
+        up
+          ? Response.json(index([{ id: 'p/a', url: 'https://docs.example/gone' }]))
+          : new Response('', { status: 500 }),
     })
     const source = new IndexSource({ location: 'https://kb.example/index.json', fetch })
     await source.load()
-    await assert.rejects(source.html('p/a'), (e: unknown) => e instanceof PageError && e.status === 502)
+    await assert.rejects(
+      source.html('p/a'),
+      (e: unknown) => e instanceof PageError && e.status === 502,
+    )
     up = false
     await assert.rejects(source.load(), /500/)
     assert.ok(source.page('p/a'))
@@ -224,13 +290,17 @@ describe('IndexSource with remote pages', () => {
 
 describe('the base and the files of a page', () => {
   const FILES = '/api/files/'
-  const isPageError = (status: number) => (e: unknown) => e instanceof PageError && e.status === status
+  const isPageError = (status: number) => (e: unknown) =>
+    e instanceof PageError && e.status === status
 
   /** A copy of the fixtures with the files of the pages: a picture, a style and secrets. */
   async function withFiles() {
     const dir = await fixtureCopy()
     const docs = join(dir, 'pages', 'millwork')
-    await writeFile(join(docs, 'prd', '2026-11-20-codegen', 'diagram.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    await writeFile(
+      join(docs, 'prd', '2026-11-20-codegen', 'diagram.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    )
     await mkdir(join(docs, 'assets'))
     await writeFile(join(docs, 'assets', 'site.css'), 'body { color: black }')
     await writeFile(join(docs, 'assets', 'notes.xyz'), 'unknown type')
@@ -260,7 +330,10 @@ describe('the base and the files of a page', () => {
     })
     const source = new IndexSource({ location: join(dir, 'index.json') })
     await source.load()
-    assert.equal((await source.served('millwork/a b#c?d', FILES)).base, '/api/files/millwork/a%20b%23c%3Fd/')
+    assert.equal(
+      (await source.served('millwork/a b#c?d', FILES)).base,
+      '/api/files/millwork/a%20b%23c%3Fd/',
+    )
   })
 
   it('uses the page URL as the base of a remote page, and reads the page once', async () => {
@@ -276,7 +349,18 @@ describe('the base and the files of a page', () => {
           name: 'W',
           url: null,
           changed: '',
-          projects: [{ slug: 'p', repo: 'o/p', name: 'P', docs: 'https://docs.example/p/', pagesUrl: '', kb: '', problem: '', groups: [] }],
+          projects: [
+            {
+              slug: 'p',
+              repo: 'o/p',
+              name: 'P',
+              docs: 'https://docs.example/p/',
+              pagesUrl: '',
+              kb: '',
+              problem: '',
+              groups: [],
+            },
+          ],
           pages: pages.map(p => ({
             ...p,
             project: 'p',
@@ -300,12 +384,26 @@ describe('the base and the files of a page', () => {
     })
     const source = new IndexSource({ location: 'https://kb.example/kb/index.json', fetch })
     await source.load()
-    assert.equal((await source.served('p/a', FILES)).html, '<!doctype html><base href="https://docs.example/p/a/index.html"><img src="a.png">')
+    assert.equal(
+      (await source.served('p/a', FILES)).html,
+      '<!doctype html><base href="https://docs.example/p/a/index.html"><img src="a.png">',
+    )
     assert.equal((await source.served('p/a', FILES)).base, 'https://docs.example/p/a/index.html')
     assert.equal((await source.html('p/a')).html, html)
-    assert.equal(calls.filter(c => c.includes('/p/a/')).length, 1, 'one read for the original and the served page')
-    assert.equal((await source.served('p/b', FILES)).base, 'https://kb.example/kb/pages/b/index.html')
-    await assert.rejects(source.file(['p', 'a', 'a.png']), isPageError(404), 'a remote index has no files route')
+    assert.equal(
+      calls.filter(c => c.includes('/p/a/')).length,
+      1,
+      'one read for the original and the served page',
+    )
+    assert.equal(
+      (await source.served('p/b', FILES)).base,
+      'https://kb.example/kb/pages/b/index.html',
+    )
+    await assert.rejects(
+      source.file(['p', 'a', 'a.png']),
+      isPageError(404),
+      'a remote index has no files route',
+    )
   })
 
   it('keeps the base of a page that has one', async () => {
@@ -356,12 +454,16 @@ describe('the base and the files of a page', () => {
       ['secret.css'],
       [],
     ]
-    for (const path of refused) await assert.rejects(source.file(path), isPageError(404), JSON.stringify(path))
+    for (const path of refused)
+      await assert.rejects(source.file(path), isPageError(404), JSON.stringify(path))
   })
 
   it('serves only files that are in KB_PAGES_ROOT too', async () => {
     const dir = await withFiles()
-    const source = new IndexSource({ location: join(dir, 'index.json'), pagesRoot: join(dir, 'pages', 'millwork', 'prd') })
+    const source = new IndexSource({
+      location: join(dir, 'index.json'),
+      pagesRoot: join(dir, 'pages', 'millwork', 'prd'),
+    })
     await source.load()
     assert.equal((await source.file([...PRD.split('/'), 'diagram.svg'])).type, 'image/svg+xml')
     await assert.rejects(source.file(['millwork', 'assets', 'site.css']), isPageError(404))

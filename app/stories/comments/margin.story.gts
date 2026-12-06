@@ -78,7 +78,7 @@ class MarginStory extends Component {
   noop = (): void => {}
 
   <template>
-    <div style="display: flex; width: 24rem; height: 40rem">
+    <div style='display: flex; width: 24rem; height: 40rem'>
       <CommentMargin
         @groups={{this.groups}}
         @openCount={{this.openCount}}

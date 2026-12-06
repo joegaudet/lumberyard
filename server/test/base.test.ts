@@ -17,12 +17,36 @@ function firstInHead(html: string) {
 
 describe('withBase', () => {
   const cases: [string, string, string][] = [
-    ['an explicit head', '<!doctype html><html><head><title>T</title></head><body><img src="a.png"></body></html>', '<!doctype html><html><head>'],
-    ['a head with attributes, in capitals', '<!DOCTYPE html>\n<HTML>\n<HEAD profile="x">\n<TITLE>T</TITLE>', '<!DOCTYPE html>\n<HTML>\n<HEAD profile="x">'],
-    ['an html tag and no head tag', '<html lang="en"><meta charset="utf-8"><title>T</title>', '<html lang="en">'],
-    ['a doctype only (a Skillsaw page)', '<!doctype html>\n<meta charset="utf-8">\n<title>T</title>\n<main></main>', '<!doctype html>'],
-    ['a comment before the doctype', '<!-- c --><!doctype html><p>Text', '<!-- c --><!doctype html>'],
-    ['a head tag in a comment', '<!doctype html><!-- <head> --><meta charset="utf-8">', '<!doctype html>'],
+    [
+      'an explicit head',
+      '<!doctype html><html><head><title>T</title></head><body><img src="a.png"></body></html>',
+      '<!doctype html><html><head>',
+    ],
+    [
+      'a head with attributes, in capitals',
+      '<!DOCTYPE html>\n<HTML>\n<HEAD profile="x">\n<TITLE>T</TITLE>',
+      '<!DOCTYPE html>\n<HTML>\n<HEAD profile="x">',
+    ],
+    [
+      'an html tag and no head tag',
+      '<html lang="en"><meta charset="utf-8"><title>T</title>',
+      '<html lang="en">',
+    ],
+    [
+      'a doctype only (a Skillsaw page)',
+      '<!doctype html>\n<meta charset="utf-8">\n<title>T</title>\n<main></main>',
+      '<!doctype html>',
+    ],
+    [
+      'a comment before the doctype',
+      '<!-- c --><!doctype html><p>Text',
+      '<!-- c --><!doctype html>',
+    ],
+    [
+      'a head tag in a comment',
+      '<!doctype html><!-- <head> --><meta charset="utf-8">',
+      '<!doctype html>',
+    ],
     ['no doctype and no tags', 'Hello <b>x</b>', ''],
   ]
 

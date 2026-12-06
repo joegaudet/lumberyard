@@ -4,7 +4,20 @@ import { randomUUID } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import type { Db } from '../src/db.ts'
 import { testDb } from './helpers.ts'
-import { ADR, ANA, BO, CY, PRD, anchorOf, commentOp, newThread, okData, threadOp, upsert, world } from './world.ts'
+import {
+  ADR,
+  ANA,
+  BO,
+  CY,
+  PRD,
+  anchorOf,
+  commentOp,
+  newThread,
+  okData,
+  threadOp,
+  upsert,
+  world,
+} from './world.ts'
 import type { World } from './world.ts'
 
 let db: Db
@@ -38,7 +51,11 @@ describe('a new thread on a page', () => {
     assert.deepEqual(payload?.target, { type: 'comment-thread', id: threadId })
     assert.equal(payload?.attributes?.['page'], PRD)
     assert.equal(payload?.attributes?.['title'], 'Codegen from one contract')
-    assert.equal(payload?.attributes?.['actorName'], 'Ana Lima', 'the inbox shows who did it, also before the user record loads')
+    assert.equal(
+      payload?.attributes?.['actorName'],
+      'Ana Lima',
+      'the inbox shows who did it, also before the user record loads',
+    )
     assert.equal(payload?.attributes?.['actorLogin'], 'ana')
     const excerpt = String(payload?.attributes?.['excerpt'])
     assert.equal(excerpt.length, 140)
@@ -54,7 +71,13 @@ describe('a new thread on a page', () => {
   it('notifies each owner of a page with more than one owner', async () => {
     const threadId = await startThread(CY, ADR)
     await say(CY, threadId, 'Text', ADR)
-    assert.deepEqual(sent().sort(), [[ANA.id, 'commented'], [BO.id, 'commented']].sort())
+    assert.deepEqual(
+      sent().sort(),
+      [
+        [ANA.id, 'commented'],
+        [BO.id, 'commented'],
+      ].sort(),
+    )
   })
 
   it('notifies nobody when the owner is not in people.json or never signed in', async () => {
@@ -74,10 +97,22 @@ describe('a reply', () => {
     await say(ANA, threadId, 'Third')
     w.feed.clear()
     await say(BO, threadId, 'Fourth')
-    assert.deepEqual(sent().sort(), [[ANA.id, 'replied'], [CY.id, 'replied']].sort())
+    assert.deepEqual(
+      sent().sort(),
+      [
+        [ANA.id, 'replied'],
+        [CY.id, 'replied'],
+      ].sort(),
+    )
     w.feed.clear()
     await say(ANA, threadId, 'Fifth')
-    assert.deepEqual(sent().sort(), [[BO.id, 'replied'], [CY.id, 'replied']].sort())
+    assert.deepEqual(
+      sent().sort(),
+      [
+        [BO.id, 'replied'],
+        [CY.id, 'replied'],
+      ].sort(),
+    )
   })
 
   it('sends nothing for an edit or a delete', async () => {
@@ -116,11 +151,28 @@ describe('a resolve', () => {
 describe('a comment-event on a note', () => {
   async function note(owner = ANA) {
     const id = randomUUID()
-    okData(await w.write(owner, `doc:${id}`, upsert('document', id, { title: 'Release plan', project: 'workbench' })))
+    okData(
+      await w.write(
+        owner,
+        `doc:${id}`,
+        upsert('document', id, { title: 'Release plan', project: 'workbench' }),
+      ),
+    )
     return id
   }
   const event = async (by: typeof ANA, note: string, kind: string, threadId = 'thread-1') =>
-    okData(await w.write(by, `doc:${note}`, upsert('comment-event', randomUUID(), { document: note, threadId, commentId: randomUUID(), kind })))
+    okData(
+      await w.write(
+        by,
+        `doc:${note}`,
+        upsert('comment-event', randomUUID(), {
+          document: note,
+          threadId,
+          commentId: randomUUID(),
+          kind,
+        }),
+      ),
+    )
 
   it('notifies the note owner and the earlier authors of the thread, with its kind as the verb', async () => {
     const id = await note(ANA)
@@ -128,10 +180,22 @@ describe('a comment-event on a note', () => {
     assert.deepEqual(sent(), [[ANA.id, 'commented']])
     w.feed.clear()
     await event(CY, id, 'replied')
-    assert.deepEqual(sent().sort(), [[ANA.id, 'replied'], [BO.id, 'replied']].sort())
+    assert.deepEqual(
+      sent().sort(),
+      [
+        [ANA.id, 'replied'],
+        [BO.id, 'replied'],
+      ].sort(),
+    )
     w.feed.clear()
     await event(ANA, id, 'resolved')
-    assert.deepEqual(sent().sort(), [[BO.id, 'resolved'], [CY.id, 'resolved']].sort())
+    assert.deepEqual(
+      sent().sort(),
+      [
+        [BO.id, 'resolved'],
+        [CY.id, 'resolved'],
+      ].sort(),
+    )
     const payload = w.feed.notified[0]?.payload
     assert.deepEqual(payload?.target, { type: 'document', id })
     assert.equal(payload?.attributes?.['title'], 'Release plan')

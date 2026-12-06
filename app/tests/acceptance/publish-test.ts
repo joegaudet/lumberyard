@@ -17,7 +17,9 @@ module('Acceptance | publish', function (hooks) {
 
   const publishState = (id: string) => {
     const publish = kb.backend.get('document', id)?.attributes?.['publish']
-    return publish && typeof publish === 'object' && !Array.isArray(publish) ? publish['state'] : undefined
+    return publish && typeof publish === 'object' && !Array.isArray(publish)
+      ? publish['state']
+      : undefined
   }
 
   test('a note goes from not published to a pull request, then merged', async function (assert) {
@@ -72,7 +74,10 @@ module('Acceptance | publish', function (hooks) {
     await panel.publish()
     await panel.state.should.equal('pending')
     await panel.error.should.equal('')
-    const state = await eventually(() => publishState(id), value => value === 'pending')
+    const state = await eventually(
+      () => publishState(id),
+      value => value === 'pending',
+    )
     assert.strictEqual(state, 'pending', 'the server publishes again')
     kb.backend.finishPublish(id, 'open')
     await panel.state.should.equal('open')

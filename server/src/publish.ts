@@ -25,7 +25,8 @@ export class PublishError extends Error {
 
 type PublishFields = Pick<KbDocument, 'publish' | 'prRepo' | 'prNumber' | 'prBranch' | 'baseHash'>
 
-const sha256 = (bytes: Uint8Array | null) => (bytes ? createHash('sha256').update(bytes).digest('hex') : null)
+const sha256 = (bytes: Uint8Array | null) =>
+  bytes ? createHash('sha256').update(bytes).digest('hex') : null
 
 /** Text for the body of a pull request: in a code span, so a name with @ does not ping anyone. */
 const code = (text: string) => `\`${text.replace(/`/g, "'")}\``
@@ -73,7 +74,9 @@ export class Publisher {
       throw new PublishError(409, 'A publish of this note is in progress.')
     const started = { ...note, publish: pending }
     await this.#announce(id)
-    const run: Promise<void> = this.#run(github, started, actor).finally(() => this.#running.delete(run))
+    const run: Promise<void> = this.#run(github, started, actor).finally(() =>
+      this.#running.delete(run),
+    )
     this.#running.add(run)
     return started
   }
@@ -121,7 +124,10 @@ export class Publisher {
     const body = bodyOf(await this.#o.docs.load(`doc:${note.id}`, 'body'))
     if (!hasText(body)) throw new Error('The note has no text.')
     const key = note.publish.key ?? noteKey(note.title, note.createdAt.slice(0, 10))
-    const prefix = note.project === WORKBENCH && this.#o.workbenchDir ? `${this.#o.workbenchDir.replace(/\/+$/, '')}/` : ''
+    const prefix =
+      note.project === WORKBENCH && this.#o.workbenchDir
+        ? `${this.#o.workbenchDir.replace(/\/+$/, '')}/`
+        : ''
     const file = `${prefix}docs/${key}/index.html`
     const base = await github.defaultBranch(repo)
     let baseHash = note.prRepo === repo ? note.baseHash : null
@@ -134,7 +140,9 @@ export class Publisher {
       else if (pr.state === 'open') {
         const old = await github.file(repo, file, note.prBranch)
         if (sha256(old) !== note.publish.hash)
-          throw new Error(`${file} on the branch ${note.prBranch} changed after the last publish. Merge or close the pull request ${pr.url} first.`)
+          throw new Error(
+            `${file} on the branch ${note.prBranch} changed after the last publish. Merge or close the pull request ${pr.url} first.`,
+          )
         open = { pr, branch: note.prBranch, old }
       }
     }
@@ -154,7 +162,9 @@ export class Publisher {
 
     const current = open ? open.old : onBase
     const owner = await this.#o.repos.user(note.ownerId)
-    const before = current ? readNotePage(new TextDecoder().decode(current)) : { changelog: [], updated: '' }
+    const before = current
+      ? readNotePage(new TextDecoder().decode(current))
+      : { changelog: [], updated: '' }
     const page = {
       id: note.id,
       title: note.title,
@@ -163,7 +173,10 @@ export class Publisher {
       date: note.createdAt.slice(0, 10),
       body,
     }
-    const fields = (publish: PublishState, pr: { number: number; branch: string } | null): PublishFields => ({
+    const fields = (
+      publish: PublishState,
+      pr: { number: number; branch: string } | null,
+    ): PublishFields => ({
       publish,
       prRepo: repo,
       prNumber: pr?.number ?? note.prNumber,
@@ -172,9 +185,22 @@ export class Publisher {
     })
 
     // Nothing changed since the last publish: no new commit and no new row in the changelog.
-    if (current && renderNotePage({ ...page, updated: before.updated, changelog: before.changelog }) === new TextDecoder().decode(current)) {
+    if (
+      current &&
+      renderNotePage({ ...page, updated: before.updated, changelog: before.changelog }) ===
+        new TextDecoder().decode(current)
+    ) {
       const state = open ? 'open' : 'merged'
-      return fields({ state, prUrl: open?.pr.url ?? note.publish.prUrl, key, hash: sha256(current), error: null }, null)
+      return fields(
+        {
+          state,
+          prUrl: open?.pr.url ?? note.publish.prUrl,
+          key,
+          hash: sha256(current),
+          error: null,
+        },
+        null,
+      )
     }
 
     const today = this.#now().toISOString().slice(0, 10)
@@ -189,7 +215,13 @@ export class Publisher {
     const message = `${current ? 'Change' : 'Add'} the note "${note.title}"`
 
     if (open) {
-      await github.putFile(repo, { path: file, branch: open.branch, message, content: bytes, old: open.old })
+      await github.putFile(repo, {
+        path: file,
+        branch: open.branch,
+        message,
+        content: bytes,
+        old: open.old,
+      })
       return fields({ state: 'open', prUrl: open.pr.url, key, hash, error: null }, null)
     }
 
@@ -211,14 +243,19 @@ export class Publisher {
         `Git is the source of truth for this page. The app does not write over a change in git: when the file on ${code(base)} changes after a publish, the next publish stops.`,
       ].join('\n'),
     })
-    return fields({ state: 'open', prUrl: pr.url, key, hash, error: null }, { number: pr.number, branch })
+    return fields(
+      { state: 'open', prUrl: pr.url, key, hash, error: null },
+      { number: pr.number, branch },
+    )
   }
 
   /** Updates the state of the open pull requests: `merged`, or `failed` when closed with no merge. */
   async checkPulls(ids?: string[]): Promise<void> {
     const github = this.#o.github
     if (!github) return
-    const notes = (await this.#o.repos.documents({ publishState: 'open' })).filter(n => !ids || ids.includes(n.id))
+    const notes = (await this.#o.repos.documents({ publishState: 'open' })).filter(
+      n => !ids || ids.includes(n.id),
+    )
     for (const note of notes) {
       if (!note.prRepo || note.prNumber === null) continue
       try {
@@ -226,9 +263,14 @@ export class Publisher {
         if (pr.state === 'open') continue
         const publish: PublishState = pr.merged
           ? { ...note.publish, state: 'merged', error: null }
-          : { ...note.publish, state: 'failed', error: `The pull request ${pr.url} was closed with no merge.` }
+          : {
+              ...note.publish,
+              state: 'failed',
+              error: `The pull request ${pr.url} was closed with no merge.`,
+            }
         const baseHash = pr.merged ? note.publish.hash : note.baseHash
-        if (await this.#o.repos.settlePull(note.id, publish, baseHash)) await this.#announce(note.id)
+        if (await this.#o.repos.settlePull(note.id, publish, baseHash))
+          await this.#announce(note.id)
       } catch (error) {
         this.#o.onError?.(error)
       }

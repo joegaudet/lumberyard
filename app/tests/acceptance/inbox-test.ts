@@ -24,7 +24,13 @@ module('Acceptance | inbox', function (hooks) {
 
     await ben.startThread(
       ONE_CONTRACT,
-      { section: 'decision', exact: 'We keep one contract in the repo.', prefix: 'Decision ', suffix: ' The client and the server gener', pageHash: `sha-${ONE_CONTRACT}-1` },
+      {
+        section: 'decision',
+        exact: 'We keep one contract in the repo.',
+        prefix: 'Decision ',
+        suffix: ' The client and the server gener',
+        pageHash: `sha-${ONE_CONTRACT}-1`,
+      },
       'Which repo?',
     )
     await header.inboxButton.unread.should.equal('1')
@@ -33,14 +39,20 @@ module('Acceptance | inbox', function (hooks) {
       () => new ToastBridgeHarness(ember()).toasts(),
       list => list.some(toast => toast.includes(text)),
     )
-    assert.true(toasts.some(toast => toast.includes(text)), 'a toast tells it')
+    assert.true(
+      toasts.some(toast => toast.includes(text)),
+      'a toast tells it',
+    )
 
     await header.openInbox()
     const inbox = new InboxPopoverHarness(ember()).inbox
     await inbox.notifications.should.deep.equal([text])
     await inbox.markAllRead()
     await header.inboxButton.unread.should.equal('0')
-    const unread = await eventually(() => kb.backend.live.server.notifications.unreadCount(ANA.id), n => n === 0)
+    const unread = await eventually(
+      () => kb.backend.live.server.notifications.unreadCount(ANA.id),
+      n => n === 0,
+    )
     assert.strictEqual(unread, 0, 'the server has it read')
   })
 

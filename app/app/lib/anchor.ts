@@ -52,7 +52,8 @@ export function quoteOf(
   range: TextRange,
 ): Pick<Anchor, 'exact' | 'prefix' | 'suffix'> {
   const { start, end } = range
-  if (!(start >= 0 && end <= text.length && start < end)) throw new RangeError('no text in the range')
+  if (!(start >= 0 && end <= text.length && start < end))
+    throw new RangeError('no text in the range')
   if (end - start > MAX_EXACT) throw new RangeError(`the selection is longer than ${MAX_EXACT}`)
   return {
     exact: text.slice(start, end),
@@ -86,7 +87,8 @@ export function findAnchor(
   const { exact, prefix, suffix } = anchor
   if (exact === '') return null
   const whole = text.indexOf(prefix + exact + suffix)
-  if (whole !== -1) return { start: whole + prefix.length, end: whole + prefix.length + exact.length }
+  if (whole !== -1)
+    return { start: whole + prefix.length, end: whole + prefix.length + exact.length }
   let best: number | null = null
   let bestScore = -1
   for (let at = text.indexOf(exact); at !== -1; at = text.indexOf(exact, at + 1)) {
@@ -270,7 +272,11 @@ export type SelectionAnchor = { anchor: Anchor; problem: null } | { anchor: null
  * the selection in the frame only picks the best occurrence. `prefix` and `suffix` come from the
  * HTML text. Null when the selection has no text or is not in `main`.
  */
-export function anchorOfSelection(range: Range, page: PageText, pageHash: string): SelectionAnchor | null {
+export function anchorOfSelection(
+  range: Range,
+  page: PageText,
+  pageHash: string,
+): SelectionAnchor | null {
   const doc = range.startContainer.ownerDocument
   const main = doc ? mainOf(doc) : null
   if (!main?.contains(range.startContainer)) return null
@@ -305,7 +311,11 @@ export interface AnchorPlace {
  * there; the occurrence that it finds (with the text around it in the HTML) is then looked for in
  * the frame. With no HTML text yet, the anchor is only looked for in the frame.
  */
-export function placeAnchor(anchor: Anchor, page: PageText | null, doc: Document | null): AnchorPlace {
+export function placeAnchor(
+  anchor: Anchor,
+  page: PageText | null,
+  doc: Document | null,
+): AnchorPlace {
   let context: Pick<Anchor, 'exact' | 'prefix' | 'suffix'> = anchor
   let start: number | null = null
   if (page) {
@@ -323,5 +333,9 @@ export function placeAnchor(anchor: Anchor, page: PageText | null, doc: Document
   if (!element) return { lost: false, start, range: null }
   const live = textMap(element)
   const found = findAnchor(live.text, context)
-  return { lost: false, start: start ?? found?.start ?? null, range: found ? rangeOf(live, found) : null }
+  return {
+    lost: false,
+    start: start ?? found?.start ?? null,
+    range: found ? rangeOf(live, found) : null,
+  }
 }

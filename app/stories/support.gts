@@ -26,14 +26,19 @@ import type { FakeBackendOptions } from '../fake/backend.ts'
 import { fakeApi } from '../fake/api.ts'
 
 /** The fake server of the story on the stage, and the ids that its seed gave. */
-export const live: { backend: FakeBackend | null; ids: Record<string, string> } = { backend: null, ids: {} }
+export const live: { backend: FakeBackend | null; ids: Record<string, string> } = {
+  backend: null,
+  ids: {},
+}
 
 /**
  * The setup of a live story: new services on a new fake server, then the index, the user and
  * the flags, as the application route loads them. The server goes with the story.
  */
 export function liveSetup(
-  seed: (backend: FakeBackend) => Record<string, string> | Promise<Record<string, string>> = () => ({}),
+  seed: (
+    backend: FakeBackend,
+  ) => Record<string, string> | Promise<Record<string, string>> = () => ({}),
   options: FakeBackendOptions = {},
 ): StorySetup[] {
   let backend: FakeBackend | null = null
@@ -84,7 +89,9 @@ export class LoadThreads extends Component<{ Args: { page: string }; Blocks: { d
   }
 
   async load(): Promise<void> {
-    const document = await this.api.json<JsonApiDocument>(`/api/threads?page=${encodeURIComponent(this.args.page)}`)
+    const document = await this.api.json<JsonApiDocument>(
+      `/api/threads?page=${encodeURIComponent(this.args.page)}`,
+    )
     this.dovetail.sync?.ledger.receive({ op: 'upsert', document })
     this.loaded = true
   }
@@ -116,14 +123,20 @@ export function roomOf(self: KbUser, ...peers: PeerSpec[]): PresenceSource {
   return {
     state: {
       self: presenceOfUser(self),
-      peers: peers.map(({ user, ...spec }, index) => ({ ...presenceOfUser(user, spec), clientId: `c${index}` })),
+      peers: peers.map(({ user, ...spec }, index) => ({
+        ...presenceOfUser(user, spec),
+        clientId: `c${index}`,
+      })),
     },
   }
 }
 
 /** A box of the width of the margin of a page, on the page background. */
 export const Margin: TOC<{ Element: HTMLDivElement; Blocks: { default: [] } }> = <template>
-  <div style="width: 22rem; padding: 0.75rem; background: var(--muted); color: var(--foreground)" ...attributes>
+  <div
+    style='width: 22rem; padding: 0.75rem; background: var(--muted); color: var(--foreground)'
+    ...attributes
+  >
     {{yield}}
   </div>
 </template>

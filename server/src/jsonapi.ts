@@ -7,7 +7,11 @@ export const JSON_API = 'application/vnd.api+json'
 const ref = (type: string, id: string | null) => ({ data: id === null ? null : { type, id } })
 
 export function userResource(user: KbUser): Resource {
-  return { type: 'user', id: user.id, attributes: { login: user.login, name: user.name, avatarUrl: user.avatarUrl } }
+  return {
+    type: 'user',
+    id: user.id,
+    attributes: { login: user.login, name: user.name, avatarUrl: user.avatarUrl },
+  }
 }
 
 export function threadResource(t: Thread): Resource {
@@ -75,7 +79,12 @@ export function document(data: Resource | Resource[], included: Resource[] = [])
 }
 
 /** A JSON:API error with a status, and a pointer to the wrong field when there is one. */
-export function apiError(status: number, title: string, detail?: string, pointer?: string): JsonApiError {
+export function apiError(
+  status: number,
+  title: string,
+  detail?: string,
+  pointer?: string,
+): JsonApiError {
   const error: JsonApiError = { status: String(status), title }
   if (detail !== undefined) error.detail = detail
   if (pointer !== undefined) error.source = { pointer }

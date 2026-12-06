@@ -116,7 +116,11 @@ export function withLinkage(document: JsonApiDocument): JsonApiDocument {
   const stubs: Resource[] = []
   for (const record of records) {
     for (const relationship of Object.values(record.relationships ?? {})) {
-      const named = Array.isArray(relationship.data) ? relationship.data : relationship.data ? [relationship.data] : []
+      const named = Array.isArray(relationship.data)
+        ? relationship.data
+        : relationship.data
+          ? [relationship.data]
+          : []
       for (const ref of named) {
         const key = `${ref.type}:${ref.id}`
         if (has.has(key)) continue
@@ -125,7 +129,9 @@ export function withLinkage(document: JsonApiDocument): JsonApiDocument {
       }
     }
   }
-  return stubs.length ? { ...document, included: [...(document.included ?? []), ...stubs] } : document
+  return stubs.length
+    ? { ...document, included: [...(document.included ?? []), ...stubs] }
+    : document
 }
 
 /**

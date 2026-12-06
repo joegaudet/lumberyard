@@ -20,7 +20,7 @@ export const story = { name: 'Comments/Composer', props, actions, parameters: { 
 export const template = <template>
   <Margin>
     <CommentComposer
-      @name="story-composer"
+      @name='story-composer'
       @label={{props.label}}
       @submitLabel={{props.submitLabel}}
       @placeholder={{props.placeholder}}

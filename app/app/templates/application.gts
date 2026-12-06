@@ -3,11 +3,11 @@ import AppHeader from 'kb/components/app-header'
 import AppToasts from 'kb/components/app-toasts'
 
 <template>
-  <AppShell @name="kb" @fullscreen={{true}} @skipLinkLabel="Skip to the content" as |shell|>
-    <shell.Header class="kb-bar">
+  <AppShell @name='kb' @fullscreen={{true}} @skipLinkLabel='Skip to the content' as |shell|>
+    <shell.Header class='kb-bar'>
       <AppHeader />
     </shell.Header>
-    <shell.Main class="kb-main">
+    <shell.Main class='kb-main'>
       {{outlet}}
     </shell.Main>
   </AppShell>

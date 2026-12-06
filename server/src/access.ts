@@ -17,7 +17,8 @@ export interface Grant {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-export const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value)
+export const isUuid = (value: unknown): value is string =>
+  typeof value === 'string' && UUID.test(value)
 
 /** `kb`, `page:<page id>` or `doc:<uuid>`: a room of a tenant, with no tenant prefix. */
 export function isKbRoom(room: string): boolean {
@@ -44,7 +45,12 @@ export const canReadPages = (user: KbUser | null, grant: Grant): boolean =>
  * A member joins each room and writes in `page:` rooms (the comments). With public comments, a
  * signed-in user joins `kb` and the `page:` rooms.
  */
-export function authorizeRoom(user: KbUser | null, grant: Grant, room: string, action: 'join' | 'write'): boolean {
+export function authorizeRoom(
+  user: KbUser | null,
+  grant: Grant,
+  room: string,
+  action: 'join' | 'write',
+): boolean {
   if (!user || !isKbRoom(room)) return false
   if (isEditor(user, grant)) return true
   if (grant.role === 'member') return action === 'join' || room.startsWith('page:')
@@ -69,7 +75,8 @@ export class Access {
   }
 
   grant(user: KbUser | null): Grant {
-    const role: Role | null = user !== null && this.#editors.has(user.login.toLowerCase()) ? 'editor' : null
+    const role: Role | null =
+      user !== null && this.#editors.has(user.login.toLowerCase()) ? 'editor' : null
     return { role, publicRead: true, publicComments: this.publicComments }
   }
 

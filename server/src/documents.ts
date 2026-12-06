@@ -16,7 +16,10 @@ const users = async (repos: Repos, ids: (string | null)[]) =>
   (await repos.users(ids.filter((id): id is string => id !== null))).map(userResource)
 
 export async function threadDocument(repos: Repos, thread: Thread): Promise<JsonApiDocument> {
-  return document(threadResource(thread), await users(repos, [thread.authorId, thread.resolvedById]))
+  return document(
+    threadResource(thread),
+    await users(repos, [thread.authorId, thread.resolvedById]),
+  )
 }
 
 export async function commentDocument(repos: Repos, comment: Comment): Promise<JsonApiDocument> {
@@ -32,7 +35,11 @@ export async function eventDocument(repos: Repos, event: CommentEvent): Promise<
 }
 
 /** The threads with their comments, and the users of both, in `included` (`GET /api/threads`). */
-export async function threadsDocument(repos: Repos, threads: Thread[], comments: Comment[]): Promise<JsonApiDocument> {
+export async function threadsDocument(
+  repos: Repos,
+  threads: Thread[],
+  comments: Comment[],
+): Promise<JsonApiDocument> {
   const ids = [
     ...threads.flatMap(t => [t.authorId, t.resolvedById]),
     ...comments.map(c => c.authorId),
@@ -45,5 +52,11 @@ export async function threadsDocument(repos: Repos, threads: Thread[], comments:
 
 /** The notes with their owners in `included` (`GET /api/documents`). */
 export async function notesDocument(repos: Repos, notes: KbDocument[]): Promise<JsonApiDocument> {
-  return { data: notes.map(documentResource), included: await users(repos, notes.map(n => n.ownerId)) }
+  return {
+    data: notes.map(documentResource),
+    included: await users(
+      repos,
+      notes.map(n => n.ownerId),
+    ),
+  }
 }

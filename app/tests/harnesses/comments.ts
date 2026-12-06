@@ -58,7 +58,10 @@ export class ThreadHarness extends ComponentHarness {
 
   /** The quoted text of the page. */
   async quote(): Promise<string> {
-    return clean(await this.elementBy(testId('thread-quote')).text()).replace(/^Show in the page: /, '')
+    return clean(await this.elementBy(testId('thread-quote')).text()).replace(
+      /^Show in the page: /,
+      '',
+    )
   }
 
   async isFocused(): Promise<boolean> {

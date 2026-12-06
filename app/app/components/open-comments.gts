@@ -114,7 +114,9 @@ export default class OpenComments extends Component {
     return this.allRows.filter(row => {
       if (!matchesState(row.state, this.stateFilter)) return false
       if (!words) return true
-      return [row.page, row.section, row.quote, row.author].some(text => text.toLowerCase().includes(words))
+      return [row.page, row.section, row.quote, row.author].some(text =>
+        text.toLowerCase().includes(words),
+      )
     })
   }
 
@@ -138,20 +140,22 @@ export default class OpenComments extends Component {
   open = ({ row }: { row: GridRow }): void => {
     const data = this.rows.find(r => r.id === row.id)
     if (!data) return
-    void this.router.transitionTo('page', data.pageId, { queryParams: { thread: data.id, section: null } })
+    void this.router.transitionTo('page', data.pageId, {
+      queryParams: { thread: data.id, section: null },
+    })
   }
 
   ago = (iso: unknown): string => timeAgo(typeof iso === 'string' ? iso : undefined)
 
   <template>
-    <section class="kb-open-comments" data-test-open-comments>
-      <div class="kb-filters" role="search">
-        <div class="kb-filter">
-          <Label for="kb-comments-state">State</Label>
+    <section class='kb-open-comments' data-test-open-comments>
+      <div class='kb-filters' role='search'>
+        <div class='kb-filter'>
+          <Label for='kb-comments-state'>State</Label>
           <NativeSelect
-            id="kb-comments-state"
-            @size="sm"
-            @name="state"
+            id='kb-comments-state'
+            @size='sm'
+            @name='state'
             @value={{this.stateFilter}}
             @onValueChange={{this.setState}}
             data-test-comments-state
@@ -162,57 +166,61 @@ export default class OpenComments extends Component {
             {{/each}}
           </NativeSelect>
         </div>
-        <div class="kb-filter kb-filter--grow">
-          <Label for="kb-comments-query">Filter</Label>
+        <div class='kb-filter kb-filter--grow'>
+          <Label for='kb-comments-query'>Filter</Label>
           <Input
-            id="kb-comments-query"
-            type="search"
-            placeholder="Page, section, quote or author"
+            id='kb-comments-query'
+            type='search'
+            placeholder='Page, section, quote or author'
             @value={{this.query}}
             @onValueChange={{this.setQuery}}
             data-test-comments-query
           />
         </div>
-        <p class="kb-muted kb-filter-count" data-test-comments-count>{{this.count}}</p>
+        <p class='kb-muted kb-filter-count' data-test-comments-count>{{this.count}}</p>
       </div>
 
       {{#if this.error}}
-        <p class="kb-error" role="alert" data-test-comments-error>The comments did not load: {{this.error}}</p>
+        <p class='kb-error' role='alert' data-test-comments-error>The comments did not load:
+          {{this.error}}</p>
       {{else if this.rows.length}}
-        <div class="kb-grid-box">
+        <div class='kb-grid-box'>
           <LatticeGrid
             @data={{this.rows}}
-            @label="Comments"
+            @label='Comments'
             @getRowId={{this.rowId}}
-            @initialState={{hash sorting=(array (hash id="createdAt" desc=true))}}
+            @initialState={{hash sorting=(array (hash id='createdAt' desc=true))}}
             @onCellActivate={{this.open}}
             as |g|
           >
-            <g.Column @id="page" @label="Page" @sortable={{true}} @flex={{2}}>
+            <g.Column @id='page' @label='Page' @sortable={{true}} @flex={{2}}>
               <:cell as |c|>
                 <LinkTo
-                  @route="page"
+                  @route='page'
                   @model={{c.data.pageId}}
                   @query={{hash thread=c.data.id section=null}}
                   data-test-comments-open={{c.data.id}}
                 >{{c.data.page}}</LinkTo>
               </:cell>
             </g.Column>
-            <g.Column @id="section" @label="Section" @sortable={{true}} @flex={{1}} />
-            <g.Column @id="quote" @label="Quote" @flex={{2}} />
-            <g.Column @id="author" @label="Author" @sortable={{true}} @flex={{1}} />
-            <g.Column @id="createdAt" @label="Age" @sortable={{true}} @size={{110}}>
+            <g.Column @id='section' @label='Section' @sortable={{true}} @flex={{1}} />
+            <g.Column @id='quote' @label='Quote' @flex={{2}} />
+            <g.Column @id='author' @label='Author' @sortable={{true}} @flex={{1}} />
+            <g.Column @id='createdAt' @label='Age' @sortable={{true}} @size={{110}}>
               <:cell as |c|>{{this.ago c.value}}</:cell>
             </g.Column>
-            <g.Column @id="state" @label="State" @size={{120}}>
+            <g.Column @id='state' @label='State' @size={{120}}>
               <:cell as |c|>
-                <Badge @variant={{c.data.state.badge}} class={{c.data.state.className}}>{{c.data.state.label}}</Badge>
+                <Badge
+                  @variant={{c.data.state.badge}}
+                  class={{c.data.state.className}}
+                >{{c.data.state.label}}</Badge>
               </:cell>
             </g.Column>
           </LatticeGrid>
         </div>
       {{else if this.loading}}
-        <p class="kb-muted" data-test-comments-loading>Loading the comments…</p>
+        <p class='kb-muted' data-test-comments-loading>Loading the comments…</p>
       {{else}}
         <Empty data-test-comments-empty as |e|>
           <e.Header>

@@ -43,13 +43,19 @@ module('Acceptance | comments', function (hooks) {
     await margin.thread(0).isFocused.should.equal(true)
     await margin.openCount.should.equal('1 open')
     assert.deepEqual(
-      await eventually(() => painted('kb-thread-active'), v => v.length === 1),
+      await eventually(
+        () => painted('kb-thread-active'),
+        v => v.length === 1,
+      ),
       ['the same contract'],
       'the thread in focus is painted',
     )
 
     // The server has the thread and its comment, with the anchor of the contract.
-    const [thread] = await eventually(() => kb.backend.all('comment-thread'), v => v.length === 1)
+    const [thread] = await eventually(
+      () => kb.backend.all('comment-thread'),
+      v => v.length === 1,
+    )
     assert.deepEqual(thread?.attributes?.['anchor'], {
       section: 'summary',
       exact: 'the same contract',
@@ -57,8 +63,16 @@ module('Acceptance | comments', function (hooks) {
       suffix: ', so they agree on each record.',
       pageHash: `sha-${CODEGEN}-1`,
     })
-    assert.strictEqual(thread?.relationships?.['author']?.data && 'id' in thread.relationships['author'].data ? thread.relationships['author'].data.id : null, ANA.id)
-    const comments = await eventually(() => kb.backend.all('comment'), v => v.length === 1)
+    assert.strictEqual(
+      thread?.relationships?.['author']?.data && 'id' in thread.relationships['author'].data
+        ? thread.relationships['author'].data.id
+        : null,
+      ANA.id,
+    )
+    const comments = await eventually(
+      () => kb.backend.all('comment'),
+      v => v.length === 1,
+    )
     assert.strictEqual(comments[0]?.attributes?.['body'], 'Which contract is it?')
     assert.strictEqual(currentURL(), `/p/${CODEGEN}?thread=${thread?.id ?? ''}`)
   })
@@ -70,7 +84,10 @@ module('Acceptance | comments', function (hooks) {
     await selectInPage('Millwork reads one OpenAPI contract', { section: 'summary' })
     await view.addComment()
     await view.margin.comment('Only one?')
-    const [thread] = await eventually(() => kb.backend.all('comment-thread'), v => v.length === 1)
+    const [thread] = await eventually(
+      () => kb.backend.all('comment-thread'),
+      v => v.length === 1,
+    )
     assert.deepEqual(thread?.attributes?.['anchor'], {
       section: 'summary',
       exact: 'Millwork reads one OpenAPI contract',
@@ -80,7 +97,10 @@ module('Acceptance | comments', function (hooks) {
     })
     await view.margin.thread(0).state.should.equal('open')
     assert.deepEqual(
-      await eventually(() => painted('kb-thread-active'), v => v.length === 1),
+      await eventually(
+        () => painted('kb-thread-active'),
+        v => v.length === 1,
+      ),
       ['Millwork reads one OpenAPI contract'],
       'the text is painted in the page',
     )
@@ -123,11 +143,19 @@ module('Acceptance | comments', function (hooks) {
     await margin.quotes.should.deep.equal(['a Millwork value'])
     await margin.thread(0).comments.should.deep.equal(['Is a value always inline?'])
     await margin.thread(0).authors.should.deep.equal(['Ben Okafor'])
-    assert.deepEqual(await eventually(() => painted('kb-thread'), v => v.length === 1), ['a Millwork value'])
+    assert.deepEqual(
+      await eventually(
+        () => painted('kb-thread'),
+        v => v.length === 1,
+      ),
+      ['a Millwork value'],
+    )
 
     // Ana replies: Ben gets the comment.
     await margin.thread(0).reply('Yes, in the record.')
-    await margin.thread(0).comments.should.deep.equal(['Is a value always inline?', 'Yes, in the record.'])
+    await margin
+      .thread(0)
+      .comments.should.deep.equal(['Is a value always inline?', 'Yes, in the record.'])
     const reply = await waitFor(() =>
       ben.all('comment').find(c => c.attributes?.['body'] === 'Yes, in the record.'),
     )
@@ -135,11 +163,9 @@ module('Acceptance | comments', function (hooks) {
 
     // Ben replies again: Ana sees it.
     await ben.reply(CODEGEN, threadId, 'Thanks!')
-    await margin.thread(0).comments.should.deep.equal([
-      'Is a value always inline?',
-      'Yes, in the record.',
-      'Thanks!',
-    ])
+    await margin
+      .thread(0)
+      .comments.should.deep.equal(['Is a value always inline?', 'Yes, in the record.', 'Thanks!'])
     await margin.thread(0).authors.should.deep.equal(['Ben Okafor', 'Ana Lima', 'Ben Okafor'])
   })
 
@@ -192,15 +218,28 @@ module('Acceptance | comments', function (hooks) {
     const view = await openPage()
     const margin = view.margin
     await margin.thread(0).state.should.equal('open')
-    assert.deepEqual(await eventually(() => painted('kb-thread'), v => v.length === 1), [
-      'The generated files are committed.',
-    ])
+    assert.deepEqual(
+      await eventually(
+        () => painted('kb-thread'),
+        v => v.length === 1,
+      ),
+      ['The generated files are committed.'],
+    )
 
     await margin.thread(0).resolve()
     await margin.threadCount.should.equal(0)
     await margin.openCount.should.equal('0 open')
-    assert.deepEqual(await eventually(() => painted('kb-thread'), v => v.length === 0), [], 'no highlight')
-    const resolved = await waitFor(() => ben.record('comment-thread', id)?.attributes?.['state'] === 'resolved')
+    assert.deepEqual(
+      await eventually(
+        () => painted('kb-thread'),
+        v => v.length === 0,
+      ),
+      [],
+      'no highlight',
+    )
+    const resolved = await waitFor(
+      () => ben.record('comment-thread', id)?.attributes?.['state'] === 'resolved',
+    )
     assert.true(resolved, 'Ben sees the thread resolved')
 
     await margin.showResolved()
@@ -210,7 +249,9 @@ module('Acceptance | comments', function (hooks) {
     await margin.thread(0).reopen()
     await margin.thread(0).state.should.equal('open')
     await margin.openCount.should.equal('1 open')
-    const reopened = await waitFor(() => ben.record('comment-thread', id)?.attributes?.['state'] === 'open')
+    const reopened = await waitFor(
+      () => ben.record('comment-thread', id)?.attributes?.['state'] === 'open',
+    )
     assert.true(reopened, 'Ben sees the thread open again')
   })
 
@@ -230,7 +271,9 @@ module('Acceptance | comments', function (hooks) {
     kb.backend.network.set(false)
     await badge.state.should.equal('offline')
     await view.margin.thread(0).reply('Written on the train')
-    await view.margin.thread(0).comments.should.deep.equal(['Is this one or two?', 'Written on the train'])
+    await view.margin
+      .thread(0)
+      .comments.should.deep.equal(['Is this one or two?', 'Written on the train'])
     await badge.queued.should.equal(1)
     assert.strictEqual(
       kb.backend.all('comment').length,
@@ -282,7 +325,10 @@ module('Acceptance | comments', function (hooks) {
     await margin.thread(1).stateLabel.should.equal('Outdated')
     await margin.thread(2).state.should.equal('open')
     assert.deepEqual(
-      await eventually(() => painted('kb-thread'), v => v.length === 1),
+      await eventually(
+        () => painted('kb-thread'),
+        v => v.length === 1,
+      ),
       ['one file for each kind of output'],
       'only the thread whose text is there is painted',
     )
@@ -334,13 +380,20 @@ module('Acceptance | comments', function (hooks) {
     })
     const view = await openPage()
     await view.margin.threadCount.should.equal(2)
-    await eventually(() => painted('kb-thread'), v => v.length === 2)
+    await eventually(
+      () => painted('kb-thread'),
+      v => v.length === 2,
+    )
     await clickInPage('kind of output', { section: 'design' })
     await view.margin.focused.should.equal('one file for each kind of output')
     assert.strictEqual(currentURL(), `/p/${CODEGEN}?thread=${second}`)
-    assert.deepEqual(await eventually(() => painted('kb-thread-active'), v => v.length === 1), [
-      'one file for each kind of output',
-    ])
+    assert.deepEqual(
+      await eventually(
+        () => painted('kb-thread-active'),
+        v => v.length === 1,
+      ),
+      ['one file for each kind of output'],
+    )
   })
 
   test('the margin shows who reads the page, and who types', async function (assert) {

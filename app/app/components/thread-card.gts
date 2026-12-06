@@ -140,42 +140,50 @@ export default class ThreadCard extends Component<ThreadCardSignature> {
 
   <template>
     <article
-      class="kb-thread {{if @focused 'kb-thread--focused'}} {{this.state.className}}"
-      aria-label="Thread on: {{short @thread.anchor.exact}}"
+      class='kb-thread {{if @focused "kb-thread--focused"}} {{this.state.className}}'
+      aria-label='Thread on: {{short @thread.anchor.exact}}'
       data-test-thread={{@thread.id}}
-      data-focused={{if @focused "true" "false"}}
+      data-focused={{if @focused 'true' 'false'}}
       data-state={{this.state.value}}
       {{this.reveal @focused}}
       ...attributes
     >
-      <button type="button" class="kb-thread-quote" data-test-thread-quote {{on "click" this.focus}}>
-        <span class="kb-visually-hidden">Show in the page:</span>
+      <button
+        type='button'
+        class='kb-thread-quote'
+        data-test-thread-quote
+        {{on 'click' this.focus}}
+      >
+        <span class='kb-visually-hidden'>Show in the page:</span>
         <q>{{short @thread.anchor.exact}}</q>
       </button>
-      <p class="kb-thread-meta">
+      <p class='kb-thread-meta'>
         <Badge @variant={{this.state.badge}} class={{this.state.className}} data-test-thread-state>
           {{this.state.label}}
         </Badge>
         {{#if @outdated}}
-          <span class="kb-muted" data-test-thread-outdated>This text is not in the page any more.</span>
+          <span class='kb-muted' data-test-thread-outdated>This text is not in the page any more.</span>
         {{/if}}
       </p>
 
-      <ol class="kb-comments">
-        {{#each this.list key="id" as |comment|}}
-          <li class="kb-comment" data-test-comment={{comment.id}}>
-            <p class="kb-comment-head">
+      <ol class='kb-comments'>
+        {{#each this.list key='id' as |comment|}}
+          <li class='kb-comment' data-test-comment={{comment.id}}>
+            <p class='kb-comment-head'>
               <strong data-test-comment-author>{{this.author comment}}</strong>
-              <span class="kb-muted">{{this.ago comment.createdAt}}</span>
-              {{#if comment.editedAt}}<span class="kb-muted" data-test-comment-edited>(edited)</span>{{/if}}
+              <span class='kb-muted'>{{this.ago comment.createdAt}}</span>
+              {{#if comment.editedAt}}<span
+                  class='kb-muted'
+                  data-test-comment-edited
+                >(edited)</span>{{/if}}
             </p>
             {{#if comment.deleted}}
-              <p class="kb-comment-body kb-muted" data-test-comment-body>Comment deleted.</p>
+              <p class='kb-comment-body kb-muted' data-test-comment-body>Comment deleted.</p>
             {{else if (this.isEditing comment)}}
               <CommentComposer
-                @name="edit-{{comment.id}}"
-                @label="Edit the comment"
-                @submitLabel="Save"
+                @name='edit-{{comment.id}}'
+                @label='Edit the comment'
+                @submitLabel='Save'
                 @body={{comment.body}}
                 @onSubmit={{this.saveEdit}}
                 @onCancel={{this.close}}
@@ -183,21 +191,46 @@ export default class ThreadCard extends Component<ThreadCardSignature> {
                 data-test-edit-form
               />
             {{else}}
-              <p class="kb-comment-body" data-test-comment-body>{{comment.body}}</p>
+              <p class='kb-comment-body' data-test-comment-body>{{comment.body}}</p>
               {{#if (this.isConfirming comment)}}
-                <div class="kb-confirm" role="group" aria-label="Delete the comment?" data-test-confirm-delete>
+                <div
+                  class='kb-confirm'
+                  role='group'
+                  aria-label='Delete the comment?'
+                  data-test-confirm-delete
+                >
                   <span>Delete this comment?</span>
-                  <Button @variant="destructive" @size="sm" data-test-delete-yes {{on "click" this.confirmDelete}}>
+                  <Button
+                    @variant='destructive'
+                    @size='sm'
+                    data-test-delete-yes
+                    {{on 'click' this.confirmDelete}}
+                  >
                     Delete
                   </Button>
-                  <Button @variant="ghost" @size="sm" data-test-delete-no {{on "click" this.close}}>Keep</Button>
+                  <Button
+                    @variant='ghost'
+                    @size='sm'
+                    data-test-delete-no
+                    {{on 'click' this.close}}
+                  >Keep</Button>
                 </div>
               {{else if (this.isMine comment)}}
-                <div class="kb-comment-actions">
-                  <Button @variant="ghost" @size="sm" data-test-comment-edit {{on "click" (fn this.edit comment)}}>
+                <div class='kb-comment-actions'>
+                  <Button
+                    @variant='ghost'
+                    @size='sm'
+                    data-test-comment-edit
+                    {{on 'click' (fn this.edit comment)}}
+                  >
                     Edit
                   </Button>
-                  <Button @variant="ghost" @size="sm" data-test-comment-delete {{on "click" (fn this.askDelete comment)}}>
+                  <Button
+                    @variant='ghost'
+                    @size='sm'
+                    data-test-comment-delete
+                    {{on 'click' (fn this.askDelete comment)}}
+                  >
                     Delete
                   </Button>
                 </div>
@@ -208,32 +241,47 @@ export default class ThreadCard extends Component<ThreadCardSignature> {
       </ol>
 
       {{#if this.error}}
-        <p class="kb-error" role="alert" data-test-thread-error>{{this.error}}</p>
+        <p class='kb-error' role='alert' data-test-thread-error>{{this.error}}</p>
       {{/if}}
 
       {{#if this.canWrite}}
         {{#if this.isReplying}}
           <CommentComposer
-            @name="reply-{{@thread.id}}"
-            @label="Reply"
-            @submitLabel="Reply"
-            @placeholder="Write a reply"
+            @name='reply-{{@thread.id}}'
+            @label='Reply'
+            @submitLabel='Reply'
+            @placeholder='Write a reply'
             @onSubmit={{this.sendReply}}
             @onCancel={{this.close}}
             @onTyping={{@onTyping}}
             data-test-reply-form
           />
         {{else}}
-          <div class="kb-thread-actions">
+          <div class='kb-thread-actions'>
             {{#unless this.isResolved}}
-              <Button @variant="outline" @size="sm" data-test-thread-reply {{on "click" this.startReply}}>
+              <Button
+                @variant='outline'
+                @size='sm'
+                data-test-thread-reply
+                {{on 'click' this.startReply}}
+              >
                 Reply
               </Button>
-              <Button @variant="ghost" @size="sm" data-test-thread-resolve {{on "click" this.resolve}}>
+              <Button
+                @variant='ghost'
+                @size='sm'
+                data-test-thread-resolve
+                {{on 'click' this.resolve}}
+              >
                 Resolve
               </Button>
             {{else}}
-              <Button @variant="ghost" @size="sm" data-test-thread-reopen {{on "click" this.reopen}}>
+              <Button
+                @variant='ghost'
+                @size='sm'
+                data-test-thread-reopen
+                {{on 'click' this.reopen}}
+              >
                 Reopen
               </Button>
             {{/unless}}

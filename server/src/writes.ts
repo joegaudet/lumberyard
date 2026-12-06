@@ -2,7 +2,14 @@
 // times, checks the rules, saves, gives back the saved record, feeds it to the other rooms of the
 // table, and sends the notifications. A resend of a write (same op after a reconnect) changes
 // nothing and sends no notification again.
-import type { JsonApiDocument, JsonApiError, JsonObject, JsonValue, Resource, ResourceIdentifier } from '@dovetail-ts/protocol'
+import type {
+  JsonApiDocument,
+  JsonApiError,
+  JsonObject,
+  JsonValue,
+  Resource,
+  ResourceIdentifier,
+} from '@dovetail-ts/protocol'
 import type { NotifyPayload, WriteContext, WriteResult } from '@dovetail-ts/server'
 import { MAX_EXACT, CONTEXT } from './anchor.ts'
 import type { Anchor } from './anchor.ts'
@@ -14,13 +21,7 @@ import { apiError, isObject } from './jsonapi.ts'
 import type { People } from './people.ts'
 import type { Reanchor } from './reanchor.ts'
 import type { Repos } from './repos.ts'
-import {
-  DOCUMENT_STATUSES,
-  EVENT_KINDS,
-  NO_PUBLISH,
-  THREAD_STATES,
-  WORKBENCH,
-} from './types.ts'
+import { DOCUMENT_STATUSES, EVENT_KINDS, NO_PUBLISH, THREAD_STATES, WORKBENCH } from './types.ts'
 import type {
   Comment,
   CommentEvent,
@@ -70,10 +71,16 @@ function relationshipId(data: Resource, name: string, type: string): string | nu
 
 const characters = (text: string) => [...text].length
 
-function checkText(value: JsonValue | undefined, pointer: string, max: number, name: string): string {
+function checkText(
+  value: JsonValue | undefined,
+  pointer: string,
+  max: number,
+  name: string,
+): string {
   if (typeof value !== 'string') throw invalid(pointer, `The ${name} is text.`)
   if (value.trim() === '') throw invalid(pointer, `The ${name} is empty.`)
-  if (characters(value) > max) throw invalid(pointer, `The ${name} is longer than ${max} characters.`)
+  if (characters(value) > max)
+    throw invalid(pointer, `The ${name} is longer than ${max} characters.`)
   return value
 }
 
@@ -83,7 +90,11 @@ const checkName = (value: JsonValue | undefined, pointer: string, name: string) 
   return value
 }
 
-function checkEnum<T extends string>(value: JsonValue | undefined, list: readonly T[], pointer: string): T {
+function checkEnum<T extends string>(
+  value: JsonValue | undefined,
+  list: readonly T[],
+  pointer: string,
+): T {
   if (typeof value !== 'string' || !(list as readonly string[]).includes(value))
     throw invalid(pointer, `Give one of: ${list.join(', ')}.`)
   return value as T
@@ -98,7 +109,10 @@ export function checkAnchor(value: JsonValue | undefined): Anchor {
     throw invalid(`${at}/section`, 'The section is the id of a section of the page, or null.')
   if (typeof exact !== 'string' || exact === '' || exact.length > MAX_EXACT)
     throw invalid(`${at}/exact`, `The exact text has 1 to ${MAX_EXACT} characters.`)
-  for (const [name, part] of [['prefix', prefix], ['suffix', suffix]] as const) {
+  for (const [name, part] of [
+    ['prefix', prefix],
+    ['suffix', suffix],
+  ] as const) {
     if (typeof part !== 'string' || part.length > CONTEXT)
       throw invalid(`${at}/${name}`, `The ${name} has at most ${CONTEXT} characters.`)
   }
@@ -156,7 +170,11 @@ export class Writes {
       // The ids are unique in all tenants. A new record with the id of a record of another tenant
       // (which this tenant cannot see) breaks the primary key: refuse it, and do not say more.
       if (isUniqueViolation(error))
-        return { ok: false, status: 409, errors: [apiError(409, 'Conflict', 'The id is taken.', '/data/id')] }
+        return {
+          ok: false,
+          status: 409,
+          errors: [apiError(409, 'Conflict', 'The id is taken.', '/data/id')],
+        }
       throw error
     }
   }
@@ -185,17 +203,24 @@ export class Writes {
   }
 
   #pageOf(target: Room, type: string): string {
-    if (target.kind !== 'page') throw invalid('/data/type', `Write a ${type} in the page: room of its page.`)
+    if (target.kind !== 'page')
+      throw invalid('/data/type', `Write a ${type} in the page: room of its page.`)
     return target.page
   }
 
   // ---- comment-thread ----
 
-  async #thread(actor: KbUser, target: Room, data: Resource, attrs: JsonObject): Promise<JsonApiDocument> {
+  async #thread(
+    actor: KbUser,
+    target: Room,
+    data: Resource,
+    attrs: JsonObject,
+  ): Promise<JsonApiDocument> {
     const page = this.#pageOf(target, 'comment-thread')
     const stored = await this.#repos.thread(data.id)
     if (!stored) return this.#newThread(actor, page, data.id, attrs)
-    if (stored.page !== page) throw invalid('/data/attributes/page', 'The thread is on another page.')
+    if (stored.page !== page)
+      throw invalid('/data/attributes/page', 'The thread is on another page.')
     if ('page' in attrs && attrs['page'] !== stored.page)
       throw invalid('/data/attributes/page', 'The page of a thread is fixed.')
     if ('anchor' in attrs && !sameAnchor(attrs['anchor'], stored.anchor))
@@ -207,7 +232,12 @@ export class Writes {
         next = { ...stored, state: 'resolved', resolvedById: actor.id, resolvedAt: this.#now() }
       } else if (state !== 'resolved' && stored.state === 'resolved') {
         // A reopen. Only the server sets `outdated`: it comes back when the anchor is lost.
-        next = { ...stored, state: stored.anchorLost ? 'outdated' : 'open', resolvedById: null, resolvedAt: null }
+        next = {
+          ...stored,
+          state: stored.anchorLost ? 'outdated' : 'open',
+          resolvedById: null,
+          resolvedAt: null,
+        }
       }
     }
     const document = await threadDocument(this.#repos, next)
@@ -215,17 +245,30 @@ export class Writes {
     await this.#repos.updateThread(next)
     this.#feed.publish('kb', document)
     if (next.state === 'resolved') {
-      await this.#send([stored.authorId], actor, 'resolved', { type: 'comment-thread', id: next.id }, this.#pageAttributes(next.page))
+      await this.#send(
+        [stored.authorId],
+        actor,
+        'resolved',
+        { type: 'comment-thread', id: next.id },
+        this.#pageAttributes(next.page),
+      )
     }
     return document
   }
 
-  async #newThread(actor: KbUser, page: string, id: string, attrs: JsonObject): Promise<JsonApiDocument> {
+  async #newThread(
+    actor: KbUser,
+    page: string,
+    id: string,
+    attrs: JsonObject,
+  ): Promise<JsonApiDocument> {
     const indexPage = this.#index.page(page)
     if (!indexPage) throw invalid('/data/attributes/page', `No page ${page} in the index.`)
-    if (attrs['page'] !== page) throw invalid('/data/attributes/page', 'The page is the page of the room.')
+    if (attrs['page'] !== page)
+      throw invalid('/data/attributes/page', 'The page is the page of the room.')
     const anchor = checkAnchor(attrs['anchor'])
-    if ('state' in attrs && attrs['state'] !== 'open') throw invalid('/data/attributes/state', 'A new thread is open.')
+    if ('state' in attrs && attrs['state'] !== 'open')
+      throw invalid('/data/attributes/state', 'A new thread is open.')
     let thread: Thread = {
       id,
       page,
@@ -252,15 +295,22 @@ export class Writes {
 
   // ---- comment ----
 
-  async #comment(actor: KbUser, target: Room, data: Resource, attrs: JsonObject): Promise<JsonApiDocument> {
+  async #comment(
+    actor: KbUser,
+    target: Room,
+    data: Resource,
+    attrs: JsonObject,
+  ): Promise<JsonApiDocument> {
     const page = this.#pageOf(target, 'comment')
     const threadId = relationshipId(data, 'thread', 'comment-thread')
     const stored = await this.#repos.comment(data.id)
     if (!stored) {
-      if (typeof threadId !== 'string') throw invalid('/data/relationships/thread', 'A comment needs its thread.')
+      if (typeof threadId !== 'string')
+        throw invalid('/data/relationships/thread', 'A comment needs its thread.')
       const thread = await this.#repos.thread(threadId)
       if (!thread) throw invalid('/data/relationships/thread', 'No such thread.')
-      if (thread.page !== page) throw invalid('/data/relationships/thread', 'The thread is on another page.')
+      if (thread.page !== page)
+        throw invalid('/data/relationships/thread', 'The thread is on another page.')
       if ('deleted' in attrs && attrs['deleted'] !== false)
         throw invalid('/data/attributes/deleted', 'A new comment is not deleted.')
       const comment: Comment = {
@@ -278,18 +328,22 @@ export class Writes {
       return commentDocument(this.#repos, comment)
     }
     const thread = await this.#repos.thread(stored.threadId)
-    if (thread?.page !== page) throw invalid('/data/relationships/thread', 'The comment is on another page.')
+    if (thread?.page !== page)
+      throw invalid('/data/relationships/thread', 'The comment is on another page.')
     if (threadId !== undefined && threadId !== stored.threadId)
       throw invalid('/data/relationships/thread', 'The thread of a comment is fixed.')
     if ('deleted' in attrs && typeof attrs['deleted'] !== 'boolean')
       throw invalid('/data/attributes/deleted', 'Deleted is true or false.')
     if (stored.deleted) {
-      if (attrs['deleted'] === false) throw invalid('/data/attributes/deleted', 'A deleted comment stays deleted.')
-      if ('body' in attrs && attrs['body'] !== '') throw invalid('/data/attributes/body', 'A deleted comment cannot change.')
+      if (attrs['deleted'] === false)
+        throw invalid('/data/attributes/deleted', 'A deleted comment stays deleted.')
+      if ('body' in attrs && attrs['body'] !== '')
+        throw invalid('/data/attributes/body', 'A deleted comment cannot change.')
       return commentDocument(this.#repos, stored)
     }
     if (attrs['deleted'] === true) return this.#softDelete(actor, stored)
-    if (!('body' in attrs) || attrs['body'] === stored.body) return commentDocument(this.#repos, stored)
+    if (!('body' in attrs) || attrs['body'] === stored.body)
+      return commentDocument(this.#repos, stored)
     if (stored.authorId !== actor.id) throw forbidden('Only the author can change a comment.')
     const next: Comment = {
       ...stored,
@@ -311,7 +365,9 @@ export class Writes {
   async #delete(actor: KbUser, target: Room, ref: ResourceIdentifier): Promise<JsonApiDocument> {
     if (ref.type !== 'comment') {
       if (['comment-thread', 'document', 'comment-event'].includes(ref.type))
-        throw forbidden(`A ${ref.type} cannot be deleted.${ref.type === 'comment-thread' ? ' Resolve it.' : ''}`)
+        throw forbidden(
+          `A ${ref.type} cannot be deleted.${ref.type === 'comment-thread' ? ' Resolve it.' : ''}`,
+        )
       throw invalid('/ref/type', `The server takes no ${ref.type} records.`)
     }
     const page = this.#pageOf(target, 'comment')
@@ -326,8 +382,12 @@ export class Writes {
   // ---- document ----
 
   #project(value: JsonValue | undefined): string {
-    if (typeof value === 'string' && (value === WORKBENCH || this.#index.project(value))) return value
-    throw invalid('/data/attributes/project', `The project is a project slug of the index, or ${WORKBENCH}.`)
+    if (typeof value === 'string' && (value === WORKBENCH || this.#index.project(value)))
+      return value
+    throw invalid(
+      '/data/attributes/project',
+      `The project is a project slug of the index, or ${WORKBENCH}.`,
+    )
   }
 
   #parent(value: JsonValue | undefined): string | null {
@@ -336,13 +396,21 @@ export class Writes {
     throw invalid('/data/attributes/parent', 'The parent is a page id of the index, or null.')
   }
 
-  async #note(actor: KbUser, target: Room, data: Resource, attrs: JsonObject): Promise<JsonApiDocument> {
-    if (target.kind === 'page') throw invalid('/data/type', 'Write a document in its doc: room or in kb.')
+  async #note(
+    actor: KbUser,
+    target: Room,
+    data: Resource,
+    attrs: JsonObject,
+  ): Promise<JsonApiDocument> {
+    if (target.kind === 'page')
+      throw invalid('/data/type', 'Write a document in its doc: room or in kb.')
     if (target.kind === 'doc' && target.id !== data.id)
       throw invalid('/data/id', 'The document is the document of the room.')
-    if ('kind' in attrs && attrs['kind'] !== 'note') throw invalid('/data/attributes/kind', 'The kind is note.')
+    if ('kind' in attrs && attrs['kind'] !== 'note')
+      throw invalid('/data/attributes/kind', 'The kind is note.')
     const group = (value: JsonValue | undefined) => {
-      if (typeof value !== 'string' || value.length > 200) throw invalid('/data/attributes/group', 'The group is text.')
+      if (typeof value !== 'string' || value.length > 200)
+        throw invalid('/data/attributes/group', 'The group is text.')
       return value
     }
     const ownerId = relationshipId(data, 'owner', 'user')
@@ -359,7 +427,11 @@ export class Writes {
         project: this.#project(attrs['project']),
         group: group(attrs['group'] ?? ''),
         parent: this.#parent(attrs['parent'] ?? null),
-        status: checkEnum<DocumentStatus>(attrs['status'] ?? 'draft', DOCUMENT_STATUSES, '/data/attributes/status'),
+        status: checkEnum<DocumentStatus>(
+          attrs['status'] ?? 'draft',
+          DOCUMENT_STATUSES,
+          '/data/attributes/status',
+        ),
         ownerId: actor.id,
         createdAt: now,
         updatedAt: now,
@@ -372,16 +444,22 @@ export class Writes {
       await this.#repos.insertDocument(note)
     } else {
       note = { ...stored }
-      if ('title' in attrs) note.title = checkText(attrs['title'], '/data/attributes/title', 200, 'title').trim()
+      if ('title' in attrs)
+        note.title = checkText(attrs['title'], '/data/attributes/title', 200, 'title').trim()
       if ('project' in attrs) note.project = this.#project(attrs['project'])
       if ('group' in attrs) note.group = group(attrs['group'])
       if ('parent' in attrs) note.parent = this.#parent(attrs['parent'])
       if ('status' in attrs)
-        note.status = checkEnum<DocumentStatus>(attrs['status'], DOCUMENT_STATUSES, '/data/attributes/status')
+        note.status = checkEnum<DocumentStatus>(
+          attrs['status'],
+          DOCUMENT_STATUSES,
+          '/data/attributes/status',
+        )
       if (note.project !== stored.project && stored.publish.state !== 'none')
         throw invalid('/data/attributes/project', 'The project of a published note is fixed.')
       if (ownerId !== undefined && ownerId !== stored.ownerId) {
-        if (stored.ownerId !== actor.id) throw forbidden('Only the owner can give the note to another user.')
+        if (stored.ownerId !== actor.id)
+          throw forbidden('Only the owner can give the note to another user.')
         if (ownerId === null || !(await this.#repos.user(ownerId)))
           throw invalid('/data/relationships/owner', 'No such user.')
         note.ownerId = ownerId
@@ -398,11 +476,20 @@ export class Writes {
 
   // ---- comment-event ----
 
-  async #event(actor: KbUser, target: Room, data: Resource, attrs: JsonObject): Promise<JsonApiDocument> {
-    if (target.kind !== 'doc') throw invalid('/data/type', 'Write a comment-event in the doc: room of its note.')
+  async #event(
+    actor: KbUser,
+    target: Room,
+    data: Resource,
+    attrs: JsonObject,
+  ): Promise<JsonApiDocument> {
+    if (target.kind !== 'doc')
+      throw invalid('/data/type', 'Write a comment-event in the doc: room of its note.')
     const documentId =
-      typeof attrs['document'] === 'string' ? attrs['document'] : relationshipId(data, 'document', 'document')
-    if (documentId !== target.id) throw invalid('/data/attributes/document', 'The document is the note of the room.')
+      typeof attrs['document'] === 'string'
+        ? attrs['document']
+        : relationshipId(data, 'document', 'document')
+    if (documentId !== target.id)
+      throw invalid('/data/attributes/document', 'The document is the note of the room.')
     const note = await this.#repos.document(target.id)
     if (!note) throw invalid('/data/attributes/document', 'No such note.')
     const event: CommentEvent = {
@@ -416,8 +503,11 @@ export class Writes {
     }
     const stored = await this.#repos.commentEvent(data.id)
     if (stored) {
-      const same = (['documentId', 'threadId', 'commentId', 'kind'] as const).every(f => stored[f] === event[f])
-      if (!same || stored.authorId !== actor.id) throw invalid('/data', 'A comment-event cannot change.')
+      const same = (['documentId', 'threadId', 'commentId', 'kind'] as const).every(
+        f => stored[f] === event[f],
+      )
+      if (!same || stored.authorId !== actor.id)
+        throw invalid('/data', 'A comment-event cannot change.')
       return eventDocument(this.#repos, stored)
     }
     const earlier = await this.#repos.commentEventsOf(note.id, event.threadId)
@@ -435,19 +525,34 @@ export class Writes {
   // ---- notifications ----
 
   #pageAttributes(pageId: string, body?: string): JsonObject {
-    const attributes: JsonObject = { page: pageId, title: this.#index.page(pageId)?.title ?? pageId }
-    if (body !== undefined) attributes['excerpt'] = body.length > 140 ? `${body.slice(0, 139)}…` : body
+    const attributes: JsonObject = {
+      page: pageId,
+      title: this.#index.page(pageId)?.title ?? pageId,
+    }
+    if (body !== undefined)
+      attributes['excerpt'] = body.length > 140 ? `${body.slice(0, 139)}…` : body
     return attributes
   }
 
   /** A new thread goes to the owner of the page, a reply to the earlier authors of the thread. */
-  async #notifyComment(actor: KbUser, thread: Thread, comment: Comment, earlier: Comment[]): Promise<void> {
+  async #notifyComment(
+    actor: KbUser,
+    thread: Thread,
+    comment: Comment,
+    earlier: Comment[],
+  ): Promise<void> {
     const target = { type: 'comment-thread', id: thread.id }
     const attributes = this.#pageAttributes(thread.page, comment.body)
     if (earlier.length === 0) {
       await this.#send(await this.#pageOwners(thread.page), actor, 'commented', target, attributes)
     } else {
-      await this.#send(earlier.map(c => c.authorId), actor, 'replied', target, attributes)
+      await this.#send(
+        earlier.map(c => c.authorId),
+        actor,
+        'replied',
+        target,
+        attributes,
+      )
     }
   }
 
@@ -459,7 +564,9 @@ export class Writes {
     // An owner cell can name more than one person ("Ana Lima, Bo").
     const names = [owner, ...owner.split(/\s*(?:,|;|&|\band\b)\s*/)].filter(Boolean)
     const ids: string[] = []
-    for (const login of new Set(names.map(n => people.get(n)).filter((l): l is string => Boolean(l)))) {
+    for (const login of new Set(
+      names.map(n => people.get(n)).filter((l): l is string => Boolean(l)),
+    )) {
       const found = await this.#repos.userByLogin(login)
       if (found) ids.push(found.id)
     }

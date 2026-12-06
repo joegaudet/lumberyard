@@ -20,32 +20,35 @@ export default class PageSearch extends Component {
       @index={{pagesIndex}}
       @perPage={{8}}
       @debounce={{120}}
-      class="kb-search"
+      class='kb-search'
       data-test-search
       as |s|
     >
       <s.Input
-        @label="Search the pages"
-        @placeholder="Search pages and sections"
+        @label='Search the pages'
+        @placeholder='Search pages and sections'
         data-test-search-input
       />
       {{#if s.state.q}}
-        <s.Results @label="Pages and sections" class="kb-search-results" as |hit|>
-          <s.Hit class="kb-search-hit" data-test-search-hit={{hit.id}}>
+        <s.Results @label='Pages and sections' class='kb-search-results' as |hit|>
+          <s.Hit class='kb-search-hit' data-test-search-hit={{hit.id}}>
             <LinkTo
-              @route="page"
+              @route='page'
               @model={{hit.document.page}}
               @query={{sectionQuery hit.document}}
-              class="kb-search-link"
+              class='kb-search-link'
             >
-              <span class="kb-search-title" data-test-search-title><s.Highlight @hit={{hit}} @field="title" /></span>
+              <span class='kb-search-title' data-test-search-title><s.Highlight
+                  @hit={{hit}}
+                  @field='title'
+                /></span>
               {{#if hit.document.section}}
-                <span class="kb-muted" data-test-search-page>{{hit.document.pageTitle}}</span>
-                <Badge @variant="secondary">Section</Badge>
+                <span class='kb-muted' data-test-search-page>{{hit.document.pageTitle}}</span>
+                <Badge @variant='secondary'>Section</Badge>
               {{else}}
-                <Badge @variant="outline">Page</Badge>
+                <Badge @variant='outline'>Page</Badge>
               {{/if}}
-              <span class="kb-muted">{{hit.document.project}}</span>
+              <span class='kb-muted'>{{hit.document.project}}</span>
             </LinkTo>
           </s.Hit>
         </s.Results>

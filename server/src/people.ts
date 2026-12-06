@@ -9,7 +9,8 @@ export function parsePeople(value: unknown): People {
     throw new Error('people.json is not an object of names to logins')
   const people = new Map<string, string>()
   for (const [name, login] of Object.entries(value)) {
-    if (typeof login !== 'string' || login === '') throw new Error(`people.json: no login for "${name}"`)
+    if (typeof login !== 'string' || login === '')
+      throw new Error(`people.json: no login for "${name}"`)
     people.set(name.trim(), login)
   }
   return people

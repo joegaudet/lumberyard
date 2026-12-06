@@ -24,7 +24,12 @@ import {
 } from 'kb/lib/anchor'
 import type { Anchor } from 'kb/lib/anchor'
 
-const anchor = (exact: string, prefix = '', suffix = '', section: string | null = null): Anchor => ({
+const anchor = (
+  exact: string,
+  prefix = '',
+  suffix = '',
+  section: string | null = null,
+): Anchor => ({
   section,
   exact,
   prefix,
@@ -91,7 +96,10 @@ module('Unit | anchor | findAnchor', function () {
 
   test('finds exact alone when the context changed', function (assert) {
     const text = 'Alpha beta gamma.'
-    assert.deepEqual(findAnchor(text, anchor('beta', 'NEW CONTEXT ', ' OTHER')), { start: 6, end: 10 })
+    assert.deepEqual(findAnchor(text, anchor('beta', 'NEW CONTEXT ', ' OTHER')), {
+      start: 6,
+      end: 10,
+    })
   })
 
   test('takes the occurrence whose prefix and suffix match the most characters', function (assert) {
@@ -129,7 +137,10 @@ module('Unit | anchor | findAnchor', function () {
 })
 
 module('Unit | anchor | anchorText and isLost', function () {
-  const page = { main: 'All the text. Summary text here.', sections: new Map([['summary', 'Summary text here.']]) }
+  const page = {
+    main: 'All the text. Summary text here.',
+    sections: new Map([['summary', 'Summary text here.']]),
+  }
 
   test('gives the section text, main for null, and an empty text for a section that is gone', function (assert) {
     assert.strictEqual(anchorText(page, 'summary'), 'Summary text here.')
@@ -187,7 +198,10 @@ module('Unit | anchor | pageText', function () {
 
 /** A page document with `main` and its sections, from HTML. */
 function page(html: string): Document {
-  return new DOMParser().parseFromString(`<!doctype html><body><main>${html}</main></body>`, 'text/html')
+  return new DOMParser().parseFromString(
+    `<!doctype html><body><main>${html}</main></body>`,
+    'text/html',
+  )
 }
 
 /** The HTML text of a page, as `pageText` gives it for the same HTML. */
@@ -324,7 +338,10 @@ module('Unit | anchor | a selection gets its anchor from the HTML text', functio
       anchor: null,
       problem: NOT_IN_PAGE,
     })
-    assert.strictEqual(anchorOfSelection(rangeOver(summary, 'Share'), raw, 'h')?.problem, NOT_IN_PAGE)
+    assert.strictEqual(
+      anchorOfSelection(rangeOver(summary, 'Share'), raw, 'h')?.problem,
+      NOT_IN_PAGE,
+    )
   })
 
   test('a selection outside the sections is anchored in main, and one outside main has none', function (assert) {
@@ -333,7 +350,13 @@ module('Unit | anchor | a selection gets its anchor from the HTML text', functio
     const main = doc.querySelector('main')
     if (!main) throw new Error('No main.')
     const found = anchorOfSelection(rangeOver(main, 'Title'), text(source), 'h')
-    assert.deepEqual(found?.anchor, { section: null, exact: 'Title', prefix: '', suffix: ' words S Body.', pageHash: 'h' })
+    assert.deepEqual(found?.anchor, {
+      section: null,
+      exact: 'Title',
+      prefix: '',
+      suffix: ' words S Body.',
+      pageHash: 'h',
+    })
     const outside = doc.createElement('p')
     outside.textContent = 'Footer'
     doc.body.append(outside)
@@ -372,7 +395,10 @@ module('Unit | anchor | a thread is placed with the HTML text, then in the frame
     assert.strictEqual(place.start, raw.sections.get('s')?.indexOf('The plan is late'))
     const range = place.range
     assert.strictEqual(range?.toString(), 'The plan')
-    assert.strictEqual(range?.startContainer.textContent?.indexOf('The plan is late'), range?.startOffset)
+    assert.strictEqual(
+      range?.startContainer.textContent?.indexOf('The plan is late'),
+      range?.startOffset,
+    )
   })
 
   test('a text that is not in the HTML is lost, even when the frame shows it', function (assert) {
@@ -391,9 +417,14 @@ module('Unit | anchor | a thread is placed with the HTML text, then in the frame
   })
 
   test('an anchor is found again when the whitespace of the page changed', function (assert) {
-    const before = '<section id="s"> <h2>S</h2> <p>Keep each write in the queue until the server answers.</p> </section>'
+    const before =
+      '<section id="s"> <h2>S</h2> <p>Keep each write in the queue until the server answers.</p> </section>'
     const doc = page(before)
-    const found = anchorOfSelection(rangeOver(sectionIn(doc, 's'), 'in the queue'), text(before), 'h')
+    const found = anchorOfSelection(
+      rangeOver(sectionIn(doc, 's'), 'in the queue'),
+      text(before),
+      'h',
+    )
     const made = found?.anchor
     if (!made) throw new Error('No anchor.')
     const after = `<section id="s">

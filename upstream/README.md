@@ -4,10 +4,10 @@ Lumberyard (the live knowledge base) needs two changes in other repos. They are 
 the session that made them could not push to those repos. Apply each series on the `main` of its
 repo, run the gates of the repo, and open a pull request. Then delete this folder.
 
-| Repo | Base | Patches | What they add |
-|---|---|---|---|
+| Repo               | Base               | Patches     | What they add                                                                                                                                                                                             |
+| ------------------ | ------------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | joegaudet/skillsaw | `d1ef749` (v0.5.0) | `skillsaw/` | The `note` kind: a page that a person writes. `skillsaw note new / build / check`, `docs/notes/<date>-<slug>/`, rank 3 in the tree, statuses draft, in review, current and superseded. A minor changeset. |
-| joegaudet/dovetail | `5e2c5fb` | `dovetail/` | `<Editor @extensions>` and the `editor` block param (ember), and `threads.edit`, `threads.remove` and `threads.removeThread` (tiptap). ADR 0026 (proposed). Minor changesets. |
+| joegaudet/dovetail | `5e2c5fb`          | `dovetail/` | `<Editor @extensions>` and the `editor` block param (ember), and `threads.edit`, `threads.remove` and `threads.removeThread` (tiptap). ADR 0026 (proposed). Minor changesets.                             |
 
 ```sh
 cd ~/dev/skillsaw && git switch -c kb-note-kind d1ef749

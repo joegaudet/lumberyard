@@ -19,24 +19,24 @@ export default class AppHeader extends Component {
   @service declare kb: KbService
 
   <template>
-    <nav class="kb-nav" aria-label="Main" data-test-app-header>
-      <LinkTo @route="index" class="kb-brand" data-test-brand>
-        <img src="/logo.svg" alt="" width="28" height="28" />
+    <nav class='kb-nav' aria-label='Main' data-test-app-header>
+      <LinkTo @route='index' class='kb-brand' data-test-brand>
+        <img src='/logo.svg' alt='' width='28' height='28' />
         <span>Lumberyard</span>
       </LinkTo>
-      <ul class="kb-links">
-        <li><LinkTo @route="index" data-test-nav="pages">Pages</LinkTo></li>
-        <Flag @key="kb.comments">
-          <li><LinkTo @route="comments" data-test-nav="comments">Comments</LinkTo></li>
+      <ul class='kb-links'>
+        <li><LinkTo @route='index' data-test-nav='pages'>Pages</LinkTo></li>
+        <Flag @key='kb.comments'>
+          <li><LinkTo @route='comments' data-test-nav='comments'>Comments</LinkTo></li>
         </Flag>
-        <Flag @key="kb.editing">
-          <li><LinkTo @route="notes" data-test-nav="notes">Notes</LinkTo></li>
+        <Flag @key='kb.editing'>
+          <li><LinkTo @route='notes' data-test-nav='notes'>Notes</LinkTo></li>
         </Flag>
       </ul>
-      <div class="kb-tools">
+      <div class='kb-tools'>
         <Palette />
         {{#if this.session.signedIn}}
-          <div class="kb-sync" data-test-sync>
+          <div class='kb-sync' data-test-sync>
             <ConnectionBadge />
             <SyncStatus />
           </div>
@@ -50,7 +50,7 @@ export default class AppHeader extends Component {
       </div>
     </nav>
     {{#if this.dovetail.deadLetters.length}}
-      <div class="kb-dead-letters">
+      <div class='kb-dead-letters'>
         <DeadLetters />
       </div>
     {{/if}}

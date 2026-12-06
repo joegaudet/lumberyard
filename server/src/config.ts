@@ -49,19 +49,22 @@ const text = (value: string | undefined): string | null => {
   return trimmed ? trimmed : null
 }
 
-const flag = (value: string | undefined): boolean => ['1', 'true', 'yes'].includes(value?.trim().toLowerCase() ?? '')
+const flag = (value: string | undefined): boolean =>
+  ['1', 'true', 'yes'].includes(value?.trim().toLowerCase() ?? '')
 
 function whole(name: string, value: string | undefined, fallback: number, max: number): number {
   const given = text(value)
   if (given === null) return fallback
   const n = Number(given)
-  if (!Number.isInteger(n) || n < 0 || n > max) throw new Error(`${name} must be a whole number from 0 to ${max}.`)
+  if (!Number.isInteger(n) || n < 0 || n > max)
+    throw new Error(`${name} must be a whole number from 0 to ${max}.`)
   return n
 }
 
 function tenantSlug(value: string | undefined): string {
   const given = text(value)?.toLowerCase() ?? 'ember-workbench'
-  if (!/^[a-z0-9][a-z0-9-]{0,38}$/.test(given)) throw new Error('KB_TENANT must be a GitHub login: letters, digits and -.')
+  if (!/^[a-z0-9][a-z0-9-]{0,38}$/.test(given))
+    throw new Error('KB_TENANT must be a GitHub login: letters, digits and -.')
   return given
 }
 
@@ -70,7 +73,8 @@ function origin(value: string | undefined): string | null {
   if (given === null) return null
   if (!URL.canParse(given)) throw new Error('KB_PUBLIC_URL is not a URL.')
   const url = new URL(given)
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('KB_PUBLIC_URL must be http or https.')
+  if (url.protocol !== 'https:' && url.protocol !== 'http:')
+    throw new Error('KB_PUBLIC_URL must be http or https.')
   return url.origin
 }
 
@@ -81,11 +85,13 @@ function origin(value: string | undefined): string | null {
 export function readConfig(env: Env, warn: (message: string) => void = () => {}): Config {
   const production = env['NODE_ENV'] === 'production'
   const devLogin = flag(env['KB_DEV_LOGIN'])
-  if (devLogin && production) throw new Error('KB_DEV_LOGIN must not be set when NODE_ENV=production.')
+  if (devLogin && production)
+    throw new Error('KB_DEV_LOGIN must not be set when NODE_ENV=production.')
 
   let secret = text(env['KB_SECRET'])
   if (secret === null) {
-    if (production) throw new Error('Set KB_SECRET (at least 32 characters) when NODE_ENV=production.')
+    if (production)
+      throw new Error('Set KB_SECRET (at least 32 characters) when NODE_ENV=production.')
     secret = randomBytes(32).toString('base64url')
     warn('KB_SECRET is not set: the server made one. Each restart signs out each user.')
   }
@@ -95,7 +101,8 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
   if (index === null) throw new Error('Set KB_INDEX: the path or the URL of index.json.')
 
   const workbenchRepo = text(env['KB_WORKBENCH_REPO']) ?? DEFAULT_WORKBENCH_REPO
-  if (!/^[\w.-]+\/[\w.-]+$/.test(workbenchRepo)) throw new Error('KB_WORKBENCH_REPO must be owner/name.')
+  if (!/^[\w.-]+\/[\w.-]+$/.test(workbenchRepo))
+    throw new Error('KB_WORKBENCH_REPO must be owner/name.')
   const workbenchDir = (text(env['KB_WORKBENCH_DIR']) ?? '').replace(/^\/+|\/+$/g, '')
   if (workbenchDir.split('/').some(part => part === '..' || part === '.'))
     throw new Error('KB_WORKBENCH_DIR must be a folder of the repo, with no . or .. in it.')
@@ -108,10 +115,14 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
   )
   if (editors.size === 0) warn('KB_EDITORS is empty: nobody can write.')
 
-  const github = { clientId: text(env['GITHUB_CLIENT_ID']), clientSecret: text(env['GITHUB_CLIENT_SECRET']) }
+  const github = {
+    clientId: text(env['GITHUB_CLIENT_ID']),
+    clientSecret: text(env['GITHUB_CLIENT_SECRET']),
+  }
   if ((github.clientId === null) !== (github.clientSecret === null))
     throw new Error('Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET together.')
-  if (github.clientId === null && !devLogin) warn('GITHUB_CLIENT_ID is not set: nobody can sign in.')
+  if (github.clientId === null && !devLogin)
+    warn('GITHUB_CLIENT_ID is not set: nobody can sign in.')
   const githubToken = text(env['GITHUB_TOKEN'])
   if (githubToken === null) warn('GITHUB_TOKEN is not set: a publish answers 503.')
 
@@ -136,7 +147,12 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     workbenchDir,
     flags: text(env['KB_FLAGS']),
     appDist: text(env['KB_APP_DIST']) ?? DEFAULT_APP_DIST,
-    indexReloadSeconds: whole('KB_INDEX_RELOAD_SECONDS', env['KB_INDEX_RELOAD_SECONDS'], 300, 86400),
+    indexReloadSeconds: whole(
+      'KB_INDEX_RELOAD_SECONDS',
+      env['KB_INDEX_RELOAD_SECONDS'],
+      300,
+      86400,
+    ),
     prCheckSeconds: whole('KB_PR_CHECK_SECONDS', env['KB_PR_CHECK_SECONDS'], 300, 86400),
   }
 }

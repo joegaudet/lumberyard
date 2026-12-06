@@ -78,33 +78,41 @@ export default class PublishPanel extends Component<PublishPanelSignature> {
 
   <template>
     <section
-      class="kb-publish-panel"
-      aria-labelledby="kb-publish-title"
+      class='kb-publish-panel'
+      aria-labelledby='kb-publish-title'
       data-test-publish
       data-state={{this.chart.state.value}}
       {{this.follow @note.publish.state.value @note.publish.prUrl @note.publish.error}}
       ...attributes
     >
-      <div class="kb-publish-head">
-        <h2 id="kb-publish-title" class="kb-margin-title">Publish</h2>
+      <div class='kb-publish-head'>
+        <h2 id='kb-publish-title' class='kb-margin-title'>Publish</h2>
         <Badge @variant={{this.state.badge}} class={{this.state.className}} data-test-publish-state>
           {{this.state.label}}
         </Badge>
       </div>
-      <p class="kb-muted kb-publish-text" data-test-publish-description>{{this.state.description}}</p>
+      <p
+        class='kb-muted kb-publish-text'
+        data-test-publish-description
+      >{{this.state.description}}</p>
       {{#if this.chart.error}}
-        <p class="kb-error" role="alert" data-test-publish-error>{{this.chart.error}}</p>
+        <p class='kb-error' role='alert' data-test-publish-error>{{this.chart.error}}</p>
       {{/if}}
-      <div class="kb-publish-actions">
+      <div class='kb-publish-actions'>
         <Button
-          @variant={{if this.chart.error "destructive" "default"}}
-          @size="sm"
+          @variant={{if this.chart.error 'destructive' 'default'}}
+          @size='sm'
           disabled={{this.isPending}}
           data-test-publish-button
-          {{on "click" this.publish}}
+          {{on 'click' this.publish}}
         >{{this.button}}</Button>
         {{#if this.chart.prUrl}}
-          <a href={{this.chart.prUrl}} target="_blank" rel="noopener noreferrer" data-test-publish-pr>
+          <a
+            href={{this.chart.prUrl}}
+            target='_blank'
+            rel='noopener noreferrer'
+            data-test-publish-pr
+          >
             The pull request
           </a>
         {{/if}}

@@ -48,7 +48,8 @@ export function quoteOf(
   range: TextRange,
 ): Pick<Anchor, 'exact' | 'prefix' | 'suffix'> {
   const { start, end } = range
-  if (!(start >= 0 && end <= text.length && start < end)) throw new RangeError('no text in the range')
+  if (!(start >= 0 && end <= text.length && start < end))
+    throw new RangeError('no text in the range')
   if (end - start > MAX_EXACT) throw new RangeError(`the selection is longer than ${MAX_EXACT}`)
   return {
     exact: text.slice(start, end),
@@ -82,7 +83,8 @@ export function findAnchor(
   const { exact, prefix, suffix } = anchor
   if (exact === '') return null
   const whole = text.indexOf(prefix + exact + suffix)
-  if (whole !== -1) return { start: whole + prefix.length, end: whole + prefix.length + exact.length }
+  if (whole !== -1)
+    return { start: whole + prefix.length, end: whole + prefix.length + exact.length }
   let best: number | null = null
   let bestScore = -1
   for (let at = text.indexOf(exact); at !== -1; at = text.indexOf(exact, at + 1)) {

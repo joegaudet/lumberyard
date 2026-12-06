@@ -100,7 +100,10 @@ export default class NoteView extends Component<NoteViewSignature> {
   get groupTitle(): string {
     const note = this.note
     if (!note?.group) return ''
-    return this.kb.project(note.project)?.groups.find(group => group.id === note.group)?.title ?? note.group
+    return (
+      this.kb.project(note.project)?.groups.find(group => group.id === note.group)?.title ??
+      note.group
+    )
   }
 
   get parentId(): string | null {
@@ -158,31 +161,49 @@ export default class NoteView extends Component<NoteViewSignature> {
     this.notes.commentEvent(this.args.id, threadId, commentId, kind)
 
   <template>
-    <article class="kb-note" data-test-note={{@id}}>
+    <article class='kb-note' data-test-note={{@id}}>
       {{#if this.note}}
-        <div class="kb-note-top">
-          <header class="kb-note-head">
-            <p class="kb-muted kb-note-where" data-test-note-where>
+        <div class='kb-note-top'>
+          <header class='kb-note-head'>
+            <p class='kb-muted kb-note-where' data-test-note-where>
               {{this.projectName}}{{#if this.groupTitle}} · {{this.groupTitle}}{{/if}}
               {{#if this.parentId}}
                 · under
-                <LinkTo @route="page" @model={{this.parentId}} data-test-note-parent>{{this.parentTitle}}</LinkTo>
+                <LinkTo
+                  @route='page'
+                  @model={{this.parentId}}
+                  data-test-note-parent
+                >{{this.parentTitle}}</LinkTo>
               {{/if}}
             </p>
             <h1 data-test-note-title>{{this.note.title}}</h1>
-            <div class="kb-note-meta">
-              <Badge @variant={{this.status.badge}} class={{this.status.className}} data-test-note-status>
+            <div class='kb-note-meta'>
+              <Badge
+                @variant={{this.status.badge}}
+                class={{this.status.className}}
+                data-test-note-status
+              >
                 {{this.status.label}}
               </Badge>
-              <Badge @variant={{this.publish.badge}} class={{this.publish.className}} data-test-note-publish-state>
+              <Badge
+                @variant={{this.publish.badge}}
+                class={{this.publish.className}}
+                data-test-note-publish-state
+              >
                 {{this.publish.label}}
               </Badge>
-              <span class="kb-muted">
+              <span class='kb-muted'>
                 <span data-test-note-owner>{{this.owner}}</span>
-                · changed {{this.changed}}
+                · changed
+                {{this.changed}}
               </span>
               {{#unless this.editingDetails}}
-                <Button @variant="outline" @size="sm" data-test-note-edit-details {{on "click" this.editDetails}}>
+                <Button
+                  @variant='outline'
+                  @size='sm'
+                  data-test-note-edit-details
+                  {{on 'click' this.editDetails}}
+                >
                   Edit the details
                 </Button>
               {{/unless}}
@@ -192,28 +213,38 @@ export default class NoteView extends Component<NoteViewSignature> {
         </div>
 
         {{#if this.editingDetails}}
-          <section class="kb-note-details" aria-label="The details of the note" data-test-note-details>
+          <section
+            class='kb-note-details'
+            aria-label='The details of the note'
+            data-test-note-details
+          >
             <NoteForm
-              @name="note-details"
+              @name='note-details'
               @fields={{this.fields}}
               @withStatus={{true}}
-              @submitLabel="Save the details"
+              @submitLabel='Save the details'
               @onSubmit={{this.saveDetails}}
               @onCancel={{this.closeDetails}}
             />
             {{#if this.saveError}}
-              <p class="kb-error" role="alert" data-test-note-save-error>{{this.saveError}}</p>
+              <p class='kb-error' role='alert' data-test-note-save-error>{{this.saveError}}</p>
             {{/if}}
           </section>
         {{/if}}
 
-        <div class="kb-note-people">
+        <div class='kb-note-people'>
           <AvatarStack @presence={{this.presence}} @max={{6}} />
-          <Typing @presence={{this.presence}} class="kb-margin-typing" />
+          <Typing @presence={{this.presence}} class='kb-margin-typing' />
         </div>
 
-        <LiveCursors @presence={{this.presence}} class="kb-note-cursors">
-          <Editor @room={{this.room}} @label="The text of the note" class="kb-note-editor" {{on "keydown" this.typing}} as |e|>
+        <LiveCursors @presence={{this.presence}} class='kb-note-cursors'>
+          <Editor
+            @room={{this.room}}
+            @label='The text of the note'
+            class='kb-note-editor'
+            {{on 'keydown' this.typing}}
+            as |e|
+          >
             <NoteThreads
               @features={{e.features}}
               @ready={{this.doc.started}}
@@ -224,7 +255,8 @@ export default class NoteView extends Component<NoteViewSignature> {
           </Editor>
         </LiveCursors>
       {{else if this.error}}
-        <p class="kb-error" role="alert" data-test-note-error>The note did not load: {{this.error}}</p>
+        <p class='kb-error' role='alert' data-test-note-error>The note did not load:
+          {{this.error}}</p>
       {{else if this.notFound}}
         <Empty data-test-note-missing as |e|>
           <e.Header>
@@ -232,11 +264,11 @@ export default class NoteView extends Component<NoteViewSignature> {
             <e.Description>The server has no note with this id.</e.Description>
           </e.Header>
           <e.Content>
-            <LinkTo @route="notes.index">All the notes</LinkTo>
+            <LinkTo @route='notes.index'>All the notes</LinkTo>
           </e.Content>
         </Empty>
       {{else}}
-        <p class="kb-muted" data-test-note-loading>Loading the note…</p>
+        <p class='kb-muted' data-test-note-loading>Loading the note…</p>
       {{/if}}
     </article>
   </template>

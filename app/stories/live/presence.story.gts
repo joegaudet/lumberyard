@@ -19,11 +19,11 @@ export const story = { name: 'Live/Presence', props, parameters: { order: 6 } }
 export const template = <template>
   <Margin>
     {{#let (room props.benTypes props.calTypes props.calAway) as |presence|}}
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem">
-        <h2 class="kb-margin-title">Comments</h2>
+      <div style='display: flex; align-items: center; justify-content: space-between; gap: 0.5rem'>
+        <h2 class='kb-margin-title'>Comments</h2>
         <AvatarStack @presence={{presence}} @max={{4}} />
       </div>
-      <Typing @presence={{presence}} class="kb-margin-typing" />
+      <Typing @presence={{presence}} class='kb-margin-typing' />
     {{/let}}
   </Margin>
 </template>

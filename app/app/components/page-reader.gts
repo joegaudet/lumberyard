@@ -291,7 +291,12 @@ export default class PageReader extends Component<PageReaderSignature> {
   highlight = modifier(
     (
       _element: HTMLElement,
-      [doc, placed, focused, draft]: [Document | null, PlacedThread[], string | null, Selected | null],
+      [doc, placed, focused, draft]: [
+        Document | null,
+        PlacedThread[],
+        string | null,
+        Selected | null,
+      ],
     ) => {
       if (!doc) return
       const shown = placed.filter(p => p.range && !p.outdated)
@@ -315,7 +320,7 @@ export default class PageReader extends Component<PageReaderSignature> {
   })
 
   <template>
-    <div class="kb-reader-body">
+    <div class='kb-reader-body'>
       <PageFrame
         @page={{@page}}
         @section={{@section}}
@@ -325,14 +330,19 @@ export default class PageReader extends Component<PageReaderSignature> {
         {{#if this.buttonStyle}}
           {{#if this.selected.anchor}}
             <Button
-              @size="sm"
-              class="kb-add-comment"
+              @size='sm'
+              class='kb-add-comment'
               style={{this.buttonStyle}}
               data-test-add-comment
-              {{on "click" this.addComment}}
+              {{on 'click' this.addComment}}
             >Add comment</Button>
           {{else if this.selected.problem}}
-            <p class="kb-selection-note" style={{this.buttonStyle}} role="status" data-test-selection-note>
+            <p
+              class='kb-selection-note'
+              style={{this.buttonStyle}}
+              role='status'
+              data-test-selection-note
+            >
               {{this.selected.problem}}
             </p>
           {{/if}}

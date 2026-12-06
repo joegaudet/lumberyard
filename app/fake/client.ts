@@ -19,7 +19,15 @@ import type { Dovetail, Thread } from '@dovetail-ts/tiptap'
 import { yjsBinding } from '@dovetail-ts/tiptap/yjs'
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { commentEventOp, commentOp, createThreadOp, docRoom, pageRoom, threadStateOp, uuid } from 'kb/lib/records'
+import {
+  commentEventOp,
+  commentOp,
+  createThreadOp,
+  docRoom,
+  pageRoom,
+  threadStateOp,
+  uuid,
+} from 'kb/lib/records'
 import type { CommentThread } from 'kb/lib/records'
 import type { Anchor } from 'kb/lib/anchor'
 import { presenceUser } from 'kb/services/session'
@@ -30,7 +38,10 @@ import type { FakeBackend } from './backend.ts'
 const key = (type: string, id: string) => `${type}:${id}`
 
 /** Waits until `read` gives a value (not undefined, null or false). */
-export async function waitFor<T>(read: () => T | undefined | null | false, timeout = 4000): Promise<T> {
+export async function waitFor<T>(
+  read: () => T | undefined | null | false,
+  timeout = 4000,
+): Promise<T> {
   const end = Date.now() + timeout
   for (;;) {
     const value = read()
@@ -120,7 +131,8 @@ export class FakeClient {
 
   /** Resolves or reopens a thread that this client has from a feed. */
   async setState(threadId: string, state: 'open' | 'resolved'): Promise<void> {
-    const record = this.record('comment-thread', threadId) ?? this.#backend.get('comment-thread', threadId)
+    const record =
+      this.record('comment-thread', threadId) ?? this.#backend.get('comment-thread', threadId)
     if (!record) throw new Error(`No thread ${threadId}.`)
     const attributes = record.attributes ?? {}
     const thread = {
@@ -135,14 +147,20 @@ export class FakeClient {
   presence(room: string): PresenceRoom {
     let presence = this.#presence.get(room)
     if (!presence) {
-      presence = new PresenceRoom({ connection: this.connection, room, user: presenceUser(this.user) })
+      presence = new PresenceRoom({
+        connection: this.connection,
+        room,
+        user: presenceUser(this.user),
+      })
       this.#presence.set(room, presence)
     }
     return presence
   }
 
   /** The Yjs document `body` of a room, synced, with the presence on its awareness. */
-  async doc(room: string): Promise<{ handle: YjsDocHandle; session: DocSession; presence: PresenceRoom }> {
+  async doc(
+    room: string,
+  ): Promise<{ handle: YjsDocHandle; session: DocSession; presence: PresenceRoom }> {
     const handle = yjsEngine().create()
     const session = new DocSession({
       connection: this.connection,
@@ -152,7 +170,10 @@ export class FakeClient {
       storage: new MemoryDocStorage(),
     })
     await session.start()
-    const presence = new PresenceRoom({ awareness: handle.awareness, user: presenceUser(this.user) })
+    const presence = new PresenceRoom({
+      awareness: handle.awareness,
+      user: presenceUser(this.user),
+    })
     this.#stops.push(() => {
       presence.destroy()
       void session.destroy()
@@ -173,7 +194,9 @@ export class FakeClient {
       extensions: [StarterKit.configure({ undoRedo: false }), features.extension],
     })
     this.#stops.push(() => editor.destroy())
-    return new FakeNoteEditor(noteId, editor, features, presence, (op: StoreOp) => this.write(room, op))
+    return new FakeNoteEditor(noteId, editor, features, presence, (op: StoreOp) =>
+      this.write(room, op),
+    )
   }
 
   /** Waits until this client has the record. */
@@ -198,7 +221,8 @@ export class FakeClient {
       }
       const { data, included = [] } = op.document
       const list = data === null ? [] : Array.isArray(data) ? data : [data]
-      for (const record of [...list, ...included]) this.records.set(key(record.type, record.id), record)
+      for (const record of [...list, ...included])
+        this.records.set(key(record.type, record.id), record)
     },
     peek: ref => this.records.get(key(ref.type, ref.id)),
   }
@@ -249,7 +273,9 @@ export class FakeNoteEditor {
   async comment(text: string, body: string): Promise<Thread> {
     this.select(text)
     const thread = this.features.threads.create(body)
-    await this.write(commentEventOp(this.noteId, thread.id, thread.comments[0]?.id ?? '', 'commented'))
+    await this.write(
+      commentEventOp(this.noteId, thread.id, thread.comments[0]?.id ?? '', 'commented'),
+    )
     return thread
   }
 
@@ -261,6 +287,8 @@ export class FakeNoteEditor {
   async resolve(threadId: string): Promise<void> {
     this.features.threads.resolve(threadId)
     const thread = this.threads().find(t => t.id === threadId)
-    await this.write(commentEventOp(this.noteId, threadId, thread?.comments.at(-1)?.id ?? '', 'resolved'))
+    await this.write(
+      commentEventOp(this.noteId, threadId, thread?.comments.at(-1)?.id ?? '', 'resolved'),
+    )
   }
 }

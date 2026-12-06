@@ -40,7 +40,16 @@ interface TokenAnswer {
 }
 
 // Dark colours, so the white names on the carets and the pointers have enough contrast.
-const COLORS = ['#c2410c', '#1d4ed8', '#047857', '#7c3aed', '#b91c1c', '#0e7490', '#be185d', '#4d7c0f']
+const COLORS = [
+  '#c2410c',
+  '#1d4ed8',
+  '#047857',
+  '#7c3aed',
+  '#b91c1c',
+  '#0e7490',
+  '#be185d',
+  '#4d7c0f',
+]
 
 /** The colour of a user: always the same for one id. */
 export function colorOf(id: string): string {

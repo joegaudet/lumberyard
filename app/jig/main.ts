@@ -9,10 +9,13 @@ import { allStories } from './stories.ts'
 
 // The Jig theme tool sets `data-theme` on <html>. Joinery puts its dark tokens on `.dark`.
 const root = document.documentElement
-new MutationObserver(() => root.classList.toggle('dark', root.dataset['theme'] === 'dark')).observe(root, {
-  attributes: true,
-  attributeFilter: ['data-theme'],
-})
+new MutationObserver(() => root.classList.toggle('dark', root.dataset['theme'] === 'dark')).observe(
+  root,
+  {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  },
+)
 
 void startJig({
   App,

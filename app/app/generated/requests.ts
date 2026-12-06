@@ -5,21 +5,21 @@ export const requests = {
   /** GET /api/me */
   getMe: () => ({
     url: `/api/me`,
-    method: "GET" as const,
+    method: 'GET' as const,
   }),
   /** GET /api/threads */
   listThreads: () => ({
     url: `/api/threads`,
-    method: "GET" as const,
+    method: 'GET' as const,
   }),
   /** GET /api/documents */
   listDocuments: () => ({
     url: `/api/documents`,
-    method: "GET" as const,
+    method: 'GET' as const,
   }),
   /** POST /api/documents/:id/publish */
   publishDocument: (id: string) => ({
     url: `/api/documents/${encodeURIComponent(id)}/publish`,
-    method: "POST" as const,
+    method: 'POST' as const,
   }),
-};
+}

@@ -74,6 +74,9 @@ module('Unit | publish chart', function () {
     assert.true(chart.matches(PublishFlow.Merged))
 
     chart.follow({ state: 'none', prUrl: null, error: null })
-    assert.true(chart.matches(PublishFlow.None), 'a jump that is not a step puts the chart in the state')
+    assert.true(
+      chart.matches(PublishFlow.None),
+      'a jump that is not a step puts the chart in the state',
+    )
   })
 })

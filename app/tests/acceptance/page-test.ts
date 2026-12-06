@@ -50,6 +50,8 @@ module('Acceptance | page', function (hooks) {
 
   test('a page id that the index does not have shows the missing page', async function () {
     await visit('/p/millwork/prd/nope')
-    await new MissingPageHarness(ember()).text.should.contain('The index has no page millwork/prd/nope')
+    await new MissingPageHarness(ember()).text.should.contain(
+      'The index has no page millwork/prd/nope',
+    )
   })
 })

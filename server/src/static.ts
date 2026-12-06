@@ -40,11 +40,17 @@ export async function serveApp(root: string, request: Request): Promise<Response
   }
   if (file === null) {
     if (fallback)
-      return new Response('The app is not built. Run `npm run build` in app/, or set KB_APP_DIST.\n', {
-        status: 404,
-        headers: { 'content-type': 'text/plain; charset=utf-8' },
-      })
-    return new Response('Not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+      return new Response(
+        'The app is not built. Run `npm run build` in app/, or set KB_APP_DIST.\n',
+        {
+          status: 404,
+          headers: { 'content-type': 'text/plain; charset=utf-8' },
+        },
+      )
+    return new Response('Not found\n', {
+      status: 404,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    })
   }
   const body = await readFile(file)
   // The build puts a hash in the name of each file in assets/, so they can stay in a cache.

@@ -66,7 +66,12 @@ type EventRow = {
   created_at: Time
 }
 
-const toUser = (r: UserRow): KbUser => ({ id: r.id, login: r.login, name: r.name, avatarUrl: r.avatar_url })
+const toUser = (r: UserRow): KbUser => ({
+  id: r.id,
+  login: r.login,
+  name: r.name,
+  avatarUrl: r.avatar_url,
+})
 
 const toThread = (r: ThreadRow): Thread => ({
   id: r.id,
@@ -147,7 +152,10 @@ export class Repos {
   async users(ids: Iterable<string>): Promise<KbUser[]> {
     const list = [...new Set(ids)]
     if (list.length === 0) return []
-    const { rows } = await this.db.query<UserRow>('select * from users where id = any($1::text[]) order by id', [list])
+    const { rows } = await this.db.query<UserRow>(
+      'select * from users where id = any($1::text[]) order by id',
+      [list],
+    )
     return rows.map(toUser)
   }
 
@@ -180,8 +188,18 @@ export class Repos {
     await this.db.query(
       `insert into threads (id, page, anchor, state, anchor_lost, checked_hash, author_id, resolved_by_id,
          created_at, resolved_at) values ($1, $2, $3::jsonb, $4, $5, $6, $7, $8, $9, $10)`,
-      [t.id, t.page, JSON.stringify(t.anchor), t.state, t.anchorLost, t.checkedHash, t.authorId,
-        t.resolvedById, t.createdAt, t.resolvedAt],
+      [
+        t.id,
+        t.page,
+        JSON.stringify(t.anchor),
+        t.state,
+        t.anchorLost,
+        t.checkedHash,
+        t.authorId,
+        t.resolvedById,
+        t.createdAt,
+        t.resolvedAt,
+      ],
     )
   }
 
@@ -221,12 +239,10 @@ export class Repos {
   }
 
   async updateComment(c: Comment): Promise<void> {
-    await this.db.query('update comments set body = $2, deleted = $3, edited_at = $4 where id = $1', [
-      c.id,
-      c.body,
-      c.deleted,
-      c.editedAt,
-    ])
+    await this.db.query(
+      'update comments set body = $2, deleted = $3, edited_at = $4 where id = $1',
+      [c.id, c.body, c.deleted, c.editedAt],
+    )
   }
 
   // ---- documents ----
@@ -251,8 +267,23 @@ export class Repos {
       `insert into documents (id, title, kind, project, grp, parent, status, owner_id, created_at, updated_at,
          publish, pr_repo, pr_number, pr_branch, base_hash)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15)`,
-      [d.id, d.title, d.kind, d.project, d.group, d.parent, d.status, d.ownerId, d.createdAt, d.updatedAt,
-        JSON.stringify(d.publish), d.prRepo, d.prNumber, d.prBranch, d.baseHash],
+      [
+        d.id,
+        d.title,
+        d.kind,
+        d.project,
+        d.group,
+        d.parent,
+        d.status,
+        d.ownerId,
+        d.createdAt,
+        d.updatedAt,
+        JSON.stringify(d.publish),
+        d.prRepo,
+        d.prNumber,
+        d.prBranch,
+        d.baseHash,
+      ],
     )
   }
 
@@ -261,8 +292,21 @@ export class Repos {
       `update documents set title = $2, project = $3, grp = $4, parent = $5, status = $6, owner_id = $7,
          updated_at = $8, publish = $9::jsonb, pr_repo = $10, pr_number = $11, pr_branch = $12, base_hash = $13
        where id = $1`,
-      [d.id, d.title, d.project, d.group, d.parent, d.status, d.ownerId, d.updatedAt, JSON.stringify(d.publish),
-        d.prRepo, d.prNumber, d.prBranch, d.baseHash],
+      [
+        d.id,
+        d.title,
+        d.project,
+        d.group,
+        d.parent,
+        d.status,
+        d.ownerId,
+        d.updatedAt,
+        JSON.stringify(d.publish),
+        d.prRepo,
+        d.prNumber,
+        d.prBranch,
+        d.baseHash,
+      ],
     )
   }
 
@@ -274,7 +318,14 @@ export class Repos {
     await this.db.query(
       `update documents set publish = $2::jsonb, pr_repo = $3, pr_number = $4, pr_branch = $5, base_hash = $6
        where id = $1`,
-      [id, JSON.stringify(fields.publish), fields.prRepo, fields.prNumber, fields.prBranch, fields.baseHash],
+      [
+        id,
+        JSON.stringify(fields.publish),
+        fields.prRepo,
+        fields.prNumber,
+        fields.prBranch,
+        fields.baseHash,
+      ],
     )
   }
 
@@ -306,7 +357,9 @@ export class Repos {
   // ---- comment events ----
 
   async commentEvent(id: string): Promise<CommentEvent | null> {
-    const { rows } = await this.db.query<EventRow>('select * from comment_events where id = $1', [id])
+    const { rows } = await this.db.query<EventRow>('select * from comment_events where id = $1', [
+      id,
+    ])
     return rows[0] ? toEvent(rows[0]) : null
   }
 

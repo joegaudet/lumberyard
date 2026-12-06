@@ -35,7 +35,12 @@ export class GitHub {
     this.#api = options.api ?? 'https://api.github.com'
   }
 
-  async #call(method: string, route: string, body?: object, accept = 'application/vnd.github+json'): Promise<Response> {
+  async #call(
+    method: string,
+    route: string,
+    body?: object,
+    accept = 'application/vnd.github+json',
+  ): Promise<Response> {
     const response = await this.#fetch(`${this.#api}${route}`, {
       method,
       headers: {
@@ -54,16 +59,22 @@ export class GitHub {
     const response = await this.#call(method, route, body)
     const data: unknown = await response.json().catch(() => null)
     if (!response.ok) {
-      const message = typeof data === 'object' && data !== null && 'message' in data ? String(data.message) : ''
-      throw new GitHubError(response.status, `GitHub ${method} ${route.split('?')[0]}: ${response.status} ${message}`.trim())
+      const message =
+        typeof data === 'object' && data !== null && 'message' in data ? String(data.message) : ''
+      throw new GitHubError(
+        response.status,
+        `GitHub ${method} ${route.split('?')[0]}: ${response.status} ${message}`.trim(),
+      )
     }
-    if (typeof data !== 'object' || data === null) throw new GitHubError(502, `GitHub ${method} ${route}: no JSON`)
+    if (typeof data !== 'object' || data === null)
+      throw new GitHubError(502, `GitHub ${method} ${route}: no JSON`)
     return data as Record<string, unknown>
   }
 
   async defaultBranch(repo: string): Promise<string> {
     const data = await this.#json('GET', `/repos/${repo}`)
-    if (typeof data['default_branch'] !== 'string') throw new GitHubError(502, `GitHub gave no default branch of ${repo}`)
+    if (typeof data['default_branch'] !== 'string')
+      throw new GitHubError(502, `GitHub gave no default branch of ${repo}`)
     return data['default_branch']
   }
 
@@ -71,7 +82,8 @@ export class GitHub {
     const data = await this.#json('GET', `/repos/${repo}/git/ref/heads/${path(branch)}`)
     const object = data['object']
     const sha = typeof object === 'object' && object !== null && 'sha' in object ? object.sha : null
-    if (typeof sha !== 'string') throw new GitHubError(502, `GitHub gave no sha of ${repo}@${branch}`)
+    if (typeof sha !== 'string')
+      throw new GitHubError(502, `GitHub gave no sha of ${repo}@${branch}`)
     return sha
   }
 
@@ -84,14 +96,21 @@ export class GitHub {
     const route = `/repos/${repo}/contents/${path(file)}?ref=${encodeURIComponent(ref)}`
     const response = await this.#call('GET', route, undefined, 'application/vnd.github.raw+json')
     if (response.status === 404) return null
-    if (!response.ok) throw new GitHubError(response.status, `GitHub GET ${file}@${ref}: ${response.status}`)
+    if (!response.ok)
+      throw new GitHubError(response.status, `GitHub GET ${file}@${ref}: ${response.status}`)
     return new Uint8Array(await response.arrayBuffer())
   }
 
   /** Writes a file on a branch. `old` is the file there now, or null for a new file. */
   async putFile(
     repo: string,
-    options: { path: string; branch: string; message: string; content: Uint8Array; old: Uint8Array | null },
+    options: {
+      path: string
+      branch: string
+      message: string
+      content: Uint8Array
+      old: Uint8Array | null
+    },
   ): Promise<void> {
     await this.#json('PUT', `/repos/${repo}/contents/${path(options.path)}`, {
       message: options.message,
@@ -101,7 +120,10 @@ export class GitHub {
     })
   }
 
-  async createPull(repo: string, options: { title: string; head: string; base: string; body: string }): Promise<PullState> {
+  async createPull(
+    repo: string,
+    options: { title: string; head: string; base: string; body: string },
+  ): Promise<PullState> {
     return pullState(await this.#json('POST', `/repos/${repo}/pulls`, options))
   }
 
@@ -112,7 +134,11 @@ export class GitHub {
 
 function pullState(data: Record<string, unknown>): PullState {
   const { number, html_url: url, state, merged } = data
-  if (typeof number !== 'number' || typeof url !== 'string' || (state !== 'open' && state !== 'closed'))
+  if (
+    typeof number !== 'number' ||
+    typeof url !== 'string' ||
+    (state !== 'open' && state !== 'closed')
+  )
     throw new GitHubError(502, 'GitHub gave no pull request')
   return { number, url, state, merged: merged === true }
 }

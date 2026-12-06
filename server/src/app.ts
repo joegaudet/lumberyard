@@ -74,14 +74,22 @@ const PREFIXES = ['/api/', '/auth/', '/dovetail/']
 const FILES = '/api/files/'
 
 /** The JSON:API answer of an error. */
-const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 500 | 502 | 503, title: string, detail?: string) =>
-  c.json({ errors: [apiError(status, title, detail)] }, status, { 'content-type': JSON_API })
+const fail = (
+  c: Context,
+  status: 400 | 401 | 403 | 404 | 409 | 500 | 502 | 503,
+  title: string,
+  detail?: string,
+) => c.json({ errors: [apiError(status, title, detail)] }, status, { 'content-type': JSON_API })
 
 export async function createKb(options: KbOptions): Promise<Kb> {
   const { config, db } = options
   const log = options.log ?? (message => console.log(message))
   const onError = options.onError ?? (error => console.error(error))
-  const index = new IndexSource({ location: config.index, pagesRoot: config.pagesRoot, fetch: options.fetch })
+  const index = new IndexSource({
+    location: config.index,
+    pagesRoot: config.pagesRoot,
+    fetch: options.fetch,
+  })
   await index.load()
   let people: People = await loadPeople(config.people)
   let flagSet: FlagSet = await loadFlagSet(config.flags)
@@ -99,7 +107,9 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       access,
       index,
       people: () => people,
-      github: config.githubToken ? new GitHub({ token: config.githubToken, fetch: options.fetch, api: options.githubApi }) : null,
+      github: config.githubToken
+        ? new GitHub({ token: config.githubToken, fetch: options.fetch, api: options.githubApi })
+        : null,
       workbenchRepo: config.workbenchRepo,
       workbenchDir: config.workbenchDir,
     },
@@ -108,16 +118,28 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   const home = await hub.configured()
 
   /** The tenants of a user, with the role in each, for `/api/me`. */
-  async function tenantsOf(user: KbUser): Promise<{ org: string; name: string; role: string | null; kind: string }[]> {
+  async function tenantsOf(
+    user: KbUser,
+  ): Promise<{ org: string; name: string; role: string | null; kind: string }[]> {
     const configured = access.grant(user)
-    const list = [{ org: config.tenant, name: home.index.index.name, role: configured.role as string | null, kind: 'configured' }]
+    const list = [
+      {
+        org: config.tenant,
+        name: home.index.index.name,
+        role: configured.role as string | null,
+        kind: 'configured',
+      },
+    ]
     for (const m of await store.memberships(user.id)) {
       if (m.tenant.kind === 'configured') continue
       list.push({ org: m.tenant.slug, name: m.tenant.account, role: m.role, kind: 'installed' })
     }
     return list
   }
-  const meta = async (user: KbUser) => ({ editor: access.isEditor(user), tenants: await tenantsOf(user) })
+  const meta = async (user: KbUser) => ({
+    editor: access.isEditor(user),
+    tenants: await tenantsOf(user),
+  })
 
   const auth = new Auth({
     signer: new Signer(config.secret),
@@ -138,7 +160,16 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       if (!user) return false
       const given = state['user']
       if (!isObject(given)) return state
-      return { ...state, user: { ...given, id: user.id, name: user.name, login: user.login, avatarUrl: user.avatarUrl } }
+      return {
+        ...state,
+        user: {
+          ...given,
+          id: user.id,
+          name: user.name,
+          login: user.login,
+          avatarUrl: user.avatarUrl,
+        },
+      }
     },
     handleWrite: write => hub.handleWrite(write),
     docs: hub.docs(),
@@ -147,7 +178,13 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     // Only a note has a doc: `body` in `<org>/doc:<uuid>`. An update must be a Yjs update.
     validateUpdate: (update, context) => {
       const split = splitRoom(context.room)
-      if (!split || !split.inner.startsWith('doc:') || !isUuid(split.inner.slice(4)) || context.doc !== 'body') return false
+      if (
+        !split ||
+        !split.inner.startsWith('doc:') ||
+        !isUuid(split.inner.slice(4)) ||
+        context.doc !== 'body'
+      )
+        return false
       try {
         Y.decodeUpdate(update)
         return true
@@ -185,7 +222,9 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   app.get('/api/me', async c => {
     const user = await auth.user(c)
     if (!user) return fail(c, 401, 'Sign in first')
-    return c.json({ data: userResource(user), meta: await meta(user) }, 200, { 'content-type': JSON_API })
+    return c.json({ data: userResource(user), meta: await meta(user) }, 200, {
+      'content-type': JSON_API,
+    })
   })
 
   app.get('/api/token', async c => {
@@ -196,8 +235,14 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   })
 
   // The routes of one tenant, at /api/orgs/<org>/ and, for the configured tenant, at /api/.
-  app.route('/api/orgs/:org', tenantApi(async c => (await hub.get(c.req.param('org') ?? '')) ?? null))
-  app.route('/api', tenantApi(async () => hub.get(config.tenant)))
+  app.route(
+    '/api/orgs/:org',
+    tenantApi(async c => (await hub.get(c.req.param('org') ?? '')) ?? null),
+  )
+  app.route(
+    '/api',
+    tenantApi(async () => hub.get(config.tenant)),
+  )
 
   app.all('/api/*', c => fail(c, 404, 'Not found'))
   app.route('/auth', auth.routes())
@@ -226,7 +271,9 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     }
 
     /** The tenant and the user of a request, or the answer: 404 for no tenant (or a hidden one). */
-    async function who(c: Context): Promise<{ t: TenantContext; user: KbUser | null; grant: Grant } | Response> {
+    async function who(
+      c: Context,
+    ): Promise<{ t: TenantContext; user: KbUser | null; grant: Grant } | Response> {
       const t = await tenantOf(c)
       if (!t) return fail(c, 404, 'Not found')
       const user = await auth.user(c)
@@ -282,7 +329,13 @@ export async function createKb(options: KbOptions): Promise<Kb> {
         if (c.req.header('if-none-match') === etag) return c.body(null, 304, headers)
         return c.body(html, 200, { ...headers, 'content-type': 'text/html; charset=utf-8' })
       } catch (error) {
-        if (error instanceof PageError) return fail(c, error.status, error.status === 404 ? 'Not found' : 'Bad gateway', error.message)
+        if (error instanceof PageError)
+          return fail(
+            c,
+            error.status,
+            error.status === 404 ? 'Not found' : 'Bad gateway',
+            error.message,
+          )
         throw error
       }
     })
@@ -323,14 +376,18 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       const comments = await repos.commentsOf(threads.map(t => t.id))
       // A thread with no comment is not shown (CONTRACT.md, "comment-thread").
       const shown = threads.filter(t => comments.some(cm => cm.threadId === t.id))
-      return c.json(await threadsDocument(repos, shown, comments), 200, { 'content-type': JSON_API })
+      return c.json(await threadsDocument(repos, shown, comments), 200, {
+        'content-type': JSON_API,
+      })
     })
 
     api.get('/documents', async c => {
       const found = await reader(c)
       if (found instanceof Response) return found
       const { repos } = found.t
-      return c.json(await notesDocument(repos, await repos.documents()), 200, { 'content-type': JSON_API })
+      return c.json(await notesDocument(repos, await repos.documents()), 200, {
+        'content-type': JSON_API,
+      })
     })
 
     api.get('/documents/:id', async c => {
@@ -352,14 +409,16 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       if (!t) return fail(c, 404, 'Not found')
       const user = await auth.user(c)
       if (!user) return fail(c, 401, 'Sign in first')
-      if (!isEditor(user, await t.grant(user))) return fail(c, 403, 'Forbidden', 'Only an editor can publish.')
+      if (!isEditor(user, await t.grant(user)))
+        return fail(c, 403, 'Forbidden', 'Only an editor can publish.')
       const id = c.req.param('id')
       if (!isUuid(id)) return fail(c, 404, 'Not found')
       try {
         const note = await t.publisher.start(id, user)
         return c.json(await noteDocument(t.repos, note), 202, { 'content-type': JSON_API })
       } catch (error) {
-        if (error instanceof PublishError) return fail(c, error.status, 'Cannot publish', error.message)
+        if (error instanceof PublishError)
+          return fail(c, error.status, 'Cannot publish', error.message)
         throw error
       }
     })
@@ -405,11 +464,19 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     listen(port = config.port, host = config.host) {
       wss = new WebSocketServer({ noServer: true, maxPayload: server.limits.maxMessageBytes })
       return new Promise<Listening>((done, failed) => {
-        http = serve({ fetch: app.fetch, port, hostname: host, websocket: { server: wss as WebSocketServer } }, info => {
-          const address = info as AddressInfo
-          const shown = host === '0.0.0.0' || host === '::' ? 'localhost' : host.includes(':') ? `[${host}]` : host
-          done({ port: address.port, url: `http://${shown}:${address.port}` })
-        })
+        http = serve(
+          { fetch: app.fetch, port, hostname: host, websocket: { server: wss as WebSocketServer } },
+          info => {
+            const address = info as AddressInfo
+            const shown =
+              host === '0.0.0.0' || host === '::'
+                ? 'localhost'
+                : host.includes(':')
+                  ? `[${host}]`
+                  : host
+            done({ port: address.port, url: `http://${shown}:${address.port}` })
+          },
+        )
         http.once('error', failed)
       })
     },

@@ -5,3 +5,14 @@ pnpm-lock.yaml
 # workflow that it writes from release-kit.json (node scripts/release-kit/release-kit.mjs).
 scripts/release-kit/
 .github/workflows/release.yml
+# skillsaw writes the pages; the HTML is the source and its CLI formats it.
+docs/
+.skillsaw/
+# The builds of the app, and the data of a dev run of the server.
+app/dist/
+app/dist-test/
+app/dist-jig/
+app/tmp/
+server/data/
+# The test fixtures: the tests check their bytes and hashes.
+server/test/fixtures/

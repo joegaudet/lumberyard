@@ -15,7 +15,10 @@ const SCRIPT = fileURLToPath(new URL('../src/token.ts', import.meta.url))
 describe('API tokens', () => {
   it('parse KB_API_TOKENS: name and sha256, with commas between them', () => {
     const tokens = parseApiTokens(` ci:${sha('a')} , review-bot.2:${sha('b').toUpperCase()},`)
-    assert.deepEqual(tokens.map(t => t.name), ['ci', 'review-bot.2'])
+    assert.deepEqual(
+      tokens.map(t => t.name),
+      ['ci', 'review-bot.2'],
+    )
     assert.equal(tokens[1]?.digest.toString('hex'), sha('b'))
     assert.deepEqual(parseApiTokens(undefined), [])
     assert.deepEqual(parseApiTokens(''), [])
@@ -56,9 +59,16 @@ describe('API tokens', () => {
 
   it('are in the config', () => {
     const made = makeApiToken('ci')
-    const config = readConfig({ KB_INDEX: 'i', KB_SECRET: 'x'.repeat(32), KB_API_TOKENS: made.entry })
+    const config = readConfig({
+      KB_INDEX: 'i',
+      KB_SECRET: 'x'.repeat(32),
+      KB_API_TOKENS: made.entry,
+    })
     assert.equal(checkApiToken(config.apiTokens, made.token), 'ci')
-    assert.throws(() => readConfig({ KB_INDEX: 'i', KB_SECRET: 'x'.repeat(32), KB_API_TOKENS: 'ci:1' }), /KB_API_TOKENS/)
+    assert.throws(
+      () => readConfig({ KB_INDEX: 'i', KB_SECRET: 'x'.repeat(32), KB_API_TOKENS: 'ci:1' }),
+      /KB_API_TOKENS/,
+    )
   })
 
   it('come from npm run token', async () => {

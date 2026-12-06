@@ -75,7 +75,9 @@ export class OpenCommentsHarness extends ComponentHarness {
 
   /** The thread id of each row, in the order of the grid. */
   async threadIds(): Promise<(string | null)[]> {
-    return this.elementBy(testId('comments-open')).map(link => link.attribute('data-test-comments-open'))
+    return this.elementBy(testId('comments-open')).map(link =>
+      link.attribute('data-test-comments-open'),
+    )
   }
 
   /** Opens the page of the thread of the row at `index`, with the link of the row. */

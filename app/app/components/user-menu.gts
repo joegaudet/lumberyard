@@ -20,22 +20,22 @@ export default class UserMenu extends Component {
   signOut = () => void this.session.signOut()
 
   <template>
-    <DropdownMenu @name="user" as |m|>
+    <DropdownMenu @name='user' as |m|>
       <Button
-        @variant="ghost"
-        @size="icon"
-        aria-label="Account of {{this.session.user.name}}"
+        @variant='ghost'
+        @size='icon'
+        aria-label='Account of {{this.session.user.name}}'
         data-test-user-menu
         {{m.trigger}}
       >
-        <Avatar @size="sm" @src={{this.session.user.avatarUrl}} as |a|>
-          <a.Image alt="" />
+        <Avatar @size='sm' @src={{this.session.user.avatarUrl}} as |a|>
+          <a.Image alt='' />
           <a.Fallback>{{this.initials}}</a.Fallback>
         </Avatar>
       </Button>
       <m.Content>
         <m.Label data-test-user-name>{{this.session.user.name}}
-          <span class="kb-muted">@{{this.session.user.login}}</span></m.Label>
+          <span class='kb-muted'>@{{this.session.user.login}}</span></m.Label>
         <m.Separator />
         <m.Item @onSelect={{this.signOut}} data-test-sign-out>Sign out</m.Item>
       </m.Content>

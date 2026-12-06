@@ -43,7 +43,11 @@ export class SqlDocPersistence implements DocPersistence {
     const bytes = Number(rows[0]?.bytes ?? 0)
     if (bytes + update.length > this.maxDocBytes)
       throw new TooLargeError(`The document is larger than ${this.maxDocBytes} bytes.`)
-    await this.#db.query('insert into doc_updates (room, doc, data) values ($1, $2, $3)', [room, doc, update])
+    await this.#db.query('insert into doc_updates (room, doc, data) values ($1, $2, $3)', [
+      room,
+      doc,
+      update,
+    ])
     if (this.#merge && (rows[0]?.n ?? 0) + 1 > this.#compactAfter) await this.compact(room, doc)
   }
 
@@ -68,8 +72,16 @@ export class SqlDocPersistence implements DocPersistence {
       const last = rows[rows.length - 1]?.seq
       const merged = merge(rows.map(r => r.data))
       // A CRDT update does not depend on the order, so an update that comes in now can stay after.
-      await tx.query('delete from doc_updates where room = $1 and doc = $2 and seq <= $3', [room, doc, last])
-      await tx.query('insert into doc_updates (room, doc, data) values ($1, $2, $3)', [room, doc, merged])
+      await tx.query('delete from doc_updates where room = $1 and doc = $2 and seq <= $3', [
+        room,
+        doc,
+        last,
+      ])
+      await tx.query('insert into doc_updates (room, doc, data) values ($1, $2, $3)', [
+        room,
+        doc,
+        merged,
+      ])
     })
   }
 }
@@ -94,7 +106,14 @@ export class SqlNotificationStore implements NotificationStore {
     const tenant = (notification.attributes as { tenant?: unknown }).tenant
     await this.#db.query(
       'insert into notifications (user_id, id, resource, read_at, archived_at, tenant_id) values ($1, $2, $3::jsonb, $4, $5, $6)',
-      [userId, notification.id, JSON.stringify(notification), readAt ?? null, archivedAt ?? null, typeof tenant === 'string' ? tenant : null],
+      [
+        userId,
+        notification.id,
+        JSON.stringify(notification),
+        readAt ?? null,
+        archivedAt ?? null,
+        typeof tenant === 'string' ? tenant : null,
+      ],
     )
   }
 
@@ -130,7 +149,11 @@ export class SqlNotificationStore implements NotificationStore {
     return { data, next: rows.length > limit ? (data.at(-1)?.id ?? null) : null }
   }
 
-  async update(userId: string, id: string, changes: NotificationChanges): Promise<NotificationResource | null> {
+  async update(
+    userId: string,
+    id: string,
+    changes: NotificationChanges,
+  ): Promise<NotificationResource | null> {
     return this.#db.transaction(async tx => {
       const { rows } = await tx.query<{ resource: NotificationResource }>(
         'select resource from notifications where user_id = $1 and id = $2 for update',
@@ -144,7 +167,13 @@ export class SqlNotificationStore implements NotificationStore {
       }
       await tx.query(
         'update notifications set resource = $3::jsonb, read_at = $4, archived_at = $5 where user_id = $1 and id = $2',
-        [userId, id, JSON.stringify(found), found.attributes.readAt ?? null, found.attributes.archivedAt ?? null],
+        [
+          userId,
+          id,
+          JSON.stringify(found),
+          found.attributes.readAt ?? null,
+          found.attributes.archivedAt ?? null,
+        ],
       )
       return found
     })

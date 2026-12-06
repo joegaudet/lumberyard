@@ -6,7 +6,9 @@ import { host } from './host.ts'
 export class PageTreeHarness extends ComponentHarness {
   /** The names of the projects, with their page counts. */
   async projects(): Promise<string[]> {
-    return (await this.elementBy(testId('tree-project-name')).texts()).map(t => t.replace(/\s+/g, ' ').trim())
+    return (await this.elementBy(testId('tree-project-name')).texts()).map(t =>
+      t.replace(/\s+/g, ' ').trim(),
+    )
   }
 
   /** The titles of the groups. */

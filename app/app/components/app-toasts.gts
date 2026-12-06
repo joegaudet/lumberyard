@@ -12,7 +12,7 @@ export default class AppToasts extends Component {
   @service declare dovetail: DovetailService
 
   <template>
-    <Toaster @position="bottom-right" />
+    <Toaster @position='bottom-right' />
     {{#if this.session.inbox}}
       <ToastBridge @inbox={{this.session.inbox}} @client={{this.dovetail.sync}} />
     {{/if}}

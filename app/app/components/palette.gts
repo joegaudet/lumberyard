@@ -121,19 +121,19 @@ export default class Palette extends Component {
 
   <template>
     <Button
-      @variant="ghost"
-      @size="sm"
-      class="kb-palette-button"
-      aria-label="Search and commands"
+      @variant='ghost'
+      @size='sm'
+      class='kb-palette-button'
+      aria-label='Search and commands'
       data-test-palette-open
-      {{on "click" this.open}}
+      {{on 'click' this.open}}
     >
-      <span class="wide-only">Search</span>
+      <span class='wide-only'>Search</span>
       <Kbd>⌘K</Kbd>
     </Button>
     <CommandPalette
       @palette={{this.palette}}
-      @placeholder="Search pages, or type a command"
+      @placeholder='Search pages, or type a command'
       data-test-palette
     />
   </template>

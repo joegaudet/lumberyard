@@ -186,22 +186,22 @@ export default class PageFrame extends Component<PageFrameSignature> {
 
   <template>
     <div
-      class="kb-frame-box"
+      class='kb-frame-box'
       data-test-page-frame-box
-      data-ready={{if this.ready "true" "false"}}
-      data-loaded={{if this.loaded "true" "false"}}
+      data-ready={{if this.ready 'true' 'false'}}
+      data-loaded={{if this.loaded 'true' 'false'}}
       ...attributes
     >
       {{#if this.notice}}
-        <Alert @variant="destructive" class="kb-frame-notice" data-test-frame-notice as |a|>
+        <Alert @variant='destructive' class='kb-frame-notice' data-test-frame-notice as |a|>
           <a.Description>{{this.notice}}</a.Description>
         </Alert>
       {{/if}}
       <iframe
-        class="kb-frame"
+        class='kb-frame'
         title={{@page.title}}
         src={{this.src}}
-        allow="clipboard-write"
+        allow='clipboard-write'
         data-test-page-frame
         {{this.frame}}
         {{this.goTo @section}}

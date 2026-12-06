@@ -19,15 +19,24 @@ const sha256 = (text: string) => createHash('sha256').update(text).digest()
 /** The tokens of `KB_API_TOKENS`. The messages never show a value, in case it is a token. */
 export function parseApiTokens(value: string | undefined): ApiToken[] {
   const tokens: ApiToken[] = []
-  const entries = (value ?? '').split(',').map(entry => entry.trim()).filter(Boolean)
+  const entries = (value ?? '')
+    .split(',')
+    .map(entry => entry.trim())
+    .filter(Boolean)
   for (const [i, entry] of entries.entries()) {
     const at = entry.indexOf(':')
-    if (at === -1) throw new Error(`KB_API_TOKENS: entry ${i + 1} is not <name>:<sha256 hex of the token>.`)
+    if (at === -1)
+      throw new Error(`KB_API_TOKENS: entry ${i + 1} is not <name>:<sha256 hex of the token>.`)
     const name = entry.slice(0, at)
     const hex = entry.slice(at + 1)
-    if (!NAME.test(name)) throw new Error(`KB_API_TOKENS: entry ${i + 1} has a bad name. ${NAME_RULE}`)
-    if (!HEX.test(hex)) throw new Error(`KB_API_TOKENS: entry ${i + 1} needs the sha256 of the token: 64 hex characters.`)
-    if (tokens.some(t => t.name === name)) throw new Error(`KB_API_TOKENS: the name ${name} is there twice.`)
+    if (!NAME.test(name))
+      throw new Error(`KB_API_TOKENS: entry ${i + 1} has a bad name. ${NAME_RULE}`)
+    if (!HEX.test(hex))
+      throw new Error(
+        `KB_API_TOKENS: entry ${i + 1} needs the sha256 of the token: 64 hex characters.`,
+      )
+    if (tokens.some(t => t.name === name))
+      throw new Error(`KB_API_TOKENS: the name ${name} is there twice.`)
     tokens.push({ name, digest: Buffer.from(hex, 'hex') })
   }
   return tokens

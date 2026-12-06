@@ -43,7 +43,10 @@ async function comment(threadId: string, by = ANA, body = 'A comment.') {
 
 describe('every write', () => {
   it('needs a user', async () => {
-    assert.equal(rejected(await w.write(null, room, threadOp(randomUUID(), newThread()))).status, 403)
+    assert.equal(
+      rejected(await w.write(null, room, threadOp(randomUUID(), newThread()))).status,
+      403,
+    )
   })
 
   it('needs a UUID v4 id in lower case', async () => {
@@ -74,7 +77,11 @@ describe('comment-thread', () => {
       room,
       threadOp(
         id,
-        { ...newThread(), createdAt: '1999-01-01T00:00:00.000Z', resolvedAt: '1999-01-01T00:00:00.000Z' },
+        {
+          ...newThread(),
+          createdAt: '1999-01-01T00:00:00.000Z',
+          resolvedAt: '1999-01-01T00:00:00.000Z',
+        },
         { author: { data: { type: 'user', id: BO.id } } },
       ),
     )
@@ -90,9 +97,16 @@ describe('comment-thread', () => {
     assert.deepEqual(data.attributes?.['anchor'], newThread().anchor)
     assert.ok(result.ok)
     assert.deepEqual(result.document?.included, [
-      { type: 'user', id: ANA.id, attributes: { login: 'ana', name: 'Ana Lima', avatarUrl: 'https://avatars.example/ana' } },
+      {
+        type: 'user',
+        id: ANA.id,
+        attributes: { login: 'ana', name: 'Ana Lima', avatarUrl: 'https://avatars.example/ana' },
+      },
     ])
-    assert.deepEqual(w.feed.published.map(p => p.room), ['kb'])
+    assert.deepEqual(
+      w.feed.published.map(p => p.room),
+      ['kb'],
+    )
     assert.deepEqual(w.feed.published[0]?.document, result.document)
   })
 
@@ -104,13 +118,20 @@ describe('comment-thread', () => {
   })
 
   it('must be on a page of the index', async () => {
-    const result = await w.write(ANA, 'page:millwork/prd/gone', threadOp(randomUUID(), { ...newThread(), page: 'millwork/prd/gone' }))
+    const result = await w.write(
+      ANA,
+      'page:millwork/prd/gone',
+      threadOp(randomUUID(), { ...newThread(), page: 'millwork/prd/gone' }),
+    )
     assert.equal(rejected(result).pointer, '/data/attributes/page')
   })
 
   it('goes only to a page: room', async () => {
     for (const other of ['kb', `doc:${randomUUID()}`]) {
-      assert.equal(rejected(await w.write(ANA, other, threadOp(randomUUID(), newThread()))).pointer, '/data/type')
+      assert.equal(
+        rejected(await w.write(ANA, other, threadOp(randomUUID(), newThread()))).pointer,
+        '/data/type',
+      )
     }
   })
 
@@ -127,20 +148,41 @@ describe('comment-thread', () => {
       [{ ...good, pageHash: null }, '/data/attributes/anchor/pageHash'],
     ]
     for (const [anchor, pointer] of cases) {
-      const result = await w.write(ANA, room, threadOp(randomUUID(), { page: PRD, anchor: anchor as never }))
+      const result = await w.write(
+        ANA,
+        room,
+        threadOp(randomUUID(), { page: PRD, anchor: anchor as never }),
+      )
       assert.equal(rejected(result).pointer, pointer, JSON.stringify(anchor))
     }
-    const longest = await w.write(ANA, room, threadOp(randomUUID(), {
-      page: PRD,
-      anchor: { ...good, exact: 'x'.repeat(1000), prefix: 'p'.repeat(32), suffix: 's'.repeat(32) },
-    }))
+    const longest = await w.write(
+      ANA,
+      room,
+      threadOp(randomUUID(), {
+        page: PRD,
+        anchor: {
+          ...good,
+          exact: 'x'.repeat(1000),
+          prefix: 'p'.repeat(32),
+          suffix: 's'.repeat(32),
+        },
+      }),
+    )
     assert.ok(longest.ok)
-    const whole = await w.write(ANA, room, threadOp(randomUUID(), { page: PRD, anchor: { ...good, section: null } }))
+    const whole = await w.write(
+      ANA,
+      room,
+      threadOp(randomUUID(), { page: PRD, anchor: { ...good, section: null } }),
+    )
     assert.ok(whole.ok)
   })
 
   it('starts open', async () => {
-    const result = await w.write(ANA, room, threadOp(randomUUID(), { ...newThread(), state: 'resolved' }))
+    const result = await w.write(
+      ANA,
+      room,
+      threadOp(randomUUID(), { ...newThread(), state: 'resolved' }),
+    )
     assert.equal(rejected(result).pointer, '/data/attributes/state')
   })
 
@@ -148,7 +190,11 @@ describe('comment-thread', () => {
     const id = await thread()
     const page = await w.write(ANA, room, threadOp(id, { page: ADR }))
     assert.equal(rejected(page).pointer, '/data/attributes/page')
-    const anchor = await w.write(ANA, room, threadOp(id, { anchor: { ...newThread().anchor, exact: 'other' } }))
+    const anchor = await w.write(
+      ANA,
+      room,
+      threadOp(id, { anchor: { ...newThread().anchor, exact: 'other' } }),
+    )
     assert.equal(rejected(anchor).pointer, '/data/attributes/anchor')
     const same = await w.write(ANA, room, threadOp(id, { ...newThread(), state: 'open' }))
     assert.ok(same.ok, 'the same page and anchor are fine')
@@ -158,7 +204,13 @@ describe('comment-thread', () => {
 
   it('can be resolved and reopened by an editor; the server sets resolvedAt and resolvedBy', async () => {
     const id = await thread(ANA)
-    const resolved = okData(await w.write(BO, room, threadOp(id, { state: 'resolved', resolvedAt: '1999-01-01T00:00:00.000Z' })))
+    const resolved = okData(
+      await w.write(
+        BO,
+        room,
+        threadOp(id, { state: 'resolved', resolvedAt: '1999-01-01T00:00:00.000Z' }),
+      ),
+    )
     assert.equal(resolved.attributes?.['state'], 'resolved')
     assert.equal(resolved.attributes?.['resolvedAt'], '2026-12-06T10:00:01.000Z')
     assert.deepEqual(resolved.relationships?.['resolvedBy']?.data, { type: 'user', id: BO.id })
@@ -188,9 +240,21 @@ describe('comment-thread', () => {
   })
 
   it('is outdated at once when the client anchored text that the page does not have now', async () => {
-    const lost = okData(await w.write(ANA, room, threadOp(randomUUID(), newThread(anchorOf('Text of an old version.', 'summary', 'old')))))
+    const lost = okData(
+      await w.write(
+        ANA,
+        room,
+        threadOp(randomUUID(), newThread(anchorOf('Text of an old version.', 'summary', 'old'))),
+      ),
+    )
     assert.equal(lost.attributes?.['state'], 'outdated')
-    const found = okData(await w.write(ANA, room, threadOp(randomUUID(), newThread(anchorOf('The three drift', 'summary', 'old')))))
+    const found = okData(
+      await w.write(
+        ANA,
+        room,
+        threadOp(randomUUID(), newThread(anchorOf('The three drift', 'summary', 'old'))),
+      ),
+    )
     assert.equal(found.attributes?.['state'], 'open')
   })
 
@@ -215,26 +279,63 @@ describe('comment', () => {
   it('saves a new comment: the server sets the author and the times', async () => {
     const threadId = await thread()
     const id = randomUUID()
-    const result = await w.write(BO, room, upsert('comment', id, { body: 'Why six?', createdAt: '1999-01-01T00:00:00.000Z', editedAt: '1999-01-01T00:00:00.000Z', deleted: false }, {
-      thread: { data: { type: 'comment-thread', id: threadId } },
-      author: { data: { type: 'user', id: ANA.id } },
-    }))
+    const result = await w.write(
+      BO,
+      room,
+      upsert(
+        'comment',
+        id,
+        {
+          body: 'Why six?',
+          createdAt: '1999-01-01T00:00:00.000Z',
+          editedAt: '1999-01-01T00:00:00.000Z',
+          deleted: false,
+        },
+        {
+          thread: { data: { type: 'comment-thread', id: threadId } },
+          author: { data: { type: 'user', id: ANA.id } },
+        },
+      ),
+    )
     const data = okData(result)
-    assert.deepEqual(data.attributes, { body: 'Why six?', createdAt: '2026-12-06T10:00:01.000Z', editedAt: null, deleted: false })
+    assert.deepEqual(data.attributes, {
+      body: 'Why six?',
+      createdAt: '2026-12-06T10:00:01.000Z',
+      editedAt: null,
+      deleted: false,
+    })
     assert.deepEqual(data.relationships?.['author']?.data, { type: 'user', id: BO.id })
     assert.deepEqual(data.relationships?.['thread']?.data, { type: 'comment-thread', id: threadId })
     assert.ok(result.ok)
-    assert.deepEqual(result.document?.included?.map(r => r.id), [BO.id])
+    assert.deepEqual(
+      result.document?.included?.map(r => r.id),
+      [BO.id],
+    )
   })
 
   it('has a plain text body of 1 to 10000 characters', async () => {
     const threadId = await thread()
     for (const body of ['', '   \n ', 'x'.repeat(10_001), 42]) {
-      const result = await w.write(ANA, room, commentOp(randomUUID(), threadId, { body: body as never }))
-      assert.equal(rejected(result).pointer, '/data/attributes/body', JSON.stringify(body).slice(0, 20))
+      const result = await w.write(
+        ANA,
+        room,
+        commentOp(randomUUID(), threadId, { body: body as never }),
+      )
+      assert.equal(
+        rejected(result).pointer,
+        '/data/attributes/body',
+        JSON.stringify(body).slice(0, 20),
+      )
     }
-    assert.ok((await w.write(ANA, room, commentOp(randomUUID(), threadId, { body: 'x'.repeat(10_000) }))).ok)
-    assert.ok((await w.write(ANA, room, commentOp(randomUUID(), threadId, { body: '😀'.repeat(10_000) }))).ok, 'counts characters, not UTF-16 units')
+    assert.ok(
+      (await w.write(ANA, room, commentOp(randomUUID(), threadId, { body: 'x'.repeat(10_000) })))
+        .ok,
+    )
+    assert.ok(
+      (await w.write(ANA, room, commentOp(randomUUID(), threadId, { body: '😀'.repeat(10_000) })))
+        .ok,
+      'counts characters, not UTF-16 units',
+    )
   })
 
   it('needs a thread of the page of the room', async () => {
@@ -243,7 +344,13 @@ describe('comment', () => {
     const unknown = await w.write(ANA, room, commentOp(randomUUID(), randomUUID(), { body: 'x' }))
     assert.equal(rejected(unknown).pointer, '/data/relationships/thread')
     const adrThread = randomUUID()
-    okData(await w.write(ANA, `page:${ADR}`, threadOp(adrThread, { page: ADR, anchor: anchorOf('Chosen', 'decision', 'x') })))
+    okData(
+      await w.write(
+        ANA,
+        `page:${ADR}`,
+        threadOp(adrThread, { page: ADR, anchor: anchorOf('Chosen', 'decision', 'x') }),
+      ),
+    )
     const elsewhere = await w.write(ANA, room, commentOp(randomUUID(), adrThread, { body: 'x' }))
     assert.equal(rejected(elsewhere).pointer, '/data/relationships/thread')
     const inKb = await w.write(ANA, 'kb', commentOp(randomUUID(), adrThread, { body: 'x' }))
@@ -255,7 +362,9 @@ describe('comment', () => {
     const id = await comment(threadId, ANA, 'First text')
     const other = await w.write(BO, room, commentOp(id, threadId, { body: 'Changed by Bo' }))
     assert.equal(rejected(other).status, 403)
-    const edited = okData(await w.write(ANA, room, commentOp(id, threadId, { body: 'Second text' })))
+    const edited = okData(
+      await w.write(ANA, room, commentOp(id, threadId, { body: 'Second text' })),
+    )
     assert.equal(edited.attributes?.['body'], 'Second text')
     assert.equal(edited.attributes?.['editedAt'], '2026-12-06T10:00:02.000Z')
     assert.equal(edited.attributes?.['createdAt'], '2026-12-06T10:00:01.000Z')
@@ -266,7 +375,13 @@ describe('comment', () => {
   it('does not set editedAt for a write with the same body (a resend), also from another user', async () => {
     const threadId = await thread()
     const id = await comment(threadId, ANA, 'Text')
-    const same = okData(await w.write(BO, room, commentOp(id, threadId, { body: 'Text', createdAt: '1999-01-01T00:00:00.000Z' })))
+    const same = okData(
+      await w.write(
+        BO,
+        room,
+        commentOp(id, threadId, { body: 'Text', createdAt: '1999-01-01T00:00:00.000Z' }),
+      ),
+    )
     assert.equal(same.attributes?.['editedAt'], null)
     assert.equal(same.attributes?.['createdAt'], '2026-12-06T10:00:01.000Z')
   })
@@ -284,13 +399,28 @@ describe('comment', () => {
     const id = await comment(threadId, ANA, 'Delete me')
     const byBo = await w.write(BO, room, commentOp(id, threadId, { deleted: true }))
     assert.equal(rejected(byBo).status, 403)
-    const deleted = okData(await w.write(ANA, room, commentOp(id, threadId, { deleted: true, body: 'Delete me' })))
+    const deleted = okData(
+      await w.write(ANA, room, commentOp(id, threadId, { deleted: true, body: 'Delete me' })),
+    )
     assert.equal(deleted.attributes?.['deleted'], true)
     assert.equal(deleted.attributes?.['body'], '')
-    assert.deepEqual(await w.repos.comment(id), { ...(await w.repos.comment(id)), body: '', deleted: true })
-    assert.ok((await w.write(ANA, room, commentOp(id, threadId, { deleted: true, body: '' }))).ok, 'a resend')
-    assert.equal(rejected(await w.write(ANA, room, commentOp(id, threadId, { deleted: false }))).pointer, '/data/attributes/deleted')
-    assert.equal(rejected(await w.write(ANA, room, commentOp(id, threadId, { body: 'Back' }))).pointer, '/data/attributes/body')
+    assert.deepEqual(await w.repos.comment(id), {
+      ...(await w.repos.comment(id)),
+      body: '',
+      deleted: true,
+    })
+    assert.ok(
+      (await w.write(ANA, room, commentOp(id, threadId, { deleted: true, body: '' }))).ok,
+      'a resend',
+    )
+    assert.equal(
+      rejected(await w.write(ANA, room, commentOp(id, threadId, { deleted: false }))).pointer,
+      '/data/attributes/deleted',
+    )
+    assert.equal(
+      rejected(await w.write(ANA, room, commentOp(id, threadId, { body: 'Back' }))).pointer,
+      '/data/attributes/body',
+    )
   })
 
   it('takes a delete op as a soft delete, by its author only', async () => {
@@ -301,29 +431,57 @@ describe('comment', () => {
     const deleted = okData(await w.write(ANA, room, { op: 'delete', ref }))
     assert.deepEqual([deleted.attributes?.['deleted'], deleted.attributes?.['body']], [true, ''])
     assert.ok((await w.write(ANA, room, { op: 'delete', ref })).ok, 'a resend')
-    assert.equal(rejected(await w.write(ANA, room, { op: 'delete', ref: { type: 'comment', id: randomUUID() } })).status, 404)
-    assert.equal(rejected(await w.write(ANA, `page:${ADR}`, { op: 'delete', ref })).pointer, '/ref/id')
+    assert.equal(
+      rejected(
+        await w.write(ANA, room, { op: 'delete', ref: { type: 'comment', id: randomUUID() } }),
+      ).status,
+      404,
+    )
+    assert.equal(
+      rejected(await w.write(ANA, `page:${ADR}`, { op: 'delete', ref })).pointer,
+      '/ref/id',
+    )
   })
 
   it('starts not deleted', async () => {
     const threadId = await thread()
-    const result = await w.write(ANA, room, commentOp(randomUUID(), threadId, { body: 'x', deleted: true }))
+    const result = await w.write(
+      ANA,
+      room,
+      commentOp(randomUUID(), threadId, { body: 'x', deleted: true }),
+    )
     assert.equal(rejected(result).pointer, '/data/attributes/deleted')
   })
 })
 
 describe('document', () => {
   const docRoom = (id: string) => `doc:${id}`
-  const attrs = { title: 'Release plan', project: 'millwork', group: 'Codegen', parent: PRD, status: 'draft' }
+  const attrs = {
+    title: 'Release plan',
+    project: 'millwork',
+    group: 'Codegen',
+    parent: PRD,
+    status: 'draft',
+  }
 
   it('saves a new note: the owner is its writer, the server sets the times and the publish state', async () => {
     const id = randomUUID()
-    const result = await w.write(ANA, docRoom(id), upsert('document', id, {
-      ...attrs,
-      kind: 'note',
-      createdAt: '1999-01-01T00:00:00.000Z',
-      publish: { state: 'merged', prUrl: 'https://evil.example', key: 'x', hash: 'y', error: null },
-    }))
+    const result = await w.write(
+      ANA,
+      docRoom(id),
+      upsert('document', id, {
+        ...attrs,
+        kind: 'note',
+        createdAt: '1999-01-01T00:00:00.000Z',
+        publish: {
+          state: 'merged',
+          prUrl: 'https://evil.example',
+          key: 'x',
+          hash: 'y',
+          error: null,
+        },
+      }),
+    )
     const data = okData(result)
     assert.deepEqual(data.attributes, {
       ...attrs,
@@ -333,15 +491,30 @@ describe('document', () => {
       publish: { state: 'none', prUrl: null, key: null, hash: null, error: null },
     })
     assert.deepEqual(data.relationships?.['owner']?.data, { type: 'user', id: ANA.id })
-    assert.deepEqual(w.feed.published.map(p => p.room), ['kb'])
+    assert.deepEqual(
+      w.feed.published.map(p => p.room),
+      ['kb'],
+    )
   })
 
   it('can be written in kb, and then goes to its doc: room', async () => {
     const id = randomUUID()
-    okData(await w.write(ANA, 'kb', upsert('document', id, { title: 'From the list', project: 'workbench' })))
-    assert.deepEqual(w.feed.published.map(p => p.room), [`doc:${id}`])
+    okData(
+      await w.write(
+        ANA,
+        'kb',
+        upsert('document', id, { title: 'From the list', project: 'workbench' }),
+      ),
+    )
+    assert.deepEqual(
+      w.feed.published.map(p => p.room),
+      [`doc:${id}`],
+    )
     const note = await w.repos.document(id)
-    assert.deepEqual([note?.status, note?.group, note?.parent, note?.kind], ['draft', '', null, 'note'])
+    assert.deepEqual(
+      [note?.status, note?.group, note?.parent, note?.kind],
+      ['draft', '', null, 'note'],
+    )
   })
 
   it('must be the document of its doc: room, and not go to a page: room', async () => {
@@ -365,11 +538,19 @@ describe('document', () => {
     ]
     for (const [change, pointer] of cases) {
       const id = randomUUID()
-      const result = await w.write(ANA, docRoom(id), upsert('document', id, { ...attrs, ...change } as never))
+      const result = await w.write(
+        ANA,
+        docRoom(id),
+        upsert('document', id, { ...attrs, ...change } as never),
+      )
       assert.equal(rejected(result).pointer, pointer, JSON.stringify(change))
     }
     const id = randomUUID()
-    const owner = await w.write(ANA, docRoom(id), upsert('document', id, attrs, { owner: { data: { type: 'user', id: BO.id } } }))
+    const owner = await w.write(
+      ANA,
+      docRoom(id),
+      upsert('document', id, attrs, { owner: { data: { type: 'user', id: BO.id } } }),
+    )
     assert.equal(rejected(owner).pointer, '/data/relationships/owner')
   })
 
@@ -377,15 +558,30 @@ describe('document', () => {
     const id = randomUUID()
     okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))
     w.feed.clear()
-    const changed = okData(await w.write(BO, docRoom(id), upsert('document', id, { title: '  New title  ', status: 'in-review', createdAt: '1999-01-01T00:00:00.000Z' })))
+    const changed = okData(
+      await w.write(
+        BO,
+        docRoom(id),
+        upsert('document', id, {
+          title: '  New title  ',
+          status: 'in-review',
+          createdAt: '1999-01-01T00:00:00.000Z',
+        }),
+      ),
+    )
     assert.equal(changed.attributes?.['title'], 'New title')
     assert.equal(changed.attributes?.['status'], 'in-review')
     assert.equal(changed.attributes?.['createdAt'], '2026-12-06T10:00:00.000Z')
     assert.equal(changed.attributes?.['updatedAt'], '2026-12-06T10:00:01.000Z')
     assert.deepEqual(changed.relationships?.['owner']?.data, { type: 'user', id: ANA.id })
-    assert.deepEqual(w.feed.published.map(p => p.room), ['kb'])
+    assert.deepEqual(
+      w.feed.published.map(p => p.room),
+      ['kb'],
+    )
     w.feed.clear()
-    const same = okData(await w.write(BO, docRoom(id), upsert('document', id, { title: 'New title' })))
+    const same = okData(
+      await w.write(BO, docRoom(id), upsert('document', id, { title: 'New title' })),
+    )
     assert.equal(same.attributes?.['updatedAt'], '2026-12-06T10:00:01.000Z')
     assert.deepEqual(w.feed.published, [])
   })
@@ -394,9 +590,15 @@ describe('document', () => {
     const id = randomUUID()
     okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))
     const toBo = { owner: { data: { type: 'user', id: BO.id } } }
-    assert.equal(rejected(await w.write(BO, docRoom(id), upsert('document', id, {}, toBo))).status, 403)
+    assert.equal(
+      rejected(await w.write(BO, docRoom(id), upsert('document', id, {}, toBo))).status,
+      403,
+    )
     const unknown = { owner: { data: { type: 'user', id: 'gh:999' } } }
-    assert.equal(rejected(await w.write(ANA, docRoom(id), upsert('document', id, {}, unknown))).pointer, '/data/relationships/owner')
+    assert.equal(
+      rejected(await w.write(ANA, docRoom(id), upsert('document', id, {}, unknown))).pointer,
+      '/data/relationships/owner',
+    )
     const given = okData(await w.write(ANA, docRoom(id), upsert('document', id, {}, toBo)))
     assert.deepEqual(given.relationships?.['owner']?.data, { type: 'user', id: BO.id })
   })
@@ -406,29 +608,61 @@ describe('document', () => {
     okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))
     const stored = await w.repos.document(id)
     assert.ok(stored)
-    await w.repos.updateDocument({ ...stored, publish: { state: 'open', prUrl: 'https://github.com/pr/1', key: 'notes/x', hash: 'h', error: null } })
+    await w.repos.updateDocument({
+      ...stored,
+      publish: {
+        state: 'open',
+        prUrl: 'https://github.com/pr/1',
+        key: 'notes/x',
+        hash: 'h',
+        error: null,
+      },
+    })
     const moved = await w.write(ANA, docRoom(id), upsert('document', id, { project: 'workbench' }))
     assert.equal(rejected(moved).pointer, '/data/attributes/project')
-    const publish = okData(await w.write(ANA, docRoom(id), upsert('document', id, { publish: { state: 'none', prUrl: null, key: null, hash: null, error: null } })))
+    const publish = okData(
+      await w.write(
+        ANA,
+        docRoom(id),
+        upsert('document', id, {
+          publish: { state: 'none', prUrl: null, key: null, hash: null, error: null },
+        }),
+      ),
+    )
     assert.equal((publish.attributes?.['publish'] as { state: string }).state, 'open')
   })
 
   it('cannot be deleted', async () => {
     const id = randomUUID()
     okData(await w.write(ANA, docRoom(id), upsert('document', id, attrs)))
-    assert.equal(rejected(await w.write(ANA, docRoom(id), { op: 'delete', ref: { type: 'document', id } })).status, 403)
+    assert.equal(
+      rejected(await w.write(ANA, docRoom(id), { op: 'delete', ref: { type: 'document', id } }))
+        .status,
+      403,
+    )
   })
 })
 
 describe('comment-event', () => {
   async function note(owner = ANA) {
     const id = randomUUID()
-    okData(await w.write(owner, `doc:${id}`, upsert('document', id, { title: 'Note', project: 'workbench' })))
+    okData(
+      await w.write(
+        owner,
+        `doc:${id}`,
+        upsert('document', id, { title: 'Note', project: 'workbench' }),
+      ),
+    )
     w.feed.clear()
     return id
   }
   const event = (documentId: string, kind = 'commented', threadId = 't-1') =>
-    upsert('comment-event', randomUUID(), { document: documentId, threadId, commentId: `c-${randomUUID()}`, kind })
+    upsert('comment-event', randomUUID(), {
+      document: documentId,
+      threadId,
+      commentId: `c-${randomUUID()}`,
+      kind,
+    })
 
   it('saves the event with its author and time', async () => {
     const id = await note()
@@ -441,25 +675,42 @@ describe('comment-event', () => {
 
   it('takes the document as a relationship too', async () => {
     const id = await note()
-    const op = upsert('comment-event', randomUUID(), { threadId: 't', commentId: 'c', kind: 'replied' }, {
-      document: { data: { type: 'document', id } },
-    })
+    const op = upsert(
+      'comment-event',
+      randomUUID(),
+      { threadId: 't', commentId: 'c', kind: 'replied' },
+      {
+        document: { data: { type: 'document', id } },
+      },
+    )
     assert.ok((await w.write(BO, `doc:${id}`, op)).ok)
   })
 
   it('must name the note of its doc: room', async () => {
     const id = await note()
     const other = await note()
-    assert.equal(rejected(await w.write(BO, `doc:${id}`, event(other))).pointer, '/data/attributes/document')
+    assert.equal(
+      rejected(await w.write(BO, `doc:${id}`, event(other))).pointer,
+      '/data/attributes/document',
+    )
     const unknown = randomUUID()
-    assert.equal(rejected(await w.write(BO, `doc:${unknown}`, event(unknown))).pointer, '/data/attributes/document')
+    assert.equal(
+      rejected(await w.write(BO, `doc:${unknown}`, event(unknown))).pointer,
+      '/data/attributes/document',
+    )
     assert.equal(rejected(await w.write(BO, room, event(id))).pointer, '/data/type')
   })
 
   it('checks the kind, the thread and the comment', async () => {
     const id = await note()
-    assert.equal(rejected(await w.write(BO, `doc:${id}`, event(id, 'edited'))).pointer, '/data/attributes/kind')
-    assert.equal(rejected(await w.write(BO, `doc:${id}`, event(id, 'commented', ''))).pointer, '/data/attributes/threadId')
+    assert.equal(
+      rejected(await w.write(BO, `doc:${id}`, event(id, 'edited'))).pointer,
+      '/data/attributes/kind',
+    )
+    assert.equal(
+      rejected(await w.write(BO, `doc:${id}`, event(id, 'commented', ''))).pointer,
+      '/data/attributes/threadId',
+    )
   })
 
   it('cannot change, and a resend sends no notification again', async () => {

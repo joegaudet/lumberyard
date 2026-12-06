@@ -16,7 +16,12 @@ export class Reanchor {
   readonly #feed: Feed
   readonly #onError: (error: unknown) => void
 
-  constructor(options: { repos: Repos; index: IndexSource; feed: Feed; onError?: (error: unknown) => void }) {
+  constructor(options: {
+    repos: Repos
+    index: IndexSource
+    feed: Feed
+    onError?: (error: unknown) => void
+  }) {
     this.#repos = options.repos
     this.#index = options.index
     this.#feed = options.feed
@@ -58,7 +63,8 @@ export class Reanchor {
       if (!text) continue // Try again at the next run.
       for (const thread of threads) {
         const lost = isLost(text, thread.anchor)
-        const state: ThreadState = thread.state === 'resolved' ? 'resolved' : lost ? 'outdated' : 'open'
+        const state: ThreadState =
+          thread.state === 'resolved' ? 'resolved' : lost ? 'outdated' : 'open'
         const next: Thread = { ...thread, anchorLost: lost, checkedHash: sha256, state }
         await this.#repos.updateThread(next)
         if (state === thread.state && lost === thread.anchorLost) continue

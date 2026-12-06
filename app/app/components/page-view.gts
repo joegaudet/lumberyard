@@ -33,36 +33,35 @@ export default class PageView extends Component<PageViewSignature> {
     return page ? (this.kb.project(page.project)?.name ?? page.project) : ''
   }
 
-
   <template>
     {{#if @page}}
-      <article class="kb-reader" data-test-page-view={{@page.id}}>
-        <header class="kb-reader-head">
-          <p class="kb-crumbs kb-muted">
-            <LinkTo @route="index">Pages</LinkTo>
-            <span aria-hidden="true">/</span>
+      <article class='kb-reader' data-test-page-view={{@page.id}}>
+        <header class='kb-reader-head'>
+          <p class='kb-crumbs kb-muted'>
+            <LinkTo @route='index'>Pages</LinkTo>
+            <span aria-hidden='true'>/</span>
             {{this.projectName}}
             {{#if @page.group}}
-              <span aria-hidden="true">/</span>
+              <span aria-hidden='true'>/</span>
               {{@page.group}}
             {{/if}}
           </p>
           <h1 data-test-page-title>{{@page.title}}</h1>
-          <p class="kb-reader-meta">
-            <Badge @variant="outline" class="kb-kind">{{kindLabel @page.kind}}</Badge>
+          <p class='kb-reader-meta'>
+            <Badge @variant='outline' class='kb-kind'>{{kindLabel @page.kind}}</Badge>
             {{#if @page.status}}
-              <Badge @variant="secondary" data-test-page-status>{{@page.status}}</Badge>
+              <Badge @variant='secondary' data-test-page-status>{{@page.status}}</Badge>
             {{/if}}
             {{#if @page.owner}}<span>{{@page.owner}}</span>{{/if}}
-            {{#if @page.date}}<span class="kb-muted">{{@page.date}}</span>{{/if}}
+            {{#if @page.date}}<span class='kb-muted'>{{@page.date}}</span>{{/if}}
             {{#if @page.url}}
-              <a href={{@page.url}} target="_blank" rel="noopener noreferrer" class="kb-muted">
+              <a href={{@page.url}} target='_blank' rel='noopener noreferrer' class='kb-muted'>
                 Published page
               </a>
             {{/if}}
           </p>
         </header>
-        {{#each (keyed @page) key="id" as |page|}}
+        {{#each (keyed @page) key='id' as |page|}}
           <PageReader
             @page={{page}}
             @section={{@section}}
@@ -73,7 +72,7 @@ export default class PageView extends Component<PageViewSignature> {
         {{/each}}
       </article>
     {{else}}
-      <div class="kb-page">
+      <div class='kb-page'>
         <Empty data-test-page-missing as |e|>
           <e.Header>
             <e.Title>No page has this id</e.Title>
@@ -83,7 +82,7 @@ export default class PageView extends Component<PageViewSignature> {
             </e.Description>
           </e.Header>
           <e.Content>
-            <LinkTo @route="index">See all pages</LinkTo>
+            <LinkTo @route='index'>See all pages</LinkTo>
           </e.Content>
         </Empty>
       </div>

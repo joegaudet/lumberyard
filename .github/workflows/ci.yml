@@ -26,5 +26,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm build
-      # node:test: the release kit is current, and no other workflow publishes.
+      - run: pnpm typecheck
+      - run: pnpm lint
+      # node:test: the release kit is current, no other workflow publishes, and the server tests.
       - run: pnpm test
+      # The Ember tests, in the Chrome of the runner.
+      - run: pnpm test:ember

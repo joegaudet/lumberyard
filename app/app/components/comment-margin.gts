@@ -58,32 +58,32 @@ export interface CommentMarginSignature {
 const isFocused = (focused: string | null, thread: CommentThread) => focused === thread.id
 
 const CommentMargin: TOC<CommentMarginSignature> = <template>
-  <aside class="kb-margin" aria-label="Comments" data-test-margin ...attributes>
-    <header class="kb-margin-head">
-      <h2 class="kb-margin-title">
+  <aside class='kb-margin' aria-label='Comments' data-test-margin ...attributes>
+    <header class='kb-margin-head'>
+      <h2 class='kb-margin-title'>
         Comments
-        <span class="kb-muted" data-test-margin-count>{{@openCount}} open</span>
+        <span class='kb-muted' data-test-margin-count>{{@openCount}} open</span>
       </h2>
       {{#if @presence}}
-        <AvatarStack @presence={{@presence}} @max={{4}} class="kb-margin-people" />
+        <AvatarStack @presence={{@presence}} @max={{4}} class='kb-margin-people' />
       {{/if}}
     </header>
     {{#if @presence}}
-      <Typing @presence={{@presence}} class="kb-margin-typing" />
+      <Typing @presence={{@presence}} class='kb-margin-typing' />
     {{/if}}
 
     {{#if @notice}}
-      <p class="kb-muted kb-margin-notice" data-test-margin-notice>{{@notice}}</p>
+      <p class='kb-muted kb-margin-notice' data-test-margin-notice>{{@notice}}</p>
     {{/if}}
 
     {{#if @draft}}
-      <section class="kb-thread kb-thread--draft" aria-label="New thread" data-test-new-thread>
-        <p class="kb-thread-quote"><q>{{@draft.exact}}</q></p>
+      <section class='kb-thread kb-thread--draft' aria-label='New thread' data-test-new-thread>
+        <p class='kb-thread-quote'><q>{{@draft.exact}}</q></p>
         <CommentComposer
-          @name="new-thread"
-          @label="Comment"
-          @submitLabel="Comment"
-          @placeholder="Write a comment"
+          @name='new-thread'
+          @label='Comment'
+          @submitLabel='Comment'
+          @placeholder='Write a comment'
           @onSubmit={{@onSubmitDraft}}
           @onCancel={{@onCancelDraft}}
           @onTyping={{@onTyping}}
@@ -91,10 +91,14 @@ const CommentMargin: TOC<CommentMarginSignature> = <template>
       </section>
     {{/if}}
 
-    {{#each @groups key="title" as |group|}}
-      <section class="kb-margin-group" aria-label={{group.title}} data-test-margin-group={{if group.id group.id "page"}}>
-        <h3 class="kb-margin-section" data-test-margin-section>{{group.title}}</h3>
-        {{#each group.threads key="id" as |placed|}}
+    {{#each @groups key='title' as |group|}}
+      <section
+        class='kb-margin-group'
+        aria-label={{group.title}}
+        data-test-margin-group={{if group.id group.id 'page'}}
+      >
+        <h3 class='kb-margin-section' data-test-margin-section>{{group.title}}</h3>
+        {{#each group.threads key='id' as |placed|}}
           <ThreadCard
             @thread={{placed.thread}}
             @outdated={{placed.outdated}}
@@ -107,7 +111,7 @@ const CommentMargin: TOC<CommentMarginSignature> = <template>
     {{else}}
       {{#unless @loading}}
         {{#unless @notice}}
-          <p class="kb-muted kb-margin-empty" data-test-margin-empty>
+          <p class='kb-muted kb-margin-empty' data-test-margin-empty>
             No open thread. Select text in the page to add a comment.
           </p>
         {{/unless}}
@@ -116,14 +120,15 @@ const CommentMargin: TOC<CommentMarginSignature> = <template>
 
     {{#if @resolvedCount}}
       <Button
-        @variant="ghost"
-        @size="sm"
-        class="kb-margin-toggle"
-        aria-pressed={{if @showResolved "true" "false"}}
+        @variant='ghost'
+        @size='sm'
+        class='kb-margin-toggle'
+        aria-pressed={{if @showResolved 'true' 'false'}}
         data-test-show-resolved
-        {{on "click" @onToggleResolved}}
+        {{on 'click' @onToggleResolved}}
       >
-        {{if @showResolved "Hide" "Show"}} resolved ({{@resolvedCount}})
+        {{if @showResolved 'Hide' 'Show'}}
+        resolved ({{@resolvedCount}})
       </Button>
     {{/if}}
   </aside>

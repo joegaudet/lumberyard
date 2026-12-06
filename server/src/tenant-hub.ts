@@ -2,7 +2,13 @@
 // row-level security limits to the tenant, its index, and its write rules, anchor check and
 // publish. One Dovetail server serves all tenants: a room name starts with the slug of its tenant
 // (`acme-labs/page:<page id>`), and the hooks of Dovetail go to the context of that tenant.
-import type { DocPersistence, DovetailServer, NotifyPayload, WriteContext, WriteResult } from '@dovetail-ts/server'
+import type {
+  DocPersistence,
+  DovetailServer,
+  NotifyPayload,
+  WriteContext,
+  WriteResult,
+} from '@dovetail-ts/server'
 import { fromBase64, toBase64 } from '@dovetail-ts/protocol'
 import * as Y from 'yjs'
 import { authorizeRoom, isKbRoom } from './access.ts'
@@ -137,12 +143,17 @@ export class TenantHub {
     } else if (this.#o.indexFor) {
       index = await this.#o.indexFor(tenant)
     } else {
-      index = new IndexSource({ location: `memory:${tenant.slug}`, memory: emptyIndex(tenant.account) })
+      index = new IndexSource({
+        location: `memory:${tenant.slug}`,
+        memory: emptyIndex(tenant.account),
+      })
       await index.load()
     }
     const people: () => People = configured ? configured.people : () => new Map()
     const feed = this.#feed(tenant)
-    const docs = new SqlDocPersistence(db, { merge: updates => toBase64(Y.mergeUpdates(updates.map(fromBase64))) })
+    const docs = new SqlDocPersistence(db, {
+      merge: updates => toBase64(Y.mergeUpdates(updates.map(fromBase64))),
+    })
     const reanchor = new Reanchor({ repos, index, feed, onError })
     const writes = new Writes({ repos, index, feed, reanchor, people, onError })
     const github = configured ? configured.github : ((await this.#o.githubFor?.(tenant)) ?? null)
@@ -198,7 +209,11 @@ export class TenantHub {
     const split = splitRoom(write.room)
     const context = split ? await this.get(split.slug) : null
     if (!split || !context) {
-      return { ok: false, status: 404, errors: [{ status: '404', title: 'Not found', detail: `No room ${write.room}.` }] }
+      return {
+        ok: false,
+        status: 404,
+        errors: [{ status: '404', title: 'Not found', detail: `No room ${write.room}.` }],
+      }
     }
     return context.writes.handle({ ...write, room: split.inner })
   }

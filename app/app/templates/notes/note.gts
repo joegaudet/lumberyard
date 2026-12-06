@@ -6,8 +6,8 @@ import type { NoteModel } from 'kb/routes/notes/note'
 const one = (model: NoteModel): NoteModel[] => [model]
 
 const NoteTemplate: TOC<{ Args: { model: NoteModel } }> = <template>
-  <div class="kb-page kb-page--wide" data-test-route="notes/note">
-    {{#each (one @model) key="id" as |model|}}
+  <div class='kb-page kb-page--wide' data-test-route='notes/note'>
+    {{#each (one @model) key='id' as |model|}}
       <NoteView @id={{model.id}} />
     {{/each}}
   </div>

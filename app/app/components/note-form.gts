@@ -87,12 +87,18 @@ export default class NoteForm extends Component<NoteFormSignature> {
 
   get groups(): Option[] {
     const groups = this.kb.project(this.project)?.groups ?? []
-    return [{ id: '', label: 'No group' }, ...groups.map(group => ({ id: group.id, label: group.title }))]
+    return [
+      { id: '', label: 'No group' },
+      ...groups.map(group => ({ id: group.id, label: group.title })),
+    ]
   }
 
   get parents(): Option[] {
     const pages = this.kb.pages.filter(page => page.project === this.project)
-    return [{ id: '', label: 'No page above it' }, ...pages.map(page => ({ id: page.id, label: page.title }))]
+    return [
+      { id: '', label: 'No page above it' },
+      ...pages.map(page => ({ id: page.id, label: page.title })),
+    ]
   }
 
   /** The statuses as options: the raw value is the key (the `id` of an enum member is itself). */
@@ -129,48 +135,53 @@ export default class NoteForm extends Component<NoteFormSignature> {
       @validator={{noteValidator}}
       @onSubmit={{this.submit}}
       @onChange={{this.changed}}
-      class="kb-note-form"
+      class='kb-note-form'
       ...attributes
       as |f|
     >
-      <f.Field @for="title" @label="Title" />
-      <div class="kb-note-form-row">
+      <f.Field @for='title' @label='Title' />
+      <div class='kb-note-form-row'>
         <f.Field
-          @for="project"
-          @label="Project"
-          @control="select"
+          @for='project'
+          @label='Project'
+          @control='select'
           @options={{this.projects}}
           @storeKey={{true}}
         />
         <f.Field
-          @for="group"
-          @label="Group"
-          @control="select"
+          @for='group'
+          @label='Group'
+          @control='select'
           @options={{this.groups}}
           @storeKey={{true}}
         />
       </div>
       <f.Field
-        @for="parent"
-        @label="Page above it"
-        @hint="Where the note goes in the tree."
-        @control="select"
+        @for='parent'
+        @label='Page above it'
+        @hint='Where the note goes in the tree.'
+        @control='select'
         @options={{this.parents}}
         @storeKey={{true}}
       />
       {{#if @withStatus}}
         <f.Field
-          @for="status"
-          @label="Status"
-          @control="select"
+          @for='status'
+          @label='Status'
+          @control='select'
           @options={{this.statuses}}
           @storeKey={{true}}
         />
       {{/if}}
-      <div class="kb-form-actions">
+      <div class='kb-form-actions'>
         <f.Submit>{{@submitLabel}}</f.Submit>
         {{#if @onCancel}}
-          <Button @variant="ghost" type="button" data-test-note-form-cancel {{on "click" this.cancel}}>Cancel</Button>
+          <Button
+            @variant='ghost'
+            type='button'
+            data-test-note-form-cancel
+            {{on 'click' this.cancel}}
+          >Cancel</Button>
         {{/if}}
       </div>
     </Form>

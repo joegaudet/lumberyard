@@ -72,7 +72,10 @@ function readable(result: NoteResult): NoteResult {
  * The note form: the validator that Millwork made from the contract (`validators.Document`), with
  * the messages of the app.
  */
-export const noteValidator: StandardSchemaV1<NoteInput, StandardSchemaV1.InferOutput<typeof validators.Document>> = {
+export const noteValidator: StandardSchemaV1<
+  NoteInput,
+  StandardSchemaV1.InferOutput<typeof validators.Document>
+> = {
   '~standard': {
     version: 1,
     vendor: 'kb',

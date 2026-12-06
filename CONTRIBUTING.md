@@ -8,8 +8,14 @@ Run all of these before you push. CI runs the same checks.
 pnpm install
 pnpm format:check
 pnpm build
-pnpm test            # node:test: the release kit is current
+pnpm typecheck       # the server and the app
+pnpm lint            # the app
+pnpm test            # node:test: the release kit is current, and the server tests
+pnpm test:ember      # the app tests, in headless Chrome
 ```
+
+The smoke test is not in CI. Run it for a change of the rooms, the sign-in or the live views:
+`pnpm build:app`, then `pnpm dev`, then `node e2e/smoke.cjs` (it needs Playwright and Chromium).
 
 ## Release
 

@@ -16,11 +16,29 @@ import type { Tenant } from '../src/tenants.ts'
 import type { KbUser, Thread } from '../src/types.ts'
 import { testDb } from './helpers.ts'
 import { sessionOf, testKb } from './kb.ts'
-import { ANA, BO, CY, PRD, PRD_HASH, anchorOf, commentOp, newThread, okData, rejected, threadOp, world } from './world.ts'
+import {
+  ANA,
+  BO,
+  CY,
+  PRD,
+  PRD_HASH,
+  anchorOf,
+  commentOp,
+  newThread,
+  okData,
+  rejected,
+  threadOp,
+  world,
+} from './world.ts'
 import type { World } from './world.ts'
 
 const ORIGIN = 'http://kb.test'
-const ACME = { installationId: 501, accountId: 9001, account: 'Acme-Labs', accountType: 'Organization' as const }
+const ACME = {
+  installationId: 501,
+  accountId: 9001,
+  account: 'Acme-Labs',
+  accountType: 'Organization' as const,
+}
 
 let db: Db
 
@@ -97,14 +115,24 @@ describe('row-level security', () => {
     await new Repos(tenantDb(db, CONFIGURED_TENANT)).insertThread(a)
     await new Repos(tenantDb(db, acme.id)).insertThread(b)
     const theirs = tenantDb(db, acme.id)
-    await assert.rejects(theirs.query('update threads set tenant_id = $1 where id = $2', [CONFIGURED_TENANT, b.id]))
     await assert.rejects(
-      theirs.query(`insert into tenant_tokens (id, tenant_id, kind, hash) values ('t1', $1, 'sync', 'h1')`, [CONFIGURED_TENANT]),
+      theirs.query('update threads set tenant_id = $1 where id = $2', [CONFIGURED_TENANT, b.id]),
     )
-    const changed = await theirs.query('update threads set state = $1 where id = $2', ['resolved', a.id])
+    await assert.rejects(
+      theirs.query(
+        `insert into tenant_tokens (id, tenant_id, kind, hash) values ('t1', $1, 'sync', 'h1')`,
+        [CONFIGURED_TENANT],
+      ),
+    )
+    const changed = await theirs.query('update threads set state = $1 where id = $2', [
+      'resolved',
+      a.id,
+    ])
     const gone = await theirs.query('delete from threads where id = $1', [a.id])
     assert.equal(changed.rows.length + gone.rows.length, 0)
-    const { rows } = await db.query<{ state: string }>('select state from threads where id = $1', [a.id])
+    const { rows } = await db.query<{ state: string }>('select state from threads where id = $1', [
+      a.id,
+    ])
     assert.deepEqual(rows, [{ state: 'open' }], 'the row of the other tenant did not change')
   })
 
@@ -118,7 +146,9 @@ describe('row-level security', () => {
   })
 
   it('refuses a row with no tenant', async () => {
-    await assert.rejects(db.query(`insert into tenant_tokens (id, kind, hash) values ('t2', 'notify', 'h2')`))
+    await assert.rejects(
+      db.query(`insert into tenant_tokens (id, kind, hash) values ('t2', 'notify', 'h2')`),
+    )
     const { rows } = await tenantDb(db, acme.id).query<{ tenant_id: string }>(
       `insert into tenant_tokens (id, kind, hash) values ('t3', 'notify', 'h3') returning tenant_id`,
     )
@@ -139,7 +169,11 @@ describe('row-level security', () => {
     assert.deepEqual(await store.purge(new Date(Date.now() + 60_000)), [acme.id])
     const { rows } = await db.query<{ n: number }>('select count(*)::int as n from threads')
     assert.equal(rows[0]?.n, 0)
-    assert.equal(await store.byId(CONFIGURED_TENANT).then(t => t?.kind), 'configured', 'the configured tenant stays')
+    assert.equal(
+      await store.byId(CONFIGURED_TENANT).then(t => t?.kind),
+      'configured',
+      'the configured tenant stays',
+    )
   })
 
   it('takes an uninstalled tenant back, with its data, on a new install', async () => {
@@ -163,14 +197,17 @@ describe('the routes of a tenant', () => {
   function call(path: string, user: KbUser | null = null, init: RequestInit = {}) {
     const headers = new Headers(init.headers)
     if (user) headers.set('cookie', sessionOf(user))
-    if (init.method && init.method !== 'GET' && !headers.has('origin')) headers.set('origin', ORIGIN)
+    if (init.method && init.method !== 'GET' && !headers.has('origin'))
+      headers.set('origin', ORIGIN)
     return kb.app.request(`${ORIGIN}${path}`, { ...init, headers })
   }
 
   beforeEach(async () => {
     kb = (await testKb(db)).kb
     acme = await kb.tenants.store.upsertInstalled(ACME)
-    await kb.tenants.store.setRepos(acme.id, [{ repo: 'Acme-Labs/widgets', repoId: 1, private: true }])
+    await kb.tenants.store.setRepos(acme.id, [
+      { repo: 'Acme-Labs/widgets', repoId: 1, private: true },
+    ])
   })
 
   it('serves the configured tenant at /api/orgs/<org>/ and at /api/', async () => {
@@ -181,13 +218,21 @@ describe('the routes of a tenant', () => {
   })
 
   it('answers 404 for an unknown org, and for a slug that is not a login', async () => {
-    for (const path of ['/api/orgs/nobody/index', '/api/orgs/Bad_Slug/index', '/api/orgs/-x/threads'])
+    for (const path of [
+      '/api/orgs/nobody/index',
+      '/api/orgs/Bad_Slug/index',
+      '/api/orgs/-x/threads',
+    ])
       assert.equal((await call(path, ANA)).status, 404, path)
   })
 
   it('hides a private tenant from a stranger, and from an editor of another tenant', async () => {
     for (const user of [null, CY, ANA]) {
-      for (const path of ['/api/orgs/acme-labs/index', '/api/orgs/acme-labs/threads', '/api/orgs/acme-labs/documents'])
+      for (const path of [
+        '/api/orgs/acme-labs/index',
+        '/api/orgs/acme-labs/threads',
+        '/api/orgs/acme-labs/documents',
+      ])
         assert.equal((await call(path, user)).status, 404, `${user?.login ?? 'nobody'} ${path}`)
     }
   })
@@ -212,22 +257,35 @@ describe('the routes of a tenant', () => {
     })
     const mine = threadRow()
     await kb.repos.insertThread(mine)
-    const threads = (await (await call('/api/orgs/acme-labs/threads', CY)).json()) as { data: { id: string }[] }
+    const threads = (await (await call('/api/orgs/acme-labs/threads', CY)).json()) as {
+      data: { id: string }[]
+    }
     assert.deepEqual(ids(threads.data), [theirs.id])
     const home = (await (await call('/api/threads', ANA)).json()) as { data: { id: string }[] }
-    assert.ok(!home.data.some(t => t.id === theirs.id), 'the configured tenant does not show the thread of Acme')
-    const publish = await call(`/api/orgs/acme-labs/documents/${randomUUID()}/publish`, CY, { method: 'POST' })
+    assert.ok(
+      !home.data.some(t => t.id === theirs.id),
+      'the configured tenant does not show the thread of Acme',
+    )
+    const publish = await call(`/api/orgs/acme-labs/documents/${randomUUID()}/publish`, CY, {
+      method: 'POST',
+    })
     assert.equal(publish.status, 403, 'a member does not publish')
   })
 
   it('opens the pages of a tenant when each repo is public, and keeps the comments for signed-in roles', async () => {
-    await kb.tenants.store.setRepos(acme.id, [{ repo: 'Acme-Labs/widgets', repoId: 1, private: false }])
+    await kb.tenants.store.setRepos(acme.id, [
+      { repo: 'Acme-Labs/widgets', repoId: 1, private: false },
+    ])
     assert.equal((await call('/api/orgs/acme-labs/index')).status, 200)
     assert.equal((await call('/api/orgs/acme-labs/threads')).status, 401)
     assert.equal((await call('/api/orgs/acme-labs/threads', CY)).status, 403)
     await kb.tenants.store.setPublicRead(acme.id, false)
     kb.tenants.forget('acme-labs')
-    assert.equal((await call('/api/orgs/acme-labs/index')).status, 404, 'the owner closed the pages')
+    assert.equal(
+      (await call('/api/orgs/acme-labs/index')).status,
+      404,
+      'the owner closed the pages',
+    )
   })
 
   it('closes a suspended tenant', async () => {
@@ -240,7 +298,9 @@ describe('the routes of a tenant', () => {
 
   it('lists the tenants of a user in /api/me', async () => {
     await kb.tenants.store.setMembership(acme.id, CY.id, 'member')
-    const me = (await (await call('/api/me', CY)).json()) as { meta: { editor: boolean; tenants: JsonObject[] } }
+    const me = (await (await call('/api/me', CY)).json()) as {
+      meta: { editor: boolean; tenants: JsonObject[] }
+    }
     assert.equal(me.meta.editor, false)
     assert.deepEqual(me.meta.tenants, [
       { org: 'ember-workbench', name: 'Ember Workbench', role: null, kind: 'configured' },
@@ -293,25 +353,41 @@ describe('the rooms of a tenant', () => {
     hub.handleWrite({ user, session: 's-1', id: randomUUID(), room, op })
 
   it('splits a room into the slug of its tenant and the room of the tenant', () => {
-    assert.deepEqual(splitRoom(`acme-labs/page:${PRD}`), { slug: 'acme-labs', inner: `page:${PRD}` })
+    assert.deepEqual(splitRoom(`acme-labs/page:${PRD}`), {
+      slug: 'acme-labs',
+      inner: `page:${PRD}`,
+    })
     assert.deepEqual(splitRoom('acme-labs/kb'), { slug: 'acme-labs', inner: 'kb' })
-    for (const room of [`page:${PRD}`, 'Acme/kb', 'acme/user:gh:1', 'acme/doc:not-a-uuid', '/kb', 'acme/'])
+    for (const room of [
+      `page:${PRD}`,
+      'Acme/kb',
+      'acme/user:gh:1',
+      'acme/doc:not-a-uuid',
+      '/kb',
+      'acme/',
+    ])
       assert.equal(splitRoom(room), null, room)
   })
 
   it('lets each role join and write the rooms of its tenant only', async () => {
     const doc = `acme-labs/doc:${randomUUID()}`
     const page = `acme-labs/page:${PRD}`
-    for (const room of ['acme-labs/kb', page, doc]) assert.equal(await hub.authorize(CY, room, 'join'), false, room)
+    for (const room of ['acme-labs/kb', page, doc])
+      assert.equal(await hub.authorize(CY, room, 'join'), false, room)
     await store.setMembership(acme.id, CY.id, 'member')
     hub.forget('acme-labs')
-    for (const room of ['acme-labs/kb', page, doc]) assert.equal(await hub.authorize(CY, room, 'join'), true, room)
+    for (const room of ['acme-labs/kb', page, doc])
+      assert.equal(await hub.authorize(CY, room, 'join'), true, room)
     assert.equal(await hub.authorize(CY, page, 'write'), true, 'a member comments')
     assert.equal(await hub.authorize(CY, doc, 'write'), false, 'a member does not write a note')
     assert.equal(await hub.authorize(CY, 'acme-labs/kb', 'write'), false)
     assert.equal(await hub.authorize(CY, `ember-workbench/page:${PRD}`, 'write'), false)
     assert.equal(await hub.authorize(ANA, `ember-workbench/page:${PRD}`, 'write'), true)
-    assert.equal(await hub.authorize(ANA, page, 'join'), false, 'an editor of the configured tenant is a stranger in Acme')
+    assert.equal(
+      await hub.authorize(ANA, page, 'join'),
+      false,
+      'an editor of the configured tenant is a stranger in Acme',
+    )
     assert.equal(await hub.authorize(ANA, `page:${PRD}`, 'join'), false, 'a room with no tenant')
     assert.equal(await hub.authorize(CY, `user:${CY.id}`, 'join'), true)
     assert.equal(await hub.authorize(CY, `user:${ANA.id}`, 'join'), false)
@@ -322,13 +398,18 @@ describe('the rooms of a tenant', () => {
     await store.setMembership(acme.id, CY.id, 'member')
     const id = randomUUID()
     okData(await write(CY, `acme-labs/page:${PRD}`, threadOp(id, newThread())))
-    okData(await write(CY, `acme-labs/page:${PRD}`, commentOp(randomUUID(), id, { body: 'In Acme' })))
+    okData(
+      await write(CY, `acme-labs/page:${PRD}`, commentOp(randomUUID(), id, { body: 'In Acme' })),
+    )
     const context = await hub.get('acme-labs')
     assert.ok(context)
     assert.deepEqual(ids(await context.repos.threads({})), [id])
     assert.deepEqual(await w.repos.threads({}), [], 'the configured tenant has no thread')
     assert.ok(published.length > 0)
-    assert.ok(published.every(p => p.room.startsWith('acme-labs/')), JSON.stringify(published.map(p => p.room)))
+    assert.ok(
+      published.every(p => p.room.startsWith('acme-labs/')),
+      JSON.stringify(published.map(p => p.room)),
+    )
   })
 
   it('refuses a write that uses the id of a row of another tenant', async () => {
@@ -353,10 +434,16 @@ describe('the rooms of a tenant', () => {
     const id = randomUUID()
     okData(await write(BO, `acme-labs/page:${PRD}`, threadOp(id, newThread())))
     okData(await write(BO, `acme-labs/page:${PRD}`, commentOp(randomUUID(), id, { body: 'First' })))
-    okData(await write(CY, `acme-labs/page:${PRD}`, commentOp(randomUUID(), id, { body: 'A reply' })))
+    okData(
+      await write(CY, `acme-labs/page:${PRD}`, commentOp(randomUUID(), id, { body: 'A reply' })),
+    )
     const toBo = notified.filter(n => n.userId === BO.id)
     assert.ok(toBo.length > 0, 'Bo gets the reply')
-    for (const n of toBo) assert.deepEqual([n.payload.attributes?.['org'], n.payload.attributes?.['tenant']], ['acme-labs', acme.id])
+    for (const n of toBo)
+      assert.deepEqual(
+        [n.payload.attributes?.['org'], n.payload.attributes?.['tenant']],
+        ['acme-labs', acme.id],
+      )
   })
 
   it('keeps the doc of a note in the tenant of its room', async () => {

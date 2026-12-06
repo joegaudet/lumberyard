@@ -87,7 +87,12 @@ extend(DocumentStatus, {
   label: { draft: 'Draft', 'in-review': 'In review', current: 'Current', superseded: 'Superseded' },
   className: value => `kb-status kb-status--${value.value}`,
   more: {
-    badge: badges({ draft: 'outline', 'in-review': 'secondary', current: 'default', superseded: 'outline' }),
+    badge: badges({
+      draft: 'outline',
+      'in-review': 'secondary',
+      current: 'default',
+      superseded: 'outline',
+    }),
   },
 })
 
@@ -115,7 +120,13 @@ extend(PublishState, {
   },
   className: value => `kb-publish kb-publish--${value.value}`,
   more: {
-    badge: badges({ none: 'outline', pending: 'secondary', open: 'default', merged: 'default', failed: 'destructive' }),
+    badge: badges({
+      none: 'outline',
+      pending: 'secondary',
+      open: 'default',
+      merged: 'default',
+      failed: 'destructive',
+    }),
     description: (value: PublishState) =>
       ({
         none: 'The note is not in git yet.',

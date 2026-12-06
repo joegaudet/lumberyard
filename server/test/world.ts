@@ -24,7 +24,12 @@ export const PRD = 'millwork/prd/2026-11-20-codegen'
 export const ADR = 'millwork/adr/0001-one-contract'
 export const PRD_HASH = '80faf6e8745179dc21ed02afc2bd6a374909dbef5a228d5fc7078a6754cc62d0'
 
-export const ANA: KbUser = { id: 'gh:101', login: 'ana', name: 'Ana Lima', avatarUrl: 'https://avatars.example/ana' }
+export const ANA: KbUser = {
+  id: 'gh:101',
+  login: 'ana',
+  name: 'Ana Lima',
+  avatarUrl: 'https://avatars.example/ana',
+}
 export const BO: KbUser = { id: 'gh:102', login: 'bo', name: 'Bo Lund', avatarUrl: '' }
 export const CY: KbUser = { id: 'gh:103', login: 'cy', name: 'Cy Diaz', avatarUrl: '' }
 
@@ -51,7 +56,17 @@ export interface World {
 export async function world(db: Db, dir = FIXTURES): Promise<World> {
   // Each other tenant goes, with its data: a test starts with the configured tenant only.
   await db.query('delete from tenants where id <> $1', [CONFIGURED_TENANT])
-  for (const table of ['webhook_deliveries', 'memberships', 'notifications', 'doc_updates', 'comment_events', 'documents', 'comments', 'threads', 'users'])
+  for (const table of [
+    'webhook_deliveries',
+    'memberships',
+    'notifications',
+    'doc_updates',
+    'comment_events',
+    'documents',
+    'comments',
+    'threads',
+    'users',
+  ])
     await db.query(`delete from ${table}`)
   const repos = new Repos(tenantDb(db, CONFIGURED_TENANT))
   for (const user of [ANA, BO, CY]) await repos.upsertUser(user)
@@ -62,7 +77,15 @@ export async function world(db: Db, dir = FIXTURES): Promise<World> {
   const errors: unknown[] = []
   const onError = (error: unknown) => void errors.push(error)
   const reanchor = new Reanchor({ repos, index, feed, onError })
-  const writes = new Writes({ repos, index, feed, reanchor, people: () => people, now: stepClock(), onError })
+  const writes = new Writes({
+    repos,
+    index,
+    feed,
+    reanchor,
+    people: () => people,
+    now: stepClock(),
+    onError,
+  })
   return {
     db,
     repos,
@@ -76,7 +99,11 @@ export async function world(db: Db, dir = FIXTURES): Promise<World> {
   }
 }
 
-export const anchorOf = (exact: string, section: string | null = 'summary', pageHash = PRD_HASH): Anchor => ({
+export const anchorOf = (
+  exact: string,
+  section: string | null = 'summary',
+  pageHash = PRD_HASH,
+): Anchor => ({
   section,
   exact,
   prefix: '',
@@ -90,16 +117,29 @@ export function upsert(
   attributes: JsonObject,
   relationships?: Record<string, Relationship>,
 ): StoreOp {
-  return { op: 'upsert', document: { data: { type, id, attributes, ...(relationships ? { relationships } : {}) } } }
+  return {
+    op: 'upsert',
+    document: { data: { type, id, attributes, ...(relationships ? { relationships } : {}) } },
+  }
 }
 
-export const threadOp = (id: string, attributes: JsonObject, relationships?: Record<string, Relationship>) =>
-  upsert('comment-thread', id, attributes, relationships)
+export const threadOp = (
+  id: string,
+  attributes: JsonObject,
+  relationships?: Record<string, Relationship>,
+) => upsert('comment-thread', id, attributes, relationships)
 
 export const commentOp = (id: string, threadId: string | null, attributes: JsonObject) =>
-  upsert('comment', id, attributes, threadId === null ? undefined : { thread: { data: { type: 'comment-thread', id: threadId } } })
+  upsert(
+    'comment',
+    id,
+    attributes,
+    threadId === null ? undefined : { thread: { data: { type: 'comment-thread', id: threadId } } },
+  )
 
-export const newThread = (anchor: Anchor = anchorOf('This PRD makes one contract the source of the three.')) => ({
+export const newThread = (
+  anchor: Anchor = anchorOf('This PRD makes one contract the source of the three.'),
+) => ({
   page: PRD,
   anchor: { ...anchor },
 })
@@ -113,7 +153,15 @@ export function okData(result: WriteResult) {
 }
 
 /** The status and the first error pointer of a reject. Throws on an ack. */
-export function rejected(result: WriteResult): { status: number; pointer: string | undefined; detail: string | undefined } {
+export function rejected(result: WriteResult): {
+  status: number
+  pointer: string | undefined
+  detail: string | undefined
+} {
   if (result.ok) throw new Error(`acked: ${JSON.stringify(result.document)}`)
-  return { status: result.status, pointer: result.errors[0]?.source?.pointer, detail: result.errors[0]?.detail }
+  return {
+    status: result.status,
+    pointer: result.errors[0]?.source?.pointer,
+    detail: result.errors[0]?.detail,
+  }
 }

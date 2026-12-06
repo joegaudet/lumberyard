@@ -9,13 +9,19 @@
   "license": "MIT",
   "scripts": {
     "build": "pnpm -r --filter './packages/*' run build",
+    "build:app": "pnpm --filter kb run build",
+    "typecheck": "pnpm --filter lumberyard-server --filter kb run typecheck",
+    "lint": "pnpm --filter kb run lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test scripts/*.test.mjs",
+    "test": "node --test scripts/*.test.mjs && pnpm --filter lumberyard-server test",
+    "test:ember": "pnpm --filter kb test",
+    "dev": "pnpm --filter lumberyard-server dev",
     "release": "pnpm build && node scripts/release-kit/publish.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",
-    "prettier": "^3.10.2"
+    "prettier": "^3.10.2",
+    "prettier-plugin-ember-template-tag": "^2.1.8"
   }
 }

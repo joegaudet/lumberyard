@@ -23,7 +23,11 @@ module('Acceptance | notes', function (hooks) {
   const kb = setupKb(hooks)
 
   test('the grid shows the notes, the last changed first, with the filters', async function (assert) {
-    const checklist = kb.backend.seedDocument({ title: 'Release checklist', owner: ANA, project: 'millwork' })
+    const checklist = kb.backend.seedDocument({
+      title: 'Release checklist',
+      owner: ANA,
+      project: 'millwork',
+    })
     const questions = kb.backend.seedDocument({
       title: 'Sync questions',
       owner: BEN,
@@ -57,7 +61,11 @@ module('Acceptance | notes', function (hooks) {
 
   test('the board shows the notes by status, and a move changes the status', async function (assert) {
     const checklist = kb.backend.seedDocument({ title: 'Release checklist', owner: ANA })
-    const questions = kb.backend.seedDocument({ title: 'Sync questions', owner: BEN, status: 'in-review' })
+    const questions = kb.backend.seedDocument({
+      title: 'Sync questions',
+      owner: BEN,
+      status: 'in-review',
+    })
     await visit('/notes')
     const list = new NotesListHarness(ember())
     await list.showBoard()
@@ -98,9 +106,14 @@ module('Acceptance | notes', function (hooks) {
     await note.owner.should.equal('Ana Lima')
     await note.publishState.should.equal('Not published')
 
-    const record = await eventually(() => kb.backend.get('document', id), found => found !== undefined)
+    const record = await eventually(
+      () => kb.backend.get('document', id),
+      found => found !== undefined,
+    )
     assert.deepEqual(
-      ['title', 'kind', 'project', 'group', 'parent', 'status'].map(name => attribute(record, name)),
+      ['title', 'kind', 'project', 'group', 'parent', 'status'].map(name =>
+        attribute(record, name),
+      ),
       ['Release checklist', 'note', 'millwork', 'codegen', CODEGEN, 'draft'],
       'the server has the note',
     )
@@ -181,24 +194,36 @@ module('Acceptance | notes', function (hooks) {
     await note.threads.authors.should.deep.equal(['Ana Lima'])
 
     // The server gets a comment event, and tells Ben (the owner).
-    const events = await eventually(() => kb.backend.all('comment-event'), list => list.length === 1)
+    const events = await eventually(
+      () => kb.backend.all('comment-event'),
+      list => list.length === 1,
+    )
     assert.deepEqual(
       [attribute(events[0], 'document'), attribute(events[0], 'kind')],
       [id, 'commented'],
       'the comment event of the thread',
     )
-    const benUnread = await eventually(() => kb.backend.live.server.notifications.unreadCount(BEN.id), n => n === 1)
+    const benUnread = await eventually(
+      () => kb.backend.live.server.notifications.unreadCount(BEN.id),
+      n => n === 1,
+    )
     assert.strictEqual(benUnread, 1, 'the owner has a notification')
 
     // Ben has the thread in his editor, and replies.
-    const threads = await eventually(() => benNote.threads(), list => list.length === 1)
+    const threads = await eventually(
+      () => benNote.threads(),
+      list => list.length === 1,
+    )
     const thread = threads[0]
     assert.strictEqual(thread?.comments[0]?.body, 'Which queue?')
     assert.strictEqual(attribute(events[0], 'threadId'), thread?.id, 'the event names the thread')
     await benNote.reply(thread?.id ?? '', 'The write queue.')
     await note.threads.comments.should.deep.equal(['Which queue?', 'The write queue.'])
     await note.threads.authors.should.deep.equal(['Ana Lima', 'Ben Okafor'])
-    const anaUnread = await eventually(() => kb.backend.live.server.notifications.unreadCount(ANA.id), n => n === 1)
+    const anaUnread = await eventually(
+      () => kb.backend.live.server.notifications.unreadCount(ANA.id),
+      n => n === 1,
+    )
     assert.strictEqual(anaUnread, 1, 'Ana (an earlier author) has the reply')
 
     // Ana resolves it; Ben sees it resolved.
@@ -210,7 +235,10 @@ module('Acceptance | notes', function (hooks) {
       list => list.length === 3,
     )
     assert.deepEqual(kinds, ['commented', 'replied', 'resolved'])
-    const resolved = await eventually(() => benNote.threads()[0]?.resolved, done => done === true)
+    const resolved = await eventually(
+      () => benNote.threads()[0]?.resolved,
+      done => done === true,
+    )
     assert.true(resolved, 'Ben sees the thread resolved')
 
     await note.threads.reopen()

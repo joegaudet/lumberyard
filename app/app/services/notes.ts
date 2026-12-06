@@ -52,7 +52,9 @@ export default class NotesService extends Service {
   async loadOne(id: string): Promise<boolean> {
     if (this.#made.has(id)) return false
     try {
-      this.#receive(await this.api.json<JsonApiDocument>(`/api/documents/${encodeURIComponent(id)}`))
+      this.#receive(
+        await this.api.json<JsonApiDocument>(`/api/documents/${encodeURIComponent(id)}`),
+      )
       return true
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return false
@@ -84,7 +86,10 @@ export default class NotesService extends Service {
   /** Changes the fields of a note. The owner stays. */
   async save(note: Document, fields: NoteFields): Promise<void> {
     const me = this.#me()
-    await this.dovetail.write(docRoom(note.id), documentOp(note.id, fields, me, note.owner?.id ?? me.id))
+    await this.dovetail.write(
+      docRoom(note.id),
+      documentOp(note.id, fields, me, note.owner?.id ?? me.id),
+    )
   }
 
   /**
@@ -92,7 +97,9 @@ export default class NotesService extends Service {
    * the note in the state `pending`, then sends each change of the state in the rooms.
    */
   async publish(id: string): Promise<void> {
-    const document = await this.api.post<JsonApiDocument>(`/api/documents/${encodeURIComponent(id)}/publish`)
+    const document = await this.api.post<JsonApiDocument>(
+      `/api/documents/${encodeURIComponent(id)}/publish`,
+    )
     if (document) this.#receive(document)
   }
 
@@ -100,7 +107,12 @@ export default class NotesService extends Service {
    * Tells the server about a comment on the text of a note (a Dovetail thread in the Yjs
    * document, which the server cannot read). The server sends the notifications from it.
    */
-  async commentEvent(noteId: string, threadId: string, commentId: string, kind: CommentEventKind): Promise<void> {
+  async commentEvent(
+    noteId: string,
+    threadId: string,
+    commentId: string,
+    kind: CommentEventKind,
+  ): Promise<void> {
     await this.dovetail.write(docRoom(noteId), commentEventOp(noteId, threadId, commentId, kind))
   }
 }

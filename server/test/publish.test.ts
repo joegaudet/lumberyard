@@ -91,7 +91,10 @@ async function note(change: Partial<KbDocument> = {}) {
   })
   const ydoc = new Y.Doc()
   const saved: Promise<void>[] = []
-  ydoc.on('update', (update: Uint8Array) => void saved.push(docs.append(`doc:${id}`, 'body', toBase64(update))))
+  ydoc.on(
+    'update',
+    (update: Uint8Array) => void saved.push(docs.append(`doc:${id}`, 'body', toBase64(update))),
+  )
   const fragment = ydoc.getXmlFragment('default')
   const add = async (type: 'paragraph' | 'heading', text: string) => {
     const element = new Y.XmlElement(type)
@@ -151,13 +154,19 @@ describe('publish a new note', () => {
 
     const text = gh.fileText(MILLWORK, pull.head, FILE)
     assert.ok(text)
-    assert.equal(gh.fileText(MILLWORK, 'main', FILE), null, 'the base branch changes only with the merge')
+    assert.equal(
+      gh.fileText(MILLWORK, 'main', FILE),
+      null,
+      'the base branch changes only with the merge',
+    )
     assert.ok(text.includes('<h1>Release plan</h1>'))
     assert.ok(text.includes('<p class="lead">We ship in two steps.</p>'))
     assert.ok(text.includes('<section id="steps">'))
     assert.ok(text.includes('<p>First the server, then the app.</p>'))
     assert.ok(text.includes('<dd data-meta="owner">Ana Lima</dd>'))
-    assert.deepEqual(readNotePage(text).changelog, [{ date: '2026-12-06', author: 'Ana Lima', change: 'First version.' }])
+    assert.deepEqual(readNotePage(text).changelog, [
+      { date: '2026-12-06', author: 'Ana Lima', change: 'First version.' },
+    ])
 
     assert.deepEqual(done.publish, {
       state: 'open',
@@ -171,7 +180,10 @@ describe('publish a new note', () => {
     assert.equal(done.prBranch, pull.head)
     assert.equal(done.baseHash, null)
     assert.deepEqual(states(id), ['pending', 'open'])
-    assert.ok(w.feed.published.some(p => p.room === `doc:${id}`), 'the note room gets the state too')
+    assert.ok(
+      w.feed.published.some(p => p.room === `doc:${id}`),
+      'the note room gets the state too',
+    )
     assert.deepEqual(errors, [])
   })
 
@@ -198,7 +210,11 @@ describe('publish a new note', () => {
     await w.repos.updateDocument({ ...merged, title: 'Release plan, version two' })
     const done = await publish(id)
     assert.equal(done.publish.key, 'notes/2026-12-01-release-plan')
-    assert.ok(gh.fileText(MILLWORK, pullOf(MILLWORK, 2).head, FILE)?.includes('<h1>Release plan, version two</h1>'))
+    assert.ok(
+      gh
+        .fileText(MILLWORK, pullOf(MILLWORK, 2).head, FILE)
+        ?.includes('<h1>Release plan, version two</h1>'),
+    )
   })
 })
 
@@ -213,10 +229,13 @@ describe('publish again', () => {
     assert.equal(gh.pulls.length, 1, 'no second pull request')
     const text = gh.fileText(MILLWORK, pullOf(MILLWORK, 1).head, FILE)
     assert.ok(text?.includes('<p>More text.</p>'))
-    assert.deepEqual(readNotePage(text ?? '').changelog.map(r => [r.author, r.change]), [
-      ['Ana Lima', 'First version.'],
-      ['Bo Lund', 'Changed in Lumberyard.'],
-    ])
+    assert.deepEqual(
+      readNotePage(text ?? '').changelog.map(r => [r.author, r.change]),
+      [
+        ['Ana Lima', 'First version.'],
+        ['Bo Lund', 'Changed in Lumberyard.'],
+      ],
+    )
     assert.equal(second.publish.state, 'open')
     assert.equal(second.publish.prUrl, first.publish.prUrl)
     assert.equal(second.publish.hash, sha256(text ?? ''))
@@ -240,7 +259,11 @@ describe('publish again', () => {
     assert.equal(second.publish.prUrl, `https://github.com/${MILLWORK}/pull/2`)
     const text = gh.fileText(MILLWORK, pullOf(MILLWORK, 2).head, FILE) ?? ''
     assert.equal(readNotePage(text).changelog.length, 2)
-    assert.equal(sha256(gh.fileText(MILLWORK, 'main', FILE) ?? ''), first.publish.hash, 'main keeps version one')
+    assert.equal(
+      sha256(gh.fileText(MILLWORK, 'main', FILE) ?? ''),
+      first.publish.hash,
+      'main keeps version one',
+    )
   })
 
   it('finds a merge that the check did not see yet', async () => {
@@ -336,7 +359,10 @@ describe('the guard: no write over a change in git', () => {
 
     const failed = await publish(id)
     assert.equal(failed.publish.state, 'failed')
-    assert.match(failed.publish.error ?? '', new RegExp(`on the branch ${head} changed after the last publish`))
+    assert.match(
+      failed.publish.error ?? '',
+      new RegExp(`on the branch ${head} changed after the last publish`),
+    )
     assert.equal(gh.fileText(MILLWORK, head, FILE), edited)
   })
 })

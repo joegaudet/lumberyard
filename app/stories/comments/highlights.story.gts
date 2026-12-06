@@ -17,6 +17,8 @@ const props = createStoryProps({
 
 const THREADS = ['the same contract', 'The generated files are committed.']
 const DRAFT = 'the schemas, the enums and the validators'
+// In a constant, so the format of the template does not break the text of the draft range.
+const SUMMARY = `The client and the server read the same contract. Codegen reads it and writes ${DRAFT}.`
 
 /** The range of the first `text` in `root`. */
 function rangeOf(root: Element, text: string): Range | null {
@@ -38,7 +40,10 @@ const ranges = (root: Element, texts: string[]) =>
 const highlights = modifier((element: HTMLElement, [active, draft]: [string, boolean]) => {
   const focused = THREADS.find(text => active !== 'none' && text.includes(active))
   paint(document, {
-    thread: ranges(element, THREADS.filter(text => text !== focused)),
+    thread: ranges(
+      element,
+      THREADS.filter(text => text !== focused),
+    ),
     active: focused ? ranges(element, [focused]) : [],
     draft: draft ? ranges(element, [DRAFT]) : [],
   })
@@ -49,14 +54,14 @@ export const story = { name: 'Comments/Highlights', props, parameters: { order: 
 
 export const template = <template>
   <article
-    style="max-width: 40rem; padding: 1.5rem; background: var(--background); color: var(--foreground); line-height: 1.7"
+    style='max-width: 40rem; padding: 1.5rem; background: var(--background); color: var(--foreground); line-height: 1.7'
     {{highlights props.active props.draft}}
   >
-    <section id="summary">
+    <section id='summary'>
       <h2>Summary</h2>
-      <p>The client and the server read the same contract. Codegen reads it and writes the schemas, the enums and the validators.</p>
+      <p>{{SUMMARY}}</p>
     </section>
-    <section id="goals">
+    <section id='goals'>
       <h2>Goals</h2>
       <p>One contract for each record. The generated files are committed.</p>
     </section>

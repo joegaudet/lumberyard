@@ -24,13 +24,25 @@ function check(condition, text) {
 
 async function person(browser, login) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  const signIn = await context.request.post(`${BASE}/auth/dev`, { data: { login }, headers: { origin: BASE } })
-  check(signIn.ok(), `dev sign-in of ${login}: ${signIn.status()}. Is the server a dev run (npm run dev)?`)
+  const signIn = await context.request.post(`${BASE}/auth/dev`, {
+    data: { login },
+    headers: { origin: BASE },
+  })
+  check(
+    signIn.ok(),
+    `dev sign-in of ${login}: ${signIn.status()}. Is the server a dev run (npm run dev)?`,
+  )
   const page = await context.newPage()
-  page.on('response', r => r.status() >= 400 && problems.push(`${login}: HTTP ${r.status()} ${r.request().method()} ${r.url()}`))
+  page.on(
+    'response',
+    r =>
+      r.status() >= 400 &&
+      problems.push(`${login}: HTTP ${r.status()} ${r.request().method()} ${r.url()}`),
+  )
   page.on('console', m => {
     // A failed request is in the responses, with its URL.
-    if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) problems.push(`${login}: console: ${m.text()}`)
+    if (m.type() === 'error' && !m.text().startsWith('Failed to load resource'))
+      problems.push(`${login}: console: ${m.text()}`)
   })
   page.on('pageerror', e => problems.push(`${login}: page error: ${e.message}`))
   return { login, context, page }
@@ -46,7 +58,10 @@ async function pageFrame(page) {
 }
 
 const inboxCount = async who =>
-  Number((await who.page.locator('[data-test-inbox-button]').first().innerText()).replace(/\D+/g, '') || 0)
+  Number(
+    (await who.page.locator('[data-test-inbox-button]').first().innerText()).replace(/\D+/g, '') ||
+      0,
+  )
 
 async function comments(ana, bo) {
   for (const who of [ana, bo]) {
@@ -72,18 +87,31 @@ async function comments(ana, bo) {
   await ana.page.locator('[data-test-add-comment]').click({ timeout: 5000 })
   await ana.page.getByLabel('Comment', { exact: true }).fill('Is this the plan for 1.2 or for 2.0?')
   await ana.page.locator('[data-test-margin] [data-test-fw-submit]').first().click()
-  await ana.page.locator('[data-test-thread] [data-test-comment-body]').first().waitFor({ timeout: WAIT })
+  await ana.page
+    .locator('[data-test-thread] [data-test-comment-body]')
+    .first()
+    .waitFor({ timeout: WAIT })
   step('ana comments on', JSON.stringify(picked))
 
-  await bo.page.locator('[data-test-thread] [data-test-comment-body]', { hasText: '1.2 or for 2.0' }).waitFor({ timeout: WAIT })
-  const quote = await bo.page.locator('[data-test-thread] [data-test-thread-quote]').first().innerText()
-  check(quote.includes(picked), `bo sees the quote ${JSON.stringify(quote)}, not ${JSON.stringify(picked)}`)
+  await bo.page
+    .locator('[data-test-thread] [data-test-comment-body]', { hasText: '1.2 or for 2.0' })
+    .waitFor({ timeout: WAIT })
+  const quote = await bo.page
+    .locator('[data-test-thread] [data-test-thread-quote]')
+    .first()
+    .innerText()
+  check(
+    quote.includes(picked),
+    `bo sees the quote ${JSON.stringify(quote)}, not ${JSON.stringify(picked)}`,
+  )
   step('bo sees the thread live, with its quote')
 
   await bo.page.locator('[data-test-thread-reply]').first().click()
   await bo.page.getByLabel('Reply', { exact: true }).fill('For 1.2: the codegen part ships first.')
   await bo.page.locator('[data-test-reply-form] [data-test-fw-submit]').first().click()
-  await ana.page.locator('[data-test-comment-body]', { hasText: 'codegen part ships first' }).waitFor({ timeout: WAIT })
+  await ana.page
+    .locator('[data-test-comment-body]', { hasText: 'codegen part ships first' })
+    .waitFor({ timeout: WAIT })
   step('ana sees the reply of bo live')
 
   await ana.page.getByText(`bo replied on ${PAGE_TITLE}`).first().waitFor({ timeout: WAIT })
@@ -91,11 +119,18 @@ async function comments(ana, bo) {
   check((await inboxCount(bo)) >= 1, 'the inbox of bo (the page owner) is empty')
   step('the toast names bo, and both inboxes have the notifications')
 
-  const highlights = await ana.frame.evaluate(() => (globalThis.CSS?.highlights ? [...CSS.highlights.keys()] : []))
+  const highlights = await ana.frame.evaluate(() =>
+    globalThis.CSS?.highlights ? [...CSS.highlights.keys()] : [],
+  )
   check(highlights.length > 0, 'the page has no highlight for the thread')
-  const threads = await (await ana.context.request.get(`${BASE}/api/threads?page=${encodeURIComponent(PAGE)}`)).json()
+  const threads = await (
+    await ana.context.request.get(`${BASE}/api/threads?page=${encodeURIComponent(PAGE)}`)
+  ).json()
   const anchor = threads.data.at(-1)?.attributes.anchor
-  check(anchor?.exact === picked && anchor.section === 'summary', `the anchor is ${JSON.stringify(anchor)}`)
+  check(
+    anchor?.exact === picked && anchor.section === 'summary',
+    `the anchor is ${JSON.stringify(anchor)}`,
+  )
   step('the page shows the highlight, and the server has the anchor')
 }
 
@@ -115,11 +150,15 @@ async function notes(ana, bo) {
 
   await anaText.click()
   await ana.page.keyboard.type('Sign in with GitHub, then turn on kb.editing for the editors.')
-  await bo.page.locator('[data-test-note] .ProseMirror', { hasText: 'turn on kb.editing' }).waitFor({ timeout: WAIT })
+  await bo.page
+    .locator('[data-test-note] .ProseMirror', { hasText: 'turn on kb.editing' })
+    .waitFor({ timeout: WAIT })
   await boText.click()
   await bo.page.keyboard.press('End')
   await bo.page.keyboard.type(' Check the backups first.')
-  await ana.page.locator('[data-test-note] .ProseMirror', { hasText: 'backups' }).waitFor({ timeout: WAIT })
+  await ana.page
+    .locator('[data-test-note] .ProseMirror', { hasText: 'backups' })
+    .waitFor({ timeout: WAIT })
   step('ana and bo see the text of the other live')
 
   await anaText.click()
@@ -130,14 +169,18 @@ async function notes(ana, bo) {
   const box = ana.page.getByLabel('Comment on the selected text')
   await box.fill('Who owns the GitHub app?')
   await ana.page.locator('form', { has: box }).locator('[data-test-fw-submit]').click()
-  await bo.page.locator('[data-test-note-comment-body]', { hasText: 'GitHub app' }).waitFor({ timeout: WAIT })
+  await bo.page
+    .locator('[data-test-note-comment-body]', { hasText: 'GitHub app' })
+    .waitFor({ timeout: WAIT })
   step('bo sees the comment of ana on the note')
 
   await bo.page.locator('[data-test-note-thread-reply]').first().click()
   const reply = bo.page.getByLabel('Reply', { exact: true })
   await reply.fill('Joe does. I will ask.')
   await bo.page.locator('form', { has: reply }).locator('[data-test-fw-submit]').click()
-  await ana.page.locator('[data-test-note-comment-body]', { hasText: 'I will ask' }).waitFor({ timeout: WAIT })
+  await ana.page
+    .locator('[data-test-note-comment-body]', { hasText: 'I will ask' })
+    .waitFor({ timeout: WAIT })
   await ana.page.getByText('bo replied on Release checklist').first().waitFor({ timeout: WAIT })
   step('ana sees the reply of bo, and a toast that names bo')
 }
@@ -148,7 +191,10 @@ async function notes(ana, bo) {
     const ana = await person(browser, 'ana')
     const bo = await person(browser, 'bo')
     const flags = await (await ana.context.request.get(`${BASE}/api/flags`)).json()
-    check(flags['kb.comments'] && flags['kb.editing'], `the flags for ana are ${JSON.stringify(flags)}: turn on kb.comments and kb.editing`)
+    check(
+      flags['kb.comments'] && flags['kb.editing'],
+      `the flags for ana are ${JSON.stringify(flags)}: turn on kb.comments and kb.editing`,
+    )
     await comments(ana, bo)
     await notes(ana, bo)
     check(problems.length === 0, `the browsers had errors:\n  ${problems.join('\n  ')}`)
