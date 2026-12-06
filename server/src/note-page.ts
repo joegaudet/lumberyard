@@ -175,7 +175,7 @@ ${rows}
   </table></div>
 </section>
 
-<p class="foot">The knowledge base app wrote this page from a note. Git is the source of truth: the app does not write over a change in git.</p>
+<p class="foot">Lumberyard wrote this page from a note. Git is the source of truth: the app does not write over a change in git.</p>
 </main>
 </div>
 <!-- skillsaw:script --><!-- /skillsaw:script -->

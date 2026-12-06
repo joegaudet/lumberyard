@@ -2,7 +2,7 @@
   "name": "kb",
   "version": "0.0.0",
   "private": true,
-  "description": "The Ember app of the live Workbench knowledge base: comments on pages, and notes",
+  "description": "Lumberyard, the live Workbench knowledge base: the Ember app. Comments on pages, and notes",
   "license": "MIT",
   "exports": {
     "./tests/*": "./tests/*",

@@ -25,7 +25,7 @@ export default class CommentsTemplate extends Component {
       {{else}}
         <FeatureOff
           @title="Comments are off"
-          @text="The comments of the knowledge base are off for you."
+          @text="The comments of Lumberyard are off for you."
           data-test-feature="comments"
         />
       {{/if}}

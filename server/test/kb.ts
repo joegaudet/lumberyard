@@ -12,7 +12,7 @@ import type { KbUser } from '../src/types.ts'
 import { FIXTURES, world } from './world.ts'
 
 export const SECRET = 'a-test-secret-with-more-than-32-characters'
-export const APP_HTML = '<!doctype html><title>KB app</title><div id="app"></div>\n'
+export const APP_HTML = '<!doctype html><title>Lumberyard</title><div id="app"></div>\n'
 export const APP_JS = 'console.log("kb")\n'
 
 /** A folder like `app/dist`: index.html and one hashed asset. */

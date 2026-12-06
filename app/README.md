@@ -1,6 +1,6 @@
-# The knowledge base app
+# Lumberyard: the app
 
-This is the Ember app of the live Workbench knowledge base. It shows the pages of the index
+This is the Ember app of Lumberyard, the live Workbench knowledge base. It shows the pages of the index
 (`index.json`) in a frame, and it adds two things:
 
 - comment threads on each page, live, with presence;

@@ -213,7 +213,7 @@ describe('publish again', () => {
     assert.ok(text?.includes('<p>More text.</p>'))
     assert.deepEqual(readNotePage(text ?? '').changelog.map(r => [r.author, r.change]), [
       ['Ana Lima', 'First version.'],
-      ['Bo Lund', 'Changed in the knowledge base.'],
+      ['Bo Lund', 'Changed in Lumberyard.'],
     ])
     assert.equal(second.publish.state, 'open')
     assert.equal(second.publish.prUrl, first.publish.prUrl)
@@ -309,7 +309,7 @@ describe('the guard: no write over a change in git', () => {
     await add('paragraph', 'Text.')
     const failed = await publish(id)
     assert.equal(failed.publish.state, 'failed')
-    assert.match(failed.publish.error ?? '', /is on main already, and the knowledge base did not write it/)
+    assert.match(failed.publish.error ?? '', /is on main already, and Lumberyard did not write it/)
     assert.equal(gh.pulls.length, 0)
     assert.equal(gh.repos.get(MILLWORK)?.branches.size, 1, 'no branch')
   })

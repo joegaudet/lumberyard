@@ -1,7 +1,11 @@
-# The knowledge base app: the contract
+# Lumberyard: the contract
 
-This file is the contract between the server (`server/`) and the Ember app (`app/`) of the live
-knowledge base. Change it first, then change the code on the two sides.
+This file is the contract between the server (`server/`) and the Ember app (`app/`) of
+Lumberyard, the live Workbench knowledge base. Change it first, then change the code on the two
+sides. The code keeps the short name `kb`: the `_kb` folder, the `KB_*` settings, the `kb/`
+modules of the app and the `kb` room.
+
+Lumberyard runs at `https://lumberyard.ember-workbench.dev` (planned).
 
 The app adds two things to the Workbench knowledge base:
 

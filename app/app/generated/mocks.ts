@@ -252,10 +252,10 @@ export const harnesses = [
 const document = {
   openapi: "3.1.0",
   info: {
-    title: "Ember Workbench knowledge base",
+    title: "Lumberyard",
     version: "1.0.0",
     description:
-      "The JSON:API resources of the live knowledge base (CONTRACT.md). The server writes them, the app reads them from the HTTP routes and from the Dovetail store feed. Millwork codegen reads this file: `npm run codegen` in app/.",
+      "The JSON:API resources of Lumberyard, the live Workbench knowledge base (CONTRACT.md). The server writes them, the app reads them from the HTTP routes and from the Dovetail store feed. Millwork codegen reads this file: `npm run codegen` in app/.",
   },
   paths: {
     "/api/me": {

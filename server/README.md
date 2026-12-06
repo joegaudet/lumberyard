@@ -1,6 +1,6 @@
-# The knowledge base server
+# Lumberyard: the server
 
-This server runs the live Workbench knowledge base. `../CONTRACT.md` is the contract between
+This server runs Lumberyard, the live Workbench knowledge base. `../CONTRACT.md` is the contract between
 this server and the app in `../app/`. Read it first.
 
 The server does these tasks:
@@ -84,7 +84,7 @@ node ../e2e/smoke.cjs
 |---|---|---|
 | `PORT` | `8787` | The HTTP port. |
 | `HOST` | `0.0.0.0` (`127.0.0.1` in dev) | The address to listen on. |
-| `KB_PUBLIC_URL` | none | The public origin of the app, for example `https://kb.example.com`. The GitHub callback and the origin check use it. Without it, the server uses the `Host` header. Set it in production. |
+| `KB_PUBLIC_URL` | none | The public origin of the app, for example `https://lumberyard.ember-workbench.dev`. The GitHub callback and the origin check use it. Without it, the server uses the `Host` header. Set it in production. |
 | `KB_SECRET` | random (not in production) | The key that signs the session cookie and the Dovetail tokens. At least 32 characters. If you change it, all users must sign in again. |
 | `KB_INDEX` | the fixture in dev | The path or the URL of `index.json`. Required. |
 | `KB_PAGES_ROOT` | the folder of `index.json` | The folder that each local page must be in. A local build has page URLs that go out of the folder of `index.json` (to the checkouts of the projects). Set this to the folder that holds them all, for example `~/dev`. |
@@ -158,7 +158,7 @@ Run one Node process and one Postgres database.
 
 1. Make a Postgres database. Set `DATABASE_URL`. The server makes and updates its tables at the
    start.
-2. Make a GitHub OAuth app. Set its callback URL to `<KB_PUBLIC_URL>/auth/github/callback`. Set
+2. Make a GitHub OAuth app with the name Lumberyard. Set its callback URL to `<KB_PUBLIC_URL>/auth/github/callback`. Set
    `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
 3. Make a fine-grained GitHub token for the publish. Give it these permissions on the repo of each
    project and on the Workbench repo: Contents (read and write) and Pull requests (read and

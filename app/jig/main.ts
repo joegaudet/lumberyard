@@ -18,7 +18,7 @@ void startJig({
   App,
   config,
   modules: compatModules,
-  title: 'Workbench knowledge base',
+  title: 'Lumberyard',
   themes: ['light', 'dark'],
   stories: allStories,
   // The live stories use the fake server: a request to the real API is a mistake.

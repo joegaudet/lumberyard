@@ -1,8 +1,8 @@
 {
-  "name": "ember-workbench-kb-server",
+  "name": "lumberyard-server",
   "private": true,
   "type": "module",
-  "description": "The server of the live Workbench knowledge base: the API, sign-in, Dovetail rooms and the publish of notes.",
+  "description": "Lumberyard, the live Workbench knowledge base: the server. It has the API, sign-in, Dovetail rooms and the publish of notes.",
   "engines": {
     "node": ">=22.18.0"
   },

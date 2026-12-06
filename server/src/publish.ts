@@ -145,7 +145,7 @@ export class Publisher {
     if (baseNow !== baseHash) {
       throw new Error(
         baseHash === null
-          ? `${file} is on ${base} already, and the knowledge base did not write it. The publish stops, so it does not write over a change in git.`
+          ? `${file} is on ${base} already, and Lumberyard did not write it. The publish stops, so it does not write over a change in git.`
           : baseNow === null
             ? `${file} is not on ${base} any more. The publish stops, so it does not write over a change in git.`
             : `${file} on ${base} changed after the last publish. The publish stops, so it does not write over a change in git. Copy the change into the note, or remove it in git, then publish again.`,
@@ -181,7 +181,7 @@ export class Publisher {
     const row = {
       date: today,
       author: actor.name || actor.login,
-      change: before.changelog.length === 0 ? 'First version.' : 'Changed in the knowledge base.',
+      change: before.changelog.length === 0 ? 'First version.' : 'Changed in Lumberyard.',
     }
     const text = renderNotePage({ ...page, updated: today, changelog: [...before.changelog, row] })
     const bytes = new TextEncoder().encode(text)
@@ -201,7 +201,7 @@ export class Publisher {
       head: branch,
       base,
       body: [
-        `The knowledge base app made this pull request from the note ${code(note.title)} (${code(`kb:doc:${note.id}`)}).`,
+        `Lumberyard made this pull request from the note ${code(note.title)} (${code(`kb:doc:${note.id}`)}).`,
         '',
         `- File: ${code(file)}`,
         `- Published by: ${code(actor.name || actor.login)}`,

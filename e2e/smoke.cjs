@@ -1,4 +1,4 @@
-// The smoke test of the knowledge base: two people (ana and bo) in two browsers, on the real
+// The smoke test of Lumberyard, the live knowledge base: two people (ana and bo) in two browsers, on the real
 // server and the built app. It checks the live comments on a page, the live text and comments of
 // a note, the inbox and the toasts. It does not publish.
 //

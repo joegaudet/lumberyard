@@ -22,7 +22,7 @@ export default class AppHeader extends Component {
     <nav class="kb-nav" aria-label="Main" data-test-app-header>
       <LinkTo @route="index" class="kb-brand" data-test-brand>
         <img src="/logo.svg" alt="" width="28" height="28" />
-        <span>Workbench <span class="wide-only">knowledge base</span></span>
+        <span>Lumberyard</span>
       </LinkTo>
       <ul class="kb-links">
         <li><LinkTo @route="index" data-test-nav="pages">Pages</LinkTo></li>

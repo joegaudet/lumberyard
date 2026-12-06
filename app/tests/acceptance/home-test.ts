@@ -1,7 +1,7 @@
 // The home page: the tree of the index, and the search over the pages and their sections.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { currentURL, visit } from '@ember/test-helpers'
+import { currentURL, find, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
 import { PageSearchHarness, PageTreeHarness } from '../harnesses/home.ts'
@@ -11,6 +11,13 @@ import { OFFLINE, ONE_CONTRACT } from '../../fake/fixtures.ts'
 module('Acceptance | home', function (hooks) {
   setupApplicationTest(hooks)
   setupKb(hooks)
+
+  test('the header names the app Lumberyard', async function (assert) {
+    await visit('/')
+    const brand = find('[data-test-brand]')
+    assert.strictEqual(brand?.textContent?.replace(/\s+/g, ' ').trim(), 'Lumberyard')
+    assert.strictEqual(brand?.getAttribute('href'), '/')
+  })
 
   test('the tree shows each project, its groups, and the pages nested by parent', async function () {
     await visit('/')

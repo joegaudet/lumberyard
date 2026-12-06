@@ -22,7 +22,7 @@ export default class NotesTemplate extends Component {
       <div class="kb-page" data-test-route="notes">
         <FeatureOff
           @title="Notes are off"
-          @text="The notes of the knowledge base are off for you."
+          @text="The notes of Lumberyard are off for you."
           data-test-feature="notes"
         />
       </div>

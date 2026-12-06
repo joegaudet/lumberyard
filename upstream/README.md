@@ -1,6 +1,6 @@
 # Changes for other Workbench repos
 
-The live knowledge base needs two changes in other repos. They are here as patch series, because
+Lumberyard (the live knowledge base) needs two changes in other repos. They are here as patch series, because
 the session that made them could not push to those repos. Apply each series on the `main` of its
 repo, run the gates of the repo, and open a pull request. Then delete this folder.
 
@@ -24,7 +24,7 @@ The results of the gates when the patches were made:
 - Dovetail: `pnpm gate` passes all 10 steps on each commit. Unit tests: 598 pass. Ember tests:
   101 pass.
 
-The knowledge base app does not need these releases to run. It uses Dovetail 1.0.1 from npm. When
+Lumberyard does not need these releases to run. It uses Dovetail 1.0.1 from npm. When
 Dovetail has the editor changes on npm, the app can show the comment marks of a note in its own
 extension, and let the authors edit and delete their comments on a note. When Skillsaw has the
 `note` kind on npm, `skillsaw tree` finds the notes that the app publishes.
