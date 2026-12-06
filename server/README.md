@@ -33,6 +33,10 @@ npm run dev
 - The index is the test fixture (`test/fixtures/index.json`), with two pages.
 - The database is PGlite in memory. Set `KB_DATA_DIR` to keep the data between runs.
 - The dev sign-in is on (`KB_DEV_LOGIN=1`). The editors are `ana` and `bo`.
+- `kb.editing` is on for the editors (`KB_FLAGS`), so they can write notes.
+- A publish answers 503. The dev run does not use the `GITHUB_TOKEN` of your shell, because a
+  publish with it opens a real pull request. To publish from a dev run, set
+  `KB_DEV_GITHUB_TOKEN` (and point `KB_WORKBENCH_REPO` and the index at repos for tests).
 - The server restarts when you change a file.
 
 Each variable that you set wins over these defaults. For example, to use the index of a real
@@ -64,6 +68,16 @@ The tests use PGlite in memory, a fake GitHub (`test/fake-github.ts`) and the fi
 `test/fixtures/`. They do not use the network. The end-to-end test (`test/e2e.test.ts`) starts
 the server on a free port and connects two Dovetail clients over WebSocket.
 
+The smoke test (`../e2e/smoke.cjs`) uses two real browsers on a dev run and the built app. It
+checks the live comments on a page, the live text and comments of a note, the inbox and the
+toasts. It needs Playwright with Chromium.
+
+```sh
+(cd ../app && npm run build)
+npm run dev &
+node ../e2e/smoke.cjs
+```
+
 ## Environment variables
 
 | Variable | Default | Use |
@@ -79,6 +93,7 @@ the server on a free port and connects two Dovetail clients over WebSocket.
 | `KB_PUBLIC_COMMENTS` | off | `1`: each signed-in user can read the comments and the notes. Only the editors can write. |
 | `KB_API_TOKENS` | none | The read-only API tokens of the agents: `<name>:<sha256 hex of the token>`, with commas between them. See "API tokens for agents". |
 | `KB_DEV_LOGIN` | off (`1` in dev) | `1`: adds `POST /auth/dev`. Never set it in production. The server does not start with it when `NODE_ENV=production`. |
+| `KB_DEV_GITHUB_TOKEN` | none | `npm run dev` only: the token of a publish. A dev run does not use `GITHUB_TOKEN`, so the token of your shell cannot open a real pull request by mistake. |
 | `DATABASE_URL` | none | The Postgres URL. Without it, the server uses PGlite. |
 | `KB_DATA_DIR` | none | The folder of the PGlite data. Without it and without `DATABASE_URL`, the data is in memory only. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | none | The GitHub OAuth app for the sign-in. |
