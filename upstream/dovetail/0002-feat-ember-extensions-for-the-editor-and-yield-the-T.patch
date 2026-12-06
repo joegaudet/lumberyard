@@ -1,0 +1,590 @@
+From afa0f5e5fe6c3d74c582ee8c15c8e258ab3c53f2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 04:15:08 +0000
+Subject: [PATCH 2/2] feat(ember): @extensions for the editor, and yield the
+ Tiptap editor
+
+<Dovetail::Editor> takes @extensions, a list of Tiptap extensions of the
+app. The editor adds them after StarterKit and the Dovetail extension,
+so they cannot replace these two. The block gets editor, the Tiptap
+editor, next to presence and features. It is undefined until the editor
+starts with the doc session.
+
+EditorHarness.marked(id) gives the text of each element of the content
+with the data-test-<id> attribute, for the marks and the decorations of
+an extension. A new Jig story shows an extension that marks [[Page]]
+links. ADR 0026 and the plan record the addition.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01E3gV83BmEBBcAAwezgxmwj
+---
+ .changeset/editor-extensions.md               |  7 ++
+ docs-app/app/templates/features/tiptap.md     | 76 ++++++++++++++++---
+ docs-app/app/templates/testing/harnesses.md   |  2 +-
+ docs-app/app/templates/tutorial/co-edit.md    |  4 +-
+ .../0013-tiptap-binding-and-doc-features.md   |  2 +
+ docs/adr/0018-ember-addon.md                  |  3 +
+ docs/adr/0026-knowledge-base-additions.md     | 28 ++++++-
+ docs/plan.md                                  |  7 +-
+ packages/ember/README.md                      |  9 ++-
+ .../ember/src/components/dovetail/editor.gts  | 33 ++++++--
+ .../assets/skills/dovetail-coedit/SKILL.md    |  5 +-
+ .../src/harnesses/ember/editor.ts             |  8 ++
+ .../stories/ember/editor-extensions.story.gts | 53 +++++++++++++
+ test-app/app/stories/ember/wiki-links.ts      | 36 +++++++++
+ test-app/tests/ember/editor-test.gts          | 53 +++++++++++++
+ 15 files changed, 298 insertions(+), 28 deletions(-)
+ create mode 100644 .changeset/editor-extensions.md
+ create mode 100644 test-app/app/stories/ember/editor-extensions.story.gts
+ create mode 100644 test-app/app/stories/ember/wiki-links.ts
+
+diff --git a/.changeset/editor-extensions.md b/.changeset/editor-extensions.md
+new file mode 100644
+index 0000000..8f2f917
+--- /dev/null
++++ b/.changeset/editor-extensions.md
+@@ -0,0 +1,7 @@
++---
++'@dovetail-ts/ember': minor
++'@dovetail-ts/test-support': minor
++'@dovetail-ts/skills': patch
++---
++
++`<Dovetail::Editor>` takes `@extensions`, a list of Tiptap extensions of the app. The editor adds them after StarterKit and the Dovetail extension, and they cannot replace these two. The block gets `editor`, the Tiptap editor, next to `presence` and `features`. It is undefined until the editor starts with the doc session. `EditorHarness.marked(id)` gives the text of each element of the content with the `data-test-<id>` attribute, for the marks and the decorations of an extension. The `dovetail-coedit` skill shows the new argument and the new yield.
+diff --git a/docs-app/app/templates/features/tiptap.md b/docs-app/app/templates/features/tiptap.md
+index 5d32a3f..bac3519 100644
+--- a/docs-app/app/templates/features/tiptap.md
++++ b/docs-app/app/templates/features/tiptap.md
+@@ -19,18 +19,70 @@ import { Editor } from '@dovetail-ts/ember/editor'
+ </template>
+ ```
+ 
+-| Argument   | Default          | What it does                                                 |
+-| ---------- | ---------------- | ------------------------------------------------------------ |
+-| `@room`    | none             | The room. The editor gets the document from the service.     |
+-| `@engine`  | the Yjs engine   | The engine of the document of `@room`.                       |
+-| `@doc`     | none             | A `LiveDoc` of your own, in place of `@room`. Needs `@user`. |
+-| `@user`    | the service user | The local user of the carets.                                |
+-| `@binding` | `yjsBinding`     | The binding of the engine.                                   |
+-| `@label`   | `Document`       | The accessible name of the text box.                         |
+-
+-It yields `presence` (the presence of the room) and `features` (the `Dovetail` object below).
+-`data-state` is `loading` until the doc session starts, then `syncing`, and `synced` when the
+-server has each local change.
++| Argument      | Default          | What it does                                                    |
++| ------------- | ---------------- | --------------------------------------------------------------- |
++| `@room`       | none             | The room. The editor gets the document from the service.        |
++| `@engine`     | the Yjs engine   | The engine of the document of `@room`.                          |
++| `@doc`        | none             | A `LiveDoc` of your own, in place of `@room`. Needs `@user`.    |
++| `@user`       | the service user | The local user of the carets.                                   |
++| `@binding`    | `yjsBinding`     | The binding of the engine.                                      |
++| `@label`      | `Document`       | The accessible name of the text box.                            |
++| `@extensions` | none             | More Tiptap extensions, after StarterKit and Dovetail (a list). |
++
++It yields `presence` (the presence of the room), `features` (the `Dovetail` object below) and
++`editor` (the Tiptap editor). `data-state` is `loading` until the doc session starts, then
++`syncing`, and `synced` when the server has each local change.
++
++### More extensions
++
++The editor always has StarterKit (without its undo) and the Dovetail extension. `@extensions`
++adds the Tiptap extensions of your app after these two:
++
++```gts
++import { Placeholder } from '@tiptap/extensions'
++import { Editor } from '@dovetail-ts/ember/editor'
++
++const extensions = [Placeholder.configure({ placeholder: 'Write a note' })]
++
++<template><Editor @room='note:1' @label='Note' @extensions={{extensions}} /></template>
++```
++
++Install each extension package that you use, as `@tiptap/extensions` here.
++
++- An extension of `@extensions` cannot replace StarterKit, Dovetail or an extension in them. Do
++  not give an extension with the same name as one of them: Tiptap does not support two
++  extensions with one name. To change StarterKit, make an editor of your own (below).
++- Give the same list on each render. A new list makes a new Tiptap editor.
++
++### The Tiptap editor
++
++`editor` is the Tiptap `Editor` of the component. Use it to read the selection, to run a
++command, or to listen to its events. It is undefined until the doc session starts, because the
++editor starts with the session. A modifier or a component that gets `editor` runs again when it
++changes:
++
++```gts
++import { modifier } from 'ember-modifier'
++import type { Editor as TiptapEditor } from '@tiptap/core'
++
++const onSelection = modifier((element: HTMLElement, [editor]: [TiptapEditor | undefined]) => {
++  if (!editor) return
++  const show = () => {
++    const { from, to } = editor.state.selection
++    element.textContent = `${to - from} characters selected`
++  }
++  editor.on('selectionUpdate', show)
++  return () => editor.off('selectionUpdate', show)
++})
++
++<template>
++  <Editor @room='note:1' as |e|>
++    <output {{onSelection e.editor}}></output>
++  </Editor>
++</template>
++```
++
++Do not call `editor.destroy()`: the component destroys the editor.
+ 
+ ## Add it to an editor of your own
+ 
+diff --git a/docs-app/app/templates/testing/harnesses.md b/docs-app/app/templates/testing/harnesses.md
+index a3a8661..05d1a8e 100644
+--- a/docs-app/app/templates/testing/harnesses.md
++++ b/docs-app/app/templates/testing/harnesses.md
+@@ -26,7 +26,7 @@ harness with the driver of your test: `new ConnectionBadgeHarness(ember())` in a
+ | `TypingHarness`          | `<Dovetail::Typing>`          | `idle`, `typing`                                  | `text()`.                                                                                                                                                                         |
+ | `LiveCursorsHarness`     | `<Dovetail::LiveCursors>`     |                                                   | `pointIn()`, `cursorNames()`, `position(name)`.                                                                                                                                   |
+ | `DeadLettersHarness`     | `<Dovetail::DeadLetters>`     | `empty`, `failed`                                 | `titles()`, `reasons()`, `retry(i)`, `discard(i)`.                                                                                                                                |
+-| `EditorHarness`          | `<Dovetail::Editor>`          | `loading`, `syncing`, `synced`                    | `type(text)`, `content()`, `carets()`.                                                                                                                                            |
++| `EditorHarness`          | `<Dovetail::Editor>`          | `loading`, `syncing`, `synced`                    | `type(text)`, `content()`, `carets()`, `marked(id)`.                                                                                                                              |
+ | `InboxButtonHarness`     | `<Dovetail::InboxButton>`     | `unread`, `empty`                                 | `unread()`, `label()`, `click()`.                                                                                                                                                 |
+ | `InboxHarness`           | `<Dovetail::Inbox>`           | `loading`, `error`, `empty`, `ready`              | `notifications()`, `states()`, `selectedTab()`, `showUnread()`, `showAll()`, `markRead(i)`, `archive(i)`, `markAllRead()`, `loadMore()`, `retry()`, `emptyText()`, `errorText()`. |
+ | `NotificationRowHarness` | One row of the inbox          | `unread`, `read`                                  | `text()`, `markRead()`, `archive()`, `canMarkRead()`. `inbox.notification(i)` gives it.                                                                                           |
+diff --git a/docs-app/app/templates/tutorial/co-edit.md b/docs-app/app/templates/tutorial/co-edit.md
+index d295bc4..693cb32 100644
+--- a/docs-app/app/templates/tutorial/co-edit.md
++++ b/docs-app/app/templates/tutorial/co-edit.md
+@@ -50,7 +50,9 @@ export default class NoteBody extends Component<NoteBodySignature> {
+ ```
+ 
+ With `@room`, the editor gets the document from the service (`dovetail.doc`) with the Yjs engine,
+-and the presence of the room. It yields `presence` and `features`.
++and the presence of the room. It yields `presence`, `features` and `editor` (the Tiptap editor,
++when the session starts). To add Tiptap extensions of your app, give them in `@extensions`: read
++[Tiptap co-edit](../features/tiptap.md).
+ 
+ ## What the editor does
+ 
+diff --git a/docs/adr/0013-tiptap-binding-and-doc-features.md b/docs/adr/0013-tiptap-binding-and-doc-features.md
+index 13bd211..988805f 100644
+--- a/docs/adr/0013-tiptap-binding-and-doc-features.md
++++ b/docs/adr/0013-tiptap-binding-and-doc-features.md
+@@ -40,3 +40,5 @@ not see the state of the other.
+ 
+ Changed by ADR 0025: the author of a comment and the name of a caret are client data, and the Loro
+ caret checks the color before it uses it.
++
++Added to by ADR 0026: `threads.edit`, `threads.remove` (a soft delete) and `threads.removeThread`.
+diff --git a/docs/adr/0018-ember-addon.md b/docs/adr/0018-ember-addon.md
+index 2ae5171..4a44f4c 100644
+--- a/docs/adr/0018-ember-addon.md
++++ b/docs/adr/0018-ember-addon.md
+@@ -79,3 +79,6 @@ awareness (ADR 0015). The components must use Joinery (ADR 0006).
+ 
+ Changed by ADR 0025: the components use only a hex color (`safeColor`) and only an `https:` avatar
+ URL (`@allowAvatarUrl`).
++
++Added to by ADR 0026: `<Dovetail::Editor>` takes `@extensions` after its fixed extensions, and
++yields its Tiptap `editor`.
+diff --git a/docs/adr/0026-knowledge-base-additions.md b/docs/adr/0026-knowledge-base-additions.md
+index b0bef71..2841965 100644
+--- a/docs/adr/0026-knowledge-base-additions.md
++++ b/docs/adr/0026-knowledge-base-additions.md
+@@ -9,9 +9,12 @@ have:
+ 
+ - The users of the app must edit and remove their comments. The comment threads of
+   `@dovetail-ts/tiptap` (ADR 0013) can only add a comment, and resolve or reopen a thread.
++- The editor of the app needs more Tiptap extensions (for example, links to the pages of the
++  knowledge base), and its code must read the selection and run commands. `<Dovetail::Editor>`
++  (ADR 0018) has a fixed list of extensions, and it does not give its Tiptap editor to the app.
+ 
+ These are additions. They do not change a decision of an earlier ADR. They add to the comment
+-threads of ADR 0013.
++threads of ADR 0013 and to the editor of ADR 0018.
+ 
+ ## Decisions
+ 
+@@ -39,6 +42,24 @@ threads of ADR 0013.
+ - A remove is not an erase. The history of a Loro document keeps the old body, and the updates
+   that a server keeps can also hold it.
+ 
++### More extensions and the Tiptap editor (`<Dovetail::Editor>`)
++
++- `@extensions` is a list of Tiptap extensions of the app. The editor adds them after
++  StarterKit (without its undo) and the Dovetail extension. The first two stay fixed: an
++  extension of the app cannot replace them, and the app must not give an extension with the name
++  of an extension in them. Tiptap does not support two extensions with one name. An app that must
++  change StarterKit makes an editor of its own with `createDovetail`.
++- The editor does not check the names. A check must call `addExtensions` of the Dovetail
++  extension one more time, and the Loro binding makes a caret store in that call.
++- The block gets `editor`, the Tiptap editor, next to `presence` and `features`. It is a tracked
++  field: undefined until the editor starts with the doc session (ADR 0020), then the editor. The
++  modifier that makes the editor sets it.
++- The modifier reads `@extensions`, so a new list makes a new Tiptap editor, as a new `@label`
++  does.
++- `EditorHarness.marked(id)` of `@dovetail-ts/test-support` gives the text of each element of the
++  content with the `data-test-<id>` attribute, so a test can see the marks and the decorations of
++  an extension.
++
+ ## Consequences
+ 
+ - A 1.0 client does not know `deleted`. It shows a removed comment with an empty body, and it
+@@ -46,3 +67,8 @@ threads of ADR 0013.
+ - The document keeps the records of the removed comments and threads.
+ - The `verb` type of `ActivityEvent` has more values. An exhaustive `switch` of an app on the
+   verb must add them.
++- The Jig story `Dovetail/Editor/Extra extension` shows an extension of an app that marks each
++  `[[Page]]` link. It uses only `@tiptap/core` and `@tiptap/pm`, because `test-app` has no other
++  Tiptap extension package, and a new package changes the lockfile.
++- The app can call each command of the Tiptap editor. A change of the content through it is an
++  edit of the local user, as a change by the keyboard is.
+diff --git a/docs/plan.md b/docs/plan.md
+index 90c0232..3d9cea4 100644
+--- a/docs/plan.md
++++ b/docs/plan.md
+@@ -292,9 +292,10 @@ old receiver can ignore is not a change of version, but it needs a conformance c
+ A live knowledge base app uses Dovetail from npm, and needs more features. These are additions:
+ they do not change a decision above. Each addition has an ADR:
+ 
+-| ADR  | Addition                                                                                      |
+-| ---- | --------------------------------------------------------------------------------------------- |
+-| 0026 | Comment edit and remove: `threads.edit`, `threads.remove` (a soft delete) and `removeThread`. |
++| ADR  | Addition                                                                                       |
++| ---- | ---------------------------------------------------------------------------------------------- |
++| 0026 | Comment edit and remove: `threads.edit`, `threads.remove` (a soft delete) and `removeThread`.  |
++| 0026 | `<Dovetail::Editor>`: `@extensions` after the fixed extensions, and the Tiptap `editor` yield. |
+ 
+ ## Open risks
+ 
+diff --git a/packages/ember/README.md b/packages/ember/README.md
+index a1c4674..adc5b8e 100644
+--- a/packages/ember/README.md
++++ b/packages/ember/README.md
+@@ -142,8 +142,13 @@ import { Editor } from '@dovetail-ts/ember/editor'
+   engine by default (`@engine` changes it), and the presence of the room.
+ - With `@doc` (a `LiveDoc`) and `@user`, it uses a document of your own, for example on a
+   second connection.
+-- It yields `presence` and `features`: the `threads`, `versions`, `undo` and `redo` of
+-  `@dovetail-ts/tiptap`.
++- It yields `presence`, `features` (the `threads`, `versions`, `undo` and `redo` of
++  `@dovetail-ts/tiptap`) and `editor`, the Tiptap editor. `editor` is undefined until the editor
++  starts with the doc session. Do not destroy it: the component does.
++- `@extensions` adds Tiptap extensions of the app (a list) after StarterKit and the Dovetail
++  extension. They cannot replace these two: do not give an extension with the name of an
++  extension of StarterKit or of Dovetail. Give the same list on each render: a new list makes a
++  new Tiptap editor.
+ - `data-state` is `loading` until the doc session starts, then `syncing`, and `synced` when the
+   server has each local change. The text box shows when the session starts. A local edit
+   before the start is not lost, but an editor that mounts before it makes the carets of the
+diff --git a/packages/ember/src/components/dovetail/editor.gts b/packages/ember/src/components/dovetail/editor.gts
+index 69d8941..6dbb876 100644
+--- a/packages/ember/src/components/dovetail/editor.gts
++++ b/packages/ember/src/components/dovetail/editor.gts
+@@ -1,10 +1,12 @@
+ import Component from '@glimmer/component'
++import { tracked } from '@glimmer/tracking'
+ import { service } from '@ember/service'
+ import { hash } from '@ember/helper'
+ import { registerDestructor } from '@ember/destroyable'
+ import type Owner from '@ember/owner'
+ import { modifier } from 'ember-modifier'
+ import { Editor as TiptapEditor } from '@tiptap/core'
++import type { AnyExtension } from '@tiptap/core'
+ import StarterKit from '@tiptap/starter-kit'
+ import { PresenceRoom } from '@dovetail-ts/core'
+ import type { PresenceUser } from '@dovetail-ts/core'
+@@ -32,18 +34,27 @@ export interface EditorSignature {
+     binding?: EditorBinding
+     /** The accessible name of the text box. The default is `Document`. */
+     label?: string
++    /**
++     * More Tiptap extensions of the app. The editor adds them after StarterKit and the Dovetail
++     * extension. They cannot replace these two: do not give an extension with the name of an
++     * extension of StarterKit or of Dovetail. A new array makes a new Tiptap editor.
++     */
++    extensions?: AnyExtension[]
+   }
+   Blocks: {
+-    /** The presence of the room, and the features of the editor: threads, versions, undo. */
+-    default: [{ presence: LivePresence; features: Dovetail }]
++    /**
++     * The presence of the room, the features of the editor (threads, versions, undo), and the
++     * Tiptap editor. `editor` is undefined until the editor starts with the doc session.
++     */
++    default: [{ presence: LivePresence; features: Dovetail; editor: TiptapEditor | undefined }]
+   }
+   Element: HTMLDivElement
+ }
+ 
+ /**
+  * A Tiptap editor that co-edits one document of a room through a `DocSession`, and shows the
+- * carets of the peers. It yields the presence of the room (for an avatar stack) and the
+- * Dovetail features of the editor: `features.threads` and `features.versions`.
++ * carets of the peers. It yields the presence of the room (for an avatar stack), the Dovetail
++ * features of the editor (`features.threads` and `features.versions`) and the Tiptap `editor`.
+  */
+ export default class Editor extends Component<EditorSignature> {
+   @service('dovetail') declare dovetail: DovetailService
+@@ -51,6 +62,8 @@ export default class Editor extends Component<EditorSignature> {
+   readonly doc: LiveDoc
+   readonly presence: LivePresence
+   readonly user: PresenceUser
++  /** The Tiptap editor. It is undefined until the editor starts with the doc session. */
++  @tracked editor: TiptapEditor | undefined
+ 
+   constructor(owner: Owner, args: EditorSignature['Args']) {
+     super(owner, args)
+@@ -96,8 +109,13 @@ export default class Editor extends Component<EditorSignature> {
+   mount = modifier((element: HTMLElement) => {
+     const editor = new TiptapEditor({
+       element,
+-      // The CRDT has its own undo, so the undo of StarterKit is off.
+-      extensions: [StarterKit.configure({ undoRedo: false }), this.features.extension],
++      extensions: [
++        // The CRDT has its own undo, so the undo of StarterKit is off.
++        StarterKit.configure({ undoRedo: false }),
++        this.features.extension,
++        // The extensions of the app come last, so they add to the two above.
++        ...(this.args.extensions ?? []),
++      ],
+       editorProps: {
+         attributes: {
+           role: 'textbox',
+@@ -108,6 +126,7 @@ export default class Editor extends Component<EditorSignature> {
+         },
+       },
+     })
++    this.editor = editor
+     return () => editor.destroy()
+   })
+ 
+@@ -124,7 +143,7 @@ export default class Editor extends Component<EditorSignature> {
+       {{#if this.doc.started}}
+         <div {{this.mount}}></div>
+       {{/if}}
+-      {{yield (hash presence=this.presence features=this.features)}}
++      {{yield (hash presence=this.presence features=this.features editor=this.editor)}}
+     </div>
+   </template>
+ }
+diff --git a/packages/skills/assets/skills/dovetail-coedit/SKILL.md b/packages/skills/assets/skills/dovetail-coedit/SKILL.md
+index 72f98d4..d72c6c3 100644
+--- a/packages/skills/assets/skills/dovetail-coedit/SKILL.md
++++ b/packages/skills/assets/skills/dovetail-coedit/SKILL.md
+@@ -39,7 +39,10 @@ import { AvatarStack } from '@dovetail-ts/ember'
+ | `@label`   | `Document`       | The accessible name of the text box.                         |
+ 
+ - Configure the `dovetail` service first (the `dovetail` skill).
+-- It yields `presence` and `features` (`threads`, `versions`, `undo`, `redo`).
++- It yields `presence`, `features` (`threads`, `versions`, `undo`, `redo`) and `editor` (the
++  Tiptap editor, undefined until the doc session starts).
++- `@extensions` adds Tiptap extensions after StarterKit and Dovetail. Do not give an extension
++  with the name of an extension of StarterKit or of Dovetail. Give the same list on each render.
+ - `data-state` is `loading` until the doc session starts, then `syncing`, then `synced` when
+   the server has each local change.
+ - In code, `dovetail.doc(owner, room, engine, { doc })` gives a `LiveDoc`. The default document
+diff --git a/packages/test-support/src/harnesses/ember/editor.ts b/packages/test-support/src/harnesses/ember/editor.ts
+index 527fc3a..6ee1c47 100644
+--- a/packages/test-support/src/harnesses/ember/editor.ts
++++ b/packages/test-support/src/harnesses/ember/editor.ts
+@@ -17,6 +17,14 @@ export class EditorHarness extends DovetailHarness {
+     return (await this.#content().text()).trim()
+   }
+ 
++  /**
++   * The text of each element of the content with the `data-test-<id>` attribute. An extension
++   * of `@extensions` can give this attribute to its marks and decorations.
++   */
++  async marked(id: string): Promise<string[]> {
++    return this.elementBy(testId(id)).texts()
++  }
++
+   /** The names of the peers whose caret the editor shows. */
+   async carets(): Promise<string[]> {
+     const names = (await this.self.attribute('data-carets')) ?? ''
+diff --git a/test-app/app/stories/ember/editor-extensions.story.gts b/test-app/app/stories/ember/editor-extensions.story.gts
+new file mode 100644
+index 0000000..b79cdfd
+--- /dev/null
++++ b/test-app/app/stories/ember/editor-extensions.story.gts
+@@ -0,0 +1,53 @@
++// An editor with an extra Tiptap extension of the app (`@extensions`): it marks each [[Page]]
++// link. The button uses the Tiptap editor that the editor yields.
++import Component from '@glimmer/component'
++import { fn } from '@ember/helper'
++import { on } from '@ember/modifier'
++import { modifier } from 'ember-modifier'
++import type { Editor as TiptapEditor } from '@tiptap/core'
++import { Button } from '@ember-joinery/ember'
++import { Editor } from '@dovetail-ts/ember/editor'
++import { LiveRoom, ana } from './fixtures.ts'
++import Surface from './surface.gts'
++import { WikiLinks } from './wiki-links.ts'
++
++class WikiNote extends Component {
++  live = new LiveRoom()
++  doc = this.live.doc('note:1')
++  extensions = [WikiLinks]
++
++  willDestroy(): void {
++    super.willDestroy()
++    this.live.destroy()
++  }
++
++  /** The first text of the note, when the editor starts. */
++  start = modifier((_element: HTMLElement, [editor]: [TiptapEditor | undefined]) => {
++    if (editor?.isEmpty) editor.commands.setContent('<p>Read [[Home]] first, then [[Ideas]].</p>')
++  })
++
++  addLink = (editor: TiptapEditor | undefined) => {
++    editor?.chain().focus().insertContent(' [[Inbox]]').run()
++  }
++
++  <template>
++    <Editor @doc={{this.doc}} @user={{ana}} @label="Note" @extensions={{this.extensions}} as |e|>
++      <div
++        style="padding: 0.5rem 0.75rem; border-block-start: 1px solid var(--border)"
++        {{this.start e.editor}}
++      >
++        <Button @variant="secondary" @size="sm" {{on "click" (fn this.addLink e.editor)}}>
++          Add an [[Inbox]] link
++        </Button>
++      </div>
++    </Editor>
++  </template>
++}
++
++export const story = { name: 'Dovetail/Editor/Extra extension' }
++
++export const template = <template>
++  <Surface @title="An editor with an extension of the app: it marks each [[Page]] link">
++    <WikiNote />
++  </Surface>
++</template>
+diff --git a/test-app/app/stories/ember/wiki-links.ts b/test-app/app/stories/ember/wiki-links.ts
+new file mode 100644
+index 0000000..720abf4
+--- /dev/null
++++ b/test-app/app/stories/ember/wiki-links.ts
+@@ -0,0 +1,36 @@
++// A Tiptap extension of an app, for the stories and the tests of `<Editor @extensions>`: it marks
++// each `[[Page]]` link of a knowledge base. It uses only `@tiptap/core` and `@tiptap/pm`.
++import { Extension } from '@tiptap/core'
++import { Plugin, PluginKey } from '@tiptap/pm/state'
++import type { EditorState } from '@tiptap/pm/state'
++import { Decoration, DecorationSet } from '@tiptap/pm/view'
++
++const LINK = /\[\[[^[\]]+\]\]/g
++
++/** A decoration on each `[[Page]]` of the text. */
++function links(state: EditorState): DecorationSet {
++  const found: Decoration[] = []
++  state.doc.descendants((node, pos) => {
++    if (!node.isText) return
++    for (const match of (node.text ?? '').matchAll(LINK)) {
++      const from = pos + match.index
++      found.push(
++        Decoration.inline(from, from + match[0].length, {
++          class: 'wiki-link',
++          'data-test-wiki-link': '',
++          style: 'font-weight: 600; text-decoration: underline',
++        }),
++      )
++    }
++  })
++  return DecorationSet.create(state.doc, found)
++}
++
++/** Marks each `[[Page]]` link. It adds a decoration, so it does not change the document. */
++export const WikiLinks = Extension.create({
++  name: 'wikiLinks',
++
++  addProseMirrorPlugins() {
++    return [new Plugin({ key: new PluginKey('wikiLinks'), props: { decorations: links } })]
++  },
++})
+diff --git a/test-app/tests/ember/editor-test.gts b/test-app/tests/ember/editor-test.gts
+index 7d6d5d4..e1dbaa9 100644
+--- a/test-app/tests/ember/editor-test.gts
++++ b/test-app/tests/ember/editor-test.gts
+@@ -1,11 +1,15 @@
+ import { module, test } from 'qunit'
+ import { setupRenderingTest } from 'ember-qunit'
+ import { render } from '@ember/test-helpers'
++import { modifier } from 'ember-modifier'
++import type { Editor as TiptapEditor } from '@tiptap/core'
+ import { ember } from '@harnessed-ts/ember'
+ import { Editor } from '@dovetail-ts/ember/editor'
+ import { EditorHarness } from '@dovetail-ts/test-support'
+ import { ana, ben, setupRetries, world } from './world.ts'
+ import { LiveRoom, ana as storyAna, ben as storyBen } from 'test-app/stories/ember/fixtures'
++import { WikiLinks } from 'test-app/stories/ember/wiki-links'
++import { template as extensionStory } from 'test-app/stories/ember/editor-extensions.story'
+ 
+ module('Ember | <Dovetail::Editor>', function (hooks) {
+   setupRenderingTest(hooks)
+@@ -32,6 +36,48 @@ module('Ember | <Dovetail::Editor>', function (hooks) {
+     await anas.carets.should.deep.equal(['Ben'])
+     w.destroy()
+   })
++
++  test('adds the extensions of @extensions after StarterKit and Dovetail', async function () {
++    const w = world()
++    await w.configure(this.owner, ana)
++    const bensDoc = w.peerDoc('note:1')
++    const extensions = [WikiLinks]
++    await render(
++      <template>
++        <Editor @room="note:1" @label="Ana's note" @extensions={{extensions}} />
++        <Editor @doc={{bensDoc}} @user={{ben}} @label="Ben's note" />
++      </template>,
++    )
++    const anas = new EditorHarness(ember()).first()
++    const bens = new EditorHarness(ember()).nth(1)
++    await anas.type('Read [[Home]] and [[Ideas]]')
++    await anas.marked('wiki-link').should.deep.equal(['[[Home]]', '[[Ideas]]'])
++    // The co-edit and the carets of Dovetail still work. Only the editor of Ana marks the links.
++    await bens.content.should.contain('Read [[Home]] and [[Ideas]]')
++    await bens.carets.should.deep.equal(['Ana'])
++    await bens.marked('wiki-link').should.deep.equal([])
++    w.destroy()
++  })
++
++  test('yields the Tiptap editor, so the code of the app can use it', async function () {
++    const w = world()
++    await w.configure(this.owner, ana)
++    // The code of an app: it writes a text when the editor starts.
++    const write = modifier((_element: Element, [editor]: [TiptapEditor | undefined]) => {
++      editor?.commands.insertContent('Written by the app')
++    })
++    await render(
++      <template>
++        <Editor @room="note:1" as |e|>
++          <span {{write e.editor}}></span>
++        </Editor>
++      </template>,
++    )
++    const editor = new EditorHarness(ember())
++    await editor.content.should.equal('Written by the app')
++    await editor.state.should.equal('synced')
++    w.destroy()
++  })
+ })
+ 
+ module('Ember | the editor story room', function (hooks) {
+@@ -54,4 +100,11 @@ module('Ember | the editor story room', function (hooks) {
+     await other.carets.should.deep.equal(['Ana Lima'])
+     live.destroy()
+   })
++
++  test('the story of an extra extension marks the links of its note', async function () {
++    await render(extensionStory)
++    const editor = new EditorHarness(ember())
++    await editor.content.should.equal('Read [[Home]] first, then [[Ideas]].')
++    await editor.marked('wiki-link').should.deep.equal(['[[Home]]', '[[Ideas]]'])
++  })
+ })
+-- 
+2.43.0
+
