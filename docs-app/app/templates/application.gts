@@ -12,13 +12,13 @@ const WIDE = typeof matchMedia === 'function' && matchMedia('(min-width: 861px)'
 <template>
   <header class='guide-header'>
     <a class='guide-brand' href={{SITE}}>
-      <img src={{LOGO}} alt='' width='26' height='26' />
+      <img src={{LOGO}} alt='' width='28' height='28' />
       <strong>Lumberyard</strong>
       <span class='guide-tag'>Guide</span>
     </a>
     <nav aria-label='Site'>
       <a href={{SITE}}>Home</a>
-      <a href='https://ember-workbench.dev/lumberyard/docs/'>Plan and decisions</a>
+      <a class='wide-only' href='https://ember-workbench.dev/lumberyard/docs/'>Plan and decisions</a>
       <a href='https://ember-workbench.dev/lumberyard/stories/'>Stories</a>
       <a href='https://github.com/joegaudet/lumberyard'>GitHub</a>
     </nav>

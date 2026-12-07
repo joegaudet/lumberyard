@@ -90,6 +90,10 @@ html {
 
 /* ---- header and layout --------------------------------------------------------------- */
 
+/*
+ * The bar of the landing page (BRAND.md sections 2 and 12): dark in both themes, 56px high, with
+ * the same line, colours and type. Pixels, as on the landing page.
+ */
 .guide-header {
   position: sticky;
   top: 0;
@@ -98,42 +102,75 @@ html {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.7rem clamp(var(--g-gutter), 3vw, 2rem);
-  background: color-mix(in srgb, var(--g-bg) 85%, transparent);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--g-border);
+  /* 56px and the 1px line, as the bar of the landing page. */
+  min-height: 57px;
+  padding: 0 clamp(var(--g-gutter), 3vw, 2rem);
+  background: #0b0b14;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  color: #f8fafc;
+  color-scheme: dark;
 }
 
 .guide-brand {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: inherit;
+  color: #f8fafc;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
   text-decoration: none;
 }
 
+.guide-brand strong {
+  font-weight: 800;
+}
+
+/* The dark accent of the Lumberyard livery: it reads on the dark bar in both themes. */
 .guide-tag {
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
-  background: var(--g-accent-soft);
-  color: var(--g-accent);
-  font-size: 0.75rem;
+  background: rgb(217 164 108 / 0.14);
+  color: #d9a46c;
+  font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0;
 }
 
 .guide-header nav {
   display: flex;
+  align-items: center;
   gap: 1.25rem;
 }
 
 .guide-header nav a {
-  color: var(--g-muted);
+  color: #cbd5e1;
+  font-size: 15px;
   font-weight: 500;
   text-decoration: none;
 }
 
 .guide-header nav a:hover {
-  color: var(--g-fg);
+  color: #f8fafc;
+}
+
+.guide-header :focus-visible {
+  outline-color: #f8fafc;
+}
+
+@media (max-width: 575px) {
+  .guide-header nav {
+    gap: 0.9rem;
+  }
+
+  .guide-header nav a {
+    font-size: 14px;
+  }
+
+  /* On a phone the bar shows three links, as the landing page does. */
+  .guide-header nav .wide-only {
+    display: none;
+  }
 }
 
 .guide-layout {
@@ -240,8 +277,9 @@ html {
 
 /* ---- prose --------------------------------------------------------------------------- */
 
+/* The text of a guide page is 46rem wide or less (BRAND.md section 12). */
 .guide-prose {
-  max-width: 50rem;
+  max-width: 46rem;
 }
 
 .guide-prose h1 {
