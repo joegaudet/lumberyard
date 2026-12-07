@@ -3,7 +3,7 @@ import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
 import { bundledThemes } from 'shiki/themes'
 
 /**
- * NOT APPROVED YET: the code theme of the Workbench sites. The theme names are only here (and
+ * The code theme of the Workbench sites (BRAND.md section 11). The theme names are only here (and
  * in scripts/site-highlight.mjs for the landing page). GitHub's high-contrast themes: each token
  * meets WCAG AA contrast on the code backgrounds of the guide, light and dark.
  */
