@@ -25,7 +25,7 @@ import { SEED_PREFIX, fixtureRepo, removeSeed, seed } from './load.ts'
 import { GitHub } from './github.ts'
 import { IndexSource, PageError } from './index-source.ts'
 import { JSON_API, apiError, isObject, userResource } from './jsonapi.ts'
-import { LiveryResolver, LiveryStore, checkLivery, liveryResource } from './livery.ts'
+import { LiveryResolver, LiveryStore, checkLivery, checkedRowOf, liveryResource } from './livery.ts'
 import { LOGO_MAX, checkLogo } from './logo-check.ts'
 import { loadPeople } from './people.ts'
 import type { People } from './people.ts'
@@ -784,11 +784,12 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       }
       const { tenant } = found.t
       const hash = createHash('sha256').update(bytes).digest('hex')
-      const { name, mark, accent, accentDark, paper } = await liveries.effective(tenant)
+      // A new team row gets checked values only.
+      const row = checkedRowOf(await liveries.effective(tenant), tenant)
       await liveryStore.saveLogo(
         tenant.id,
         { bytes, type: checked.type, hash },
-        { name, mark, accent, accentDark, paper },
+        row,
         found.user?.id ?? '',
       )
       log(`The logo of ${tenant.slug} changed, by ${found.user?.login ?? 'nobody'}.`)
@@ -816,7 +817,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       if (!logo) return fail(c, 404, 'Not found')
       return c.body(logo.bytes.slice(), 200, {
         'content-type': logo.type,
-        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         'x-content-type-options': 'nosniff',
         // Private: the logo of a private team must not go into a shared cache.
         'cache-control': 'private, max-age=31536000, immutable',

@@ -121,6 +121,14 @@ describe('the effective livery (FR-11)', () => {
     })
   })
 
+  it('takes the default for a repo colour that fails the contrast rule (FR-13)', async () => {
+    await repoLivery('Acme-Labs/handbook', { accent: '#7fa2f0', accentDark: '#3b4a8a' })
+    const livery = await new LiveryResolver(db).effective(acme)
+    assert.equal(livery.source, 'repo')
+    assert.equal(livery.accent, '#8a5a2b')
+    assert.equal(livery.accentDark, '#d9a46c')
+  })
+
   it('names a repo livery with no name after the team', async () => {
     await repoLivery('Acme-Labs/widgets', { accentDark: '#8fb0ff' })
     const livery = await new LiveryResolver(db).effective(acme)
@@ -318,9 +326,8 @@ describe('PUT and DELETE /livery (FR-10, FR-12, FR-13)', () => {
     assert.deepEqual(await pointers({ ...ACME_LIVERY, name: 'x'.repeat(41) }), [
       '/data/attributes/name',
     ])
-    assert.deepEqual(await pointers({ ...ACME_LIVERY, name: 'Acme\u0000Labs' }), [
-      '/data/attributes/name',
-    ])
+    for (const name of ['Acme\u0000Labs', '\u202eAcme', 'Ac\u200bme', 'Acme\u0085', '\ufeffAcme'])
+      assert.deepEqual(await pointers({ ...ACME_LIVERY, name }), ['/data/attributes/name'], name)
     assert.deepEqual(await pointers({ ...ACME_LIVERY, mark: 'ABCD' }), ['/data/attributes/mark'])
     assert.deepEqual(await pointers({ ...ACME_LIVERY, paper: 'white', accentDark: 7 }), [
       '/data/attributes/accentDark',
@@ -350,6 +357,15 @@ describe('PUT and DELETE /livery (FR-10, FR-12, FR-13)', () => {
 const LOGO_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M0 0h32v32H0z"/></svg>'
 
+/** A PNG of `size` bytes with an IHDR chunk of 32 x 32 pixels. */
+function pngOf(size: number): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(size)
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52])
+  new DataView(bytes.buffer).setUint32(16, 32)
+  new DataView(bytes.buffer).setUint32(20, 32)
+  return bytes
+}
+
 const putLogo = (user: KbUser | null, body: BodyInit, type: string) =>
   call('/api/orgs/acme-labs/livery/logo', user, {
     method: 'PUT',
@@ -364,8 +380,7 @@ describe('the logo (FR-14, NFR-5, NFR-6)', () => {
   })
 
   it('lets an owner upload a PNG, and gives the team a livery from the effective one', async () => {
-    const png = new Uint8Array(40 * 1024)
-    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    const png = pngOf(40 * 1024)
     const response = await putLogo(CY, png, 'image/png')
     assert.equal(response.status, 200)
     const attributes = await attributesOf(response)
@@ -389,11 +404,41 @@ describe('the logo (FR-14, NFR-5, NFR-6)', () => {
     assert.equal(logo.headers.get('content-type'), 'image/svg+xml')
     assert.equal(
       logo.headers.get('content-security-policy'),
-      "default-src 'none'; style-src 'unsafe-inline'",
+      "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     )
     assert.equal(logo.headers.get('x-content-type-options'), 'nosniff')
     assert.equal(logo.headers.get('cache-control'), 'private, max-age=31536000, immutable')
     assert.equal(await logo.text(), LOGO_SVG)
+  })
+
+  it('makes the new team row from checked values only', async () => {
+    await repoLivery('Acme-Labs/handbook', {
+      name: 'Acme',
+      accent: '#7fa2f0',
+      accentDark: '#3b4a8a',
+    })
+    assert.equal((await putLogo(CY, LOGO_SVG, 'image/svg+xml')).status, 200)
+    const row = await new LiveryStore(db).get(acme.id)
+    assert.equal(row?.name, 'Acme')
+    assert.equal(row?.accent, '#8a5a2b')
+    assert.equal(row?.accentDark, '#d9a46c')
+  })
+
+  it('does not give the logo of one team at the URL of another team', async () => {
+    const url = String(
+      (await attributesOf(await putLogo(CY, LOGO_SVG, 'image/svg+xml')))['logoUrl'],
+    )
+    const globex = await store.upsertInstalled({
+      ...ACME,
+      installationId: 602,
+      accountId: 9102,
+      account: 'Globex',
+    })
+    await store.setRepos(globex.id, [{ repo: 'Globex/site', repoId: 9, private: false }])
+    assert.equal((await call(url, null)).status, 200)
+    const hash = url.split('/').at(-1)
+    assert.equal((await call(`/api/orgs/globex/livery/logo/${hash}`, null)).status, 404)
+    assert.equal((await call(`/api/livery/logo/${hash}`, null)).status, 404)
   })
 
   it('keeps the logo when the owner saves the livery again', async () => {

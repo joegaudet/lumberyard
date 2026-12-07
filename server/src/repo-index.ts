@@ -75,14 +75,19 @@ export interface RepoLivery {
 const COLOUR = /^#[0-9a-f]{6}$/i
 /** The most characters of a livery name (FR-10). */
 export const NAME_MAX = 40
+/**
+ * The characters that a livery name cannot have: the control characters (Postgres cannot keep a
+ * NUL), the zero-width characters and the marks that change the direction of the text.
+ */
+export const NAME_REFUSED =
+  /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/
 
 /** The good values of a `livery` block, or null when it has none. */
 function liveryOf(value: unknown): RepoLivery | null {
   if (!isRecord(value)) return null
   const livery: RepoLivery = {}
   const name = value['name']
-  // jsonb cannot keep a NUL, and no name needs a control character.
-  if (typeof name === 'string' && name.trim() && !/[\u0000-\u001f\u007f]/.test(name))
+  if (typeof name === 'string' && name.trim() && !NAME_REFUSED.test(name))
     livery.name = [...name.trim()].slice(0, NAME_MAX).join('')
   for (const key of ['accent', 'accentDark'] as const) {
     const colour = value[key]

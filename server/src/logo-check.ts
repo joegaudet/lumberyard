@@ -49,6 +49,19 @@ const ATTRIBUTES = new Set([
   'k1', 'k2', 'k3', 'k4', 'values', 'flood-color', 'flood-opacity',
 ]) // prettier-ignore
 
+// The CSS functions that a value can use. A function that is not here (src, image-set,
+// cross-fade, image, element, paint, and the next ones) can load an outside file.
+const CSS_FUNCTIONS = new Set([
+  'rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'calc', 'min', 'max', 'clamp', 'var', 'url',
+  'translate', 'translatex', 'translatey', 'scale', 'scalex', 'scaley', 'rotate',
+  'skewx', 'skewy', 'matrix', 'not', 'is', 'where', 'nth-child', 'nth-of-type',
+]) // prettier-ignore
+
+/** The most `use` elements: each one draws its target again (a bomb of draws). */
+export const USE_MAX = 64
+/** The most pixels on each side of a PNG (a bomb of decompression). */
+export const PNG_SIDE_MAX = 4096
+
 /** A reference to an element of the same file. */
 const LOCAL_REF = /^#[A-Za-z_][\w.-]*$/
 const LOCAL_URL = /url\(\s*(['"]?)#[A-Za-z_][\w.-]*\1\s*\)/gi
@@ -80,9 +93,9 @@ function valueProblem(value: string): string | null {
   const squeezed = value.replace(/[\s\u0000-\u001f]/g, '').toLowerCase()
   if (squeezed.includes('javascript:')) return 'a javascript: URL'
   if (/url\s*\(/i.test(value.replace(LOCAL_URL, ''))) return 'a url() to an outside file'
-  if (squeezed.includes('expression(')) return 'a CSS expression()'
-  // image-set() takes a plain string as a URL.
-  if (squeezed.includes('image-set(')) return 'an image-set() to an outside file'
+  // A CSS function is a name with `(` just after it. Only the allowlist can be in a value.
+  for (const [, name = ''] of value.matchAll(/([A-Za-z_-][\w-]*)\(/g))
+    if (!CSS_FUNCTIONS.has(name.toLowerCase())) return `the CSS function ${shown(name)}()`
   return null
 }
 
@@ -96,6 +109,7 @@ function checkSvg(bytes: Uint8Array): LogoResult {
   const parser = new SaxesParser({ xmlns: true })
   let root = true
   let inStyle = 0
+  let uses = 0
   let css = ''
   const unsafe = (what: string) => {
     throw new Unsafe(`The SVG has ${what}. Remove it and upload again.`)
@@ -110,6 +124,10 @@ function checkSvg(bytes: Uint8Array): LogoResult {
     if (root && !(tag.uri === SVG_NS && tag.local === 'svg'))
       throw new NotSvg('The root of the file is not an svg element.')
     root = false
+    // An element in a style element cuts its CSS in two: the check and the browser then read
+    // different text.
+    if (inStyle > 0) unsafe(`the element ${shown(tag.name)} in a style element`)
+    if (tag.local === 'use' && ++uses > USE_MAX) unsafe(`more than ${USE_MAX} use elements`)
     if (tag.uri !== SVG_NS || !ELEMENTS.has(tag.local))
       unsafe(`${article(tag.local)} ${shown(tag.local)} element`)
     if (tag.local === 'style') inStyle++
@@ -168,8 +186,18 @@ export function checkLogo(bytes: Uint8Array, contentType: string): LogoResult {
     return { ok: false, status: 413, detail: 'Use a file of 256 KB or less.' }
   const type = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
   if (type === 'image/png') {
-    if (PNG_MAGIC.every((byte, i) => bytes[i] === byte)) return { ok: true, type }
-    return { ok: false, status: 415, detail: 'The file is not a PNG.' }
+    // The first chunk of a PNG is IHDR: its width and height come first.
+    const ihdr = new TextDecoder().decode(bytes.subarray(12, 16))
+    if (!PNG_MAGIC.every((byte, i) => bytes[i] === byte) || ihdr !== 'IHDR' || bytes.length < 24)
+      return { ok: false, status: 415, detail: 'The file is not a PNG.' }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    if (view.getUint32(16) > PNG_SIDE_MAX || view.getUint32(20) > PNG_SIDE_MAX)
+      return {
+        ok: false,
+        status: 422,
+        detail: `The PNG is larger than ${PNG_SIDE_MAX} x ${PNG_SIDE_MAX} pixels. Upload a smaller PNG.`,
+      }
+    return { ok: true, type }
   }
   if (type === 'image/svg+xml') return checkSvg(bytes)
   return { ok: false, status: 415, detail: 'Upload a PNG or an SVG.' }

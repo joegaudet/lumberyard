@@ -9,9 +9,15 @@ const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 const utf8 = (text: string) => new TextEncoder().encode(text)
 const svg = (body: string, attributes = '') =>
   utf8(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"${attributes}>${body}</svg>`)
-const png = (size = 64) => {
+/** A PNG of `size` bytes: the magic bytes, then an IHDR chunk with the width and the height. */
+const png = (size = 64, width = 32, height = 32) => {
   const bytes = new Uint8Array(size)
   bytes.set(PNG_MAGIC)
+  const view = new DataView(bytes.buffer)
+  view.setUint32(8, 13)
+  bytes.set(utf8('IHDR'), 12)
+  view.setUint32(16, width)
+  view.setUint32(20, height)
   return bytes
 }
 
@@ -25,6 +31,9 @@ const SAFE: Record<string, string> = {
   'a style element with classes': `<style>.a { fill: #2f5bd3; } .b { fill: url(#g) }</style>
     <rect class="a" width="8" height="8"/>`,
   'a style in CDATA': '<style><![CDATA[ .a { fill: red } ]]></style><title>Acme</title>',
+  'common CSS functions': `<g transform="translate(2 2) rotate(45) scale(0.5) matrix(1 0 0 1 0 0)">
+    <rect fill="rgb(47, 91, 211)" style="stroke: hsl(0, 0%, 0%); stroke-width: calc(1px + 1px)"/></g>
+    <text font-family="'Helvetica Neue', sans-serif">AL</text>`,
   'a text and a comment': '<!-- the mark --><text x="4" y="20" font-family="serif">AL</text>',
   'a filter': `<filter id="f"><feGaussianBlur stdDeviation="1"/></filter>
     <g filter="url(#f)" style="opacity: 0.5"><rect width="4" height="4"/></g>`,
@@ -105,6 +114,27 @@ const ATTACKS: [string, string, string][] = [
     '<rect style="fill: image-set(\'//evil.test/a\' 1x)"/>',
     'image-set',
   ],
+  [
+    'an element that cuts url( in a style element',
+    '<style>rect{fill:ur<g>x</g>l(https://e.example/x)}</style>',
+    'style element',
+  ],
+  [
+    'an element that cuts @import in a style element',
+    '<style>@imp<title>x</title>ort "https://e.example/a.css";</style>',
+    'style element',
+  ],
+  [
+    'an inner style that cuts url(',
+    '<style>rect{fill:ur<style></style>l(https://e.example/x)}</style>',
+    'style element',
+  ],
+  ['a src() in a style attribute', '<rect style=\'fill: src("https://e.example/a")\'/>', 'src()'],
+  [
+    'a cross-fade() in a style element',
+    '<style>rect { fill: cross-fade("https://e.example/a" 50%, red) }</style>',
+    'cross-fade()',
+  ],
   ['an attribute out of the allowlist', '<rect formaction="x"/>', 'the attribute formaction'],
   ['an attribute in another namespace', '<rect xmlns:e="urn:evil" e:href="#a"/>', 'xmlns:e'],
   ['an element out of the allowlist', '<iframe src="https://evil.test"/>', 'an iframe element'],
@@ -130,6 +160,34 @@ describe('the check of a logo (FR-14)', () => {
         SVG,
       ).ok,
     )
+  })
+
+  it('refuses a PNG with no IHDR with 415, and a PNG over 4096 pixels with 422', () => {
+    const magic = new Uint8Array(64)
+    magic.set(PNG_MAGIC)
+    assert.equal(checkLogo(magic, 'image/png').ok, false)
+    assert.deepEqual(checkLogo(magic, 'image/png'), {
+      ok: false,
+      status: 415,
+      detail: 'The file is not a PNG.',
+    })
+    for (const [width, height] of [
+      [4097, 32],
+      [32, 4097],
+      [100000, 100000],
+    ] as const) {
+      const result = checkLogo(png(64, width, height), 'image/png')
+      assert.ok(!result.ok && result.status === 422, `${width} x ${height}`)
+      assert.match(result.ok ? '' : result.detail, /4096/)
+    }
+    assert.ok(checkLogo(png(64, 4096, 4096), 'image/png').ok)
+  })
+
+  it('refuses more than 64 use elements with 422', () => {
+    const uses = (n: number) => `<defs><circle id="d" r="1"/></defs>${'<use href="#d"/>'.repeat(n)}`
+    assert.ok(checkLogo(svg(uses(64)), SVG).ok)
+    const result = checkLogo(svg(uses(65)), SVG)
+    assert.ok(!result.ok && result.status === 422 && result.detail.includes('use'))
   })
 
   it('refuses a file over 256 KB with 413', () => {
