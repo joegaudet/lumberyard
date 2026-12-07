@@ -14,6 +14,12 @@ import { start as qunitStart, setupEmberOnerrorValidation } from 'ember-qunit'
 install(QUnit)
 configure({ testIdAttribute: 'data-test-*', retryAssertions: true, defaultTimeout: 5000 })
 
+// The panes of the workspace move with no transition in the tests (`--ly-duration`), so a test
+// reads the end state. The 180 ms of a pane is checked in scripts/livery-colours.test.mjs.
+const still = document.createElement('style')
+still.textContent = ':root { --ly-duration: 0ms; }'
+document.head.append(still)
+
 export function start(): void {
   setApplication(Application.create(config.APP))
   setupEmberOnerrorValidation()

@@ -27,7 +27,12 @@ export function hitOption(hit: Hit): Option {
   }
 }
 
-export default class Palette extends Component {
+export interface PaletteSignature {
+  /** In the sidebar of the workspace: the name starts with the visible text. */
+  Args: { workspace?: boolean }
+}
+
+export default class Palette extends Component<PaletteSignature> {
   @service declare router: RouterService
   @service declare session: SessionService
   @service declare kb: KbService
@@ -124,13 +129,19 @@ export default class Palette extends Component {
       @variant='ghost'
       @size='sm'
       class='kb-palette-button'
+      aria-label={{if @workspace null 'Search and commands'}}
       data-test-palette-open
       {{on 'click' this.open}}
     >
-      <span class='wide-only'>Search</span>
-      <Kbd>⌘K</Kbd>
-      {{! The name starts with the visible text, for speech input (WCAG 2.5.3). }}
-      <span class='kb-visually-hidden'>, pages and commands</span>
+      {{#if @workspace}}
+        {{! The name starts with the visible text, for speech input (WCAG 2.5.3). }}
+        <span class='kb-palette-label'>Search</span>
+        <Kbd>⌘K</Kbd>
+        <span class='kb-visually-hidden'>, pages and commands</span>
+      {{else}}
+        <span class='wide-only'>Search</span>
+        <Kbd>⌘K</Kbd>
+      {{/if}}
     </Button>
     <CommandPalette
       @palette={{this.palette}}

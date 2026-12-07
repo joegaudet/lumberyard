@@ -4,9 +4,8 @@ import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
 import { settled, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
-import { checkA11y } from '@jig-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
-import { clearLayout, computed } from '../helpers/workspace.ts'
+import { audit, clearLayout, computed } from '../helpers/workspace.ts'
 import { AppHeaderHarness } from '../harnesses/app.ts'
 import { PageViewHarness } from '../harnesses/page.ts'
 import { ANA, CODEGEN } from '../../fake/fixtures.ts'
@@ -14,23 +13,6 @@ import { LAYOUT_KEYS } from 'kb/services/layout'
 import type LayoutService from 'kb/services/layout'
 
 const root = () => document.documentElement
-
-/**
- * The violations of the axe audit of the app, as `rule: target` lines. axe runs on the test
- * container in the QUnit page, where it counts the one `<main>` of the app two times, so the
- * test checks that rule itself (`mains`).
- */
-async function audit(): Promise<string[]> {
-  const app = document.querySelector('#ember-testing') as HTMLElement
-  // The colours change with a transition when the theme changes: audit the end colours.
-  await new Promise(resolve => setTimeout(resolve, 300))
-  const found = await checkA11y(app)
-  return found
-    .filter(v => v.id !== 'landmark-no-duplicate-main')
-    .flatMap(v => v.targets.map(target => `${v.id}: ${target}`))
-}
-
-const mains = () => document.querySelectorAll('#ember-testing main').length
 
 module('Acceptance | workspace', function (hooks) {
   setupApplicationTest(hooks)
@@ -42,7 +24,10 @@ module('Acceptance | workspace', function (hooks) {
 
     test('the app keeps the bar and has no livery marks', async function (assert) {
       await visit('/ember-workbench')
-      await new AppHeaderHarness(ember()).links.should.deep.equal(['Pages', 'Comments', 'Notes'])
+      const bar = new AppHeaderHarness(ember())
+      await bar.links.should.deep.equal(['Pages', 'Comments', 'Notes'])
+      await bar.hasNamedButton('Search and commands').should.equal(true)
+      await bar.hasNamedButton('Account of Ana Lima').should.equal(true)
       assert.strictEqual(root().dataset['kbWorkspace'], undefined)
       assert.strictEqual(root().dataset['theme'], undefined)
     })
@@ -68,7 +53,6 @@ module('Acceptance | workspace', function (hooks) {
     test('axe finds no violation on the home page, in the light and the dark theme (NFR-1)', async function (assert) {
       await visit('/ember-workbench')
       assert.deepEqual(await audit(), [], 'light')
-      assert.strictEqual(mains(), 1, 'one main landmark')
       const layout = this.owner.lookup('service:layout') as LayoutService
       layout.toggleSidebar()
       await settled()
