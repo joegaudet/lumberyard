@@ -18,6 +18,12 @@ class GuidePageHarness extends ComponentHarness {
     return (await heading.text()).trim()
   }
 
+  /** The number of copy buttons of the code samples, after the prose loads. */
+  async copyButtons(): Promise<number> {
+    await this.title()
+    return this.elementBy(role('button', { name: 'Copy' })).count()
+  }
+
   /** True when the page shows an error. */
   async hasError(): Promise<boolean> {
     return (await this.elementBy(role('alert')).count()) > 0
@@ -47,6 +53,11 @@ module('Acceptance | guide pages', function (hooks) {
       await a11yAudit()
     })
   }
+
+  test('a code sample has a copy button', async function () {
+    await visit('/getting-started/run-locally')
+    await new GuidePageHarness(ember()).copyButtons.should.equal(4) // the four code blocks of the page
+  })
 
   test('the guide starts at the introduction', async function () {
     await visit('/')
