@@ -18,6 +18,10 @@ The smoke test is not in CI. Run it for a change of the rooms, the sign-in or th
 `pnpm build:app`, then `pnpm dev`, then `node e2e/smoke.cjs` (it needs Playwright and Chromium).
 To run it on a deploy, see "The load test" in `server/README.md`.
 
+The demo test is not in CI either. Run it for a change of the demo (`app/demo`, `app/fake`) or of
+the demo section of the landing page: `pnpm site:gate`, then `node e2e/demo-two-frames.cjs`. It
+serves `docs/site` at `/lumberyard/`, and checks that a comment of Ana shows in the frame of Ben.
+
 ## Release
 
 `release.yml` comes from the Ember Workbench release kit. Do not edit it. Change

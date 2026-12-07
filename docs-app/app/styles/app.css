@@ -8,7 +8,8 @@
  * The fonts, the type scale and the colours of the code blocks of the Workbench sites wait for
  * approval. All their values are here, so that a change is small. The scale is the skillsaw
  * scale (skillsaw site/site.css: the guide page `.doc`). The Shiki theme names are in
- * app/highlight.ts (THEMES). Keep this block the same as the block in docs/site/site.css.
+ * app/highlight.ts (THEMES). Keep this block the same as the block in docs/site/site.css, and
+ * as the font and code values in app/demo/demo.css.
  */
 :root {
   --type-font-sans:
