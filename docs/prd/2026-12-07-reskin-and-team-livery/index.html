@@ -847,8 +847,9 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     </ul>
   </article><article class="req" id="FR-13">
     <h3><span class="req-id">FR-13</span>A livery must pass contrast</h3>
-    <p>The accent has 4.5:1 or more on white, and the dark accent 4.5:1 or more on the dark surface <code>#1f1f23</code>. The screen checks as the owner types; the server checks again on save.</p>
+    <p>The accent has 4.5:1 or more on white, and the dark accent 4.5:1 or more on the dark surface <code>#1f1f23</code>. The muted text colour <code>#5b5b5b</code> has 4.5:1 or more on the paper. The screen checks as the owner types; the server checks again on save.</p>
     <ul class="ac">
+      <li><b>Given</b> the paper <code>#cccccc</code> (4.2:1 under the muted text)<br><b>When</b> the owner types it<br><b>Then</b> the paper field is marked and Save is off<br></li>
       <li><b>Given</b> the accent <code>#7fa2f0</code> (2.5:1 on white)<br><b>When</b> the owner types it<br><b>Then</b> the field is marked, the check says "too low: use a darker accent", and Save is off<br></li>
       <li><b>Given</b> a request with that accent<br><b>When</b> it reaches <code>PUT /livery</code><br><b>Then</b> the server answers 422 with the field and the ratio<br></li>
     </ul>
@@ -871,7 +872,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <p>The app sets <code>--accent</code>, <code>--paper</code> and the highlight tokens from the livery, in the light and the dark theme. The top of the sidebar shows the logo or the mark, and the team name.</p>
     <ul class="ac">
       <li><b>Given</b> the Acme Labs livery and the dark theme<br><b>When</b> a member opens a page<br><b>Then</b> the active tree row uses <code>#8fb0ff</code><br></li>
-      <li><b>Given</b> a team with a logo<br><b>When</b> the sidebar shows<br><b>Then</b> the logo is an <code>img</code> with the alt text "Acme Labs"<br></li>
+      <li><b>Given</b> a team with a logo<br><b>When</b> the sidebar shows<br><b>Then</b> the logo is an <code>img</code> with an empty alt text<br><b>And</b> the name of the brand link is "Acme Labs" one time<br></li>
     </ul>
   </article><article class="req" id="FR-17">
     <h3><span class="req-id">FR-17</span>The pages in the frame show the livery</h3>
@@ -1399,7 +1400,7 @@ Content-Type: image/svg+xml
   <h2>Open questions</h2>
   <ul>
     <li>Does the app send its theme to the page in the frame (FW-2)? Joe Gaudet answers before WI-1.</li><li>Does the Comments tab show the threads of the page only, or also a link to all open threads of the team? Joe Gaudet answers before WI-5.</li>
-    <li>Do the paper and the dark accent need a contrast rule too, or only the accent? Joe Gaudet answers before WI-9.</li><li>Does an ADR record DEC-5 and DEC-6? Joe Gaudet answers before WI-10.</li>
+    <li>Does an ADR record DEC-5 and DEC-6? Joe Gaudet answers before WI-10.</li>
   </ul>
 </section>
 
@@ -1421,7 +1422,7 @@ Content-Type: image/svg+xml
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody><tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>First version: the Viewer Redesign PRD (Option B) and the Team Livery PRD in one plan.</td></tr>
-      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-10 depends on WI-9: the logo is stored in the tenant_livery table.</td></tr></tbody>
+      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-10 depends on WI-9: the logo is stored in the tenant_livery table.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>FR-13: the paper must give 4.5:1 under the muted text (the review of WI-11 and WI-12 found that a dark paper broke NFR-1). FR-16: the brand logo has an empty alt text, so a screen reader reads the team name one time.</td></tr></tbody>
   </table></div>
 </section>
 
