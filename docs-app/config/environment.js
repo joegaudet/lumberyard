@@ -4,7 +4,7 @@ module.exports = function (environment) {
   const ENV = {
     modulePrefix: 'docs-app',
     environment,
-    // The guide is served from joegaudet.com/lumberyard/guide/.
+    // The guide is served from ember-workbench.dev/lumberyard/guide/.
     rootURL: process.env.LUMBERYARD_GUIDE ? '/lumberyard/guide/' : '/',
     // Real URLs: pages link to each other relatively. On GitHub Pages, deep links are served by
     // the 404.html fallback the build writes.

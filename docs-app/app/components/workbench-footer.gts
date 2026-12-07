@@ -3,14 +3,14 @@ const WorkbenchFooter = <template>
 <footer class="wb-footer">
 <div class="wb-inner">
 <div class="wb-row">
-<p class="wb-brand"><a class="wb-name" href="https://joegaudet.com/lumberyard/"><img src="https://ember-workbench.dev/images/logos/lumberyard.svg" alt="" width="24" height="24">Lumberyard</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
+<p class="wb-brand"><a class="wb-name" href="https://ember-workbench.dev/lumberyard/"><img src="https://ember-workbench.dev/images/logos/lumberyard.svg" alt="" width="24" height="24">Lumberyard</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
 <ul class="wb-links">
-<li><a href="https://joegaudet.com/lumberyard/">Home</a></li>
-<li><a href="https://joegaudet.com/lumberyard/guide/">Guide</a></li>
-<li><a href="https://joegaudet.com/lumberyard/docs/">Docs</a></li>
-<li><a href="https://joegaudet.com/lumberyard/stories/">Stories</a></li>
+<li><a href="https://ember-workbench.dev/lumberyard/">Home</a></li>
+<li><a href="https://ember-workbench.dev/lumberyard/guide/">Guide</a></li>
+<li><a href="https://ember-workbench.dev/lumberyard/docs/">Docs</a></li>
+<li><a href="https://ember-workbench.dev/lumberyard/stories/">Stories</a></li>
 <li><a href="https://github.com/joegaudet/lumberyard">GitHub</a></li>
-<li><a href="https://joegaudet.com/lumberyard/llms.txt">llms.txt</a></li>
+<li><a href="https://ember-workbench.dev/lumberyard/llms.txt">llms.txt</a></li>
 </ul>
 </div>
 <div class="wb-family">

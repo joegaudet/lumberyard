@@ -3,7 +3,7 @@ import { title } from '../titles.ts'
 import WorkbenchFooter from '../components/workbench-footer.gts'
 
 const LOGO = `${import.meta.env.BASE_URL}logo.svg`
-const SITE = 'https://joegaudet.com/lumberyard/'
+const SITE = 'https://ember-workbench.dev/lumberyard/'
 
 /** On phones the contents start collapsed, so the page is not pushed below the fold. */
 const WIDE = typeof matchMedia === 'function' && matchMedia('(min-width: 861px)').matches
@@ -18,8 +18,8 @@ const WIDE = typeof matchMedia === 'function' && matchMedia('(min-width: 861px)'
     </a>
     <nav aria-label='Site'>
       <a href={{SITE}}>Home</a>
-      <a href='https://joegaudet.com/lumberyard/docs/'>Plan and decisions</a>
-      <a href='https://joegaudet.com/lumberyard/stories/'>Stories</a>
+      <a href='https://ember-workbench.dev/lumberyard/docs/'>Plan and decisions</a>
+      <a href='https://ember-workbench.dev/lumberyard/stories/'>Stories</a>
       <a href='https://github.com/joegaudet/lumberyard'>GitHub</a>
     </nav>
   </header>

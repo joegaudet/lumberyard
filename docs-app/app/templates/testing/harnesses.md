@@ -25,7 +25,7 @@ the in-page server are async, so the tests need this.
 ## The fake server
 
 `app/fake` is an in-page fake of the server: the HTTP routes, the pages and the real Dovetail
-server core. The tests and the [stories](https://joegaudet.com/lumberyard/stories/) use it. It is
+server core. The tests and the [stories](https://ember-workbench.dev/lumberyard/stories/) use it. It is
 not in the production build. This setup starts the services of the app on it:
 
 ```ts

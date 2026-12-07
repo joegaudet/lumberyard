@@ -1,6 +1,15 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>
+      if (location.hostname === 'joegaudet.com')
+        location.replace(
+          'https://ember-workbench.dev/lumberyard' +
+            location.pathname.slice(11) +
+            location.search +
+            location.hash,
+        )
+    </script>
     <meta charset="utf-8" />
     <title>Lumberyard guide</title>
     <meta
@@ -8,7 +17,7 @@
       content="The Lumberyard guide: comment threads on Skillsaw pages, notes that many people edit at the same time, the deploy on Vercel, and the tests."
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="canonical" href="https://joegaudet.com/lumberyard/guide/" />
+    <link rel="canonical" href="https://ember-workbench.dev/lumberyard/guide/" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- NOT APPROVED YET: the fonts of the Workbench sites (app.css has the type block). -->

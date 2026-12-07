@@ -1,6 +1,15 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>
+      if (location.hostname === 'joegaudet.com')
+        location.replace(
+          'https://ember-workbench.dev/lumberyard' +
+            location.pathname.slice(11) +
+            location.search +
+            location.hash,
+        )
+    </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Lumberyard: the live knowledge base of the Ember Workbench</title>
@@ -8,7 +17,7 @@
       name="description"
       content="Lumberyard adds comment threads to each Skillsaw page, and notes that many people edit at the same time. A note goes to git through a pull request. Each GitHub organization or account is a tenant."
     />
-    <link rel="canonical" href="https://joegaudet.com/lumberyard/" />
+    <link rel="canonical" href="https://ember-workbench.dev/lumberyard/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Lumberyard" />
     <meta
@@ -19,8 +28,8 @@
       property="og:description"
       content="Comment threads on each Skillsaw page, and notes that many people edit at the same time."
     />
-    <meta property="og:url" content="https://joegaudet.com/lumberyard/" />
-    <meta property="og:image" content="https://joegaudet.com/lumberyard/social-card.png" />
+    <meta property="og:url" content="https://ember-workbench.dev/lumberyard/" />
+    <meta property="og:image" content="https://ember-workbench.dev/lumberyard/social-card.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta

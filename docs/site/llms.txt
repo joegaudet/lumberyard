@@ -9,9 +9,9 @@ Lumberyard is an app, not a package: it has no npm packages yet. The server is N
 TypeScript, `.gts`). `CONTRACT.md` is the contract between the server and the app, and
 `contract/openapi.json` has the JSON:API resources.
 
-Guide: https://joegaudet.com/lumberyard/guide/
-Stories: https://joegaudet.com/lumberyard/stories/
-Plan and decisions: https://joegaudet.com/lumberyard/docs/
+Guide: https://ember-workbench.dev/lumberyard/guide/
+Stories: https://ember-workbench.dev/lumberyard/stories/
+Plan and decisions: https://ember-workbench.dev/lumberyard/docs/
 Source: https://github.com/joegaudet/lumberyard
 
 ## Facts for agents

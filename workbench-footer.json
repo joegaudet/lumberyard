@@ -17,7 +17,7 @@
     {
       "type": "gts",
       "file": "docs-app/app/components/workbench-footer.gts",
-      "base": "https://joegaudet.com/lumberyard/",
+      "base": "https://ember-workbench.dev/lumberyard/",
       "css": "docs-app/app/styles/workbench-footer.css"
     }
   ]

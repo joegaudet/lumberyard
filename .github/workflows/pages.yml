@@ -1,6 +1,7 @@
 name: pages
 
-# Publishes docs/site to GitHub Pages at joegaudet.com/lumberyard/.
+# Publishes docs/site to GitHub Pages at joegaudet.com/lumberyard/. The Workbench hub serves it at
+# ember-workbench.dev/lumberyard/, and a script in each entry page sends a direct visit there.
 #
 # docs/site/index.html is the landing page, with the Joinery tokens in docs/site/joinery
 # (`pnpm site:css`). The guide build writes docs/site/guide and docs/site/404.html, so the deep

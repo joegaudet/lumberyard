@@ -43,4 +43,4 @@ The app also uses Formwright, Lattice, Scribe, Switchyard, Real Enums and Benchd
 
 - [Run it locally](run-locally.md).
 - Read about [tenants](../concepts/tenants.md), the first concept.
-- See the parts of the app in the [stories](https://joegaudet.com/lumberyard/stories/).
+- See the parts of the app in the [stories](https://ember-workbench.dev/lumberyard/stories/).
