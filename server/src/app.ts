@@ -74,7 +74,11 @@ const LOAD_FIXTURES = fileURLToPath(new URL('../test/fixtures', import.meta.url)
 /** The shortest time between two loads of a configured index that did not load. */
 const INDEX_RETRY_MS = 30_000
 
-type BusNote = { from: string; kind: 'index'; tenant: string } | { from: string; kind: 'reload' }
+type BusNote =
+  | { from: string; kind: 'index'; tenant: string }
+  | { from: string; kind: 'reload' }
+  // A setting of a tenant changed (its record setting): forget the cached tenant.
+  | { from: string; kind: 'tenant'; slug: string }
 
 export interface Listening {
   port: number
@@ -343,8 +347,8 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     if (gone.length > 0) log(`Deleted the data of ${gone.length} uninstalled tenant(s).`)
   }
 
-  // The notes of the other instances: a tenant with a new index, or a reload of the configured
-  // index.
+  // The notes of the other instances: a tenant with a new index, a reload of the configured
+  // index, or a tenant with a new setting.
   const unsubscribe = bus?.subscribe(message => {
     const note = message as Partial<BusNote>
     if (note.from === instance) return
@@ -353,7 +357,9 @@ export async function createKb(options: KbOptions): Promise<Kb> {
         ? reindex(note.tenant)
         : note.kind === 'reload'
           ? reload()
-          : null
+          : note.kind === 'tenant' && typeof note.slug === 'string'
+            ? Promise.resolve(hub.forget(note.slug))
+            : null
     if (work) background(work.catch(onError))
   })
 
@@ -706,6 +712,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       const tenant = found.t.tenant
       await store.setRecord(tenant.id, record)
       hub.forget(tenant.slug)
+      tell({ from: instance, kind: 'tenant', slug: tenant.slug })
       log(`The record setting of ${tenant.slug} is ${record}, by ${found.user?.login ?? 'nobody'}.`)
       return c.json({ org: tenant.slug, record })
     })

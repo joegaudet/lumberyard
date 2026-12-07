@@ -1,6 +1,7 @@
 // The storage modes (PRD Storage and Hosting Modes, FR-1 and FR-2): the record setting of a
 // tenant, KB_RECORD of an own deploy, and the storage route of an owner.
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import type { Kb } from '../src/app.ts'
 import { readConfig } from '../src/config.ts'
@@ -29,6 +30,18 @@ before(async () => {
 
 after(async () => {
   await db.close()
+})
+
+describe('the AI keys (NFR-2)', () => {
+  it('reads no Anthropic, OpenAI or other AI key: Claude runs in the plan of the team', async () => {
+    const source = await readFile(new URL('../src/config.ts', import.meta.url), 'utf8')
+    const names = [...source.matchAll(/env\['([A-Z0-9_]+)'\]/g)].map(m => m[1] ?? '')
+    assert.ok(names.includes('DATABASE_URL'), 'the test reads the names of the settings')
+    assert.deepEqual(
+      names.filter(name => /ANTHROPIC|OPENAI|AI_KEY|CLAUDE_API/.test(name)),
+      [],
+    )
+  })
 })
 
 describe('KB_RECORD', () => {

@@ -15,7 +15,7 @@ import { APP_KEY, FakeAppGitHub } from './fake-github-app.ts'
 import { testDb } from './helpers.ts'
 import { SECRET, WEBHOOK_SECRET, sessionOf, testKb } from './kb.ts'
 import { pageHtml } from './skillsaw-pages.ts'
-import { ANA, FIXTURES } from './world.ts'
+import { ANA, CY, FIXTURES } from './world.ts'
 
 const ORIGIN = 'http://kb.test'
 const ENV = {
@@ -120,6 +120,44 @@ describe('two instances on one bus', () => {
     assert.equal(await deliver(a, 'push', push), 'indexing')
     await a.indexer?.idle()
     await until(async () => (await titles(b))[0] === 'Invoices 2')
+    assert.deepEqual(errors, [])
+    await a.close()
+    await b.close()
+    await busA.close()
+    await busB.close()
+  })
+})
+
+describe('a record setting on two instances', () => {
+  it('reaches the other instance, so it does not sync a tenant in Postgres mode', async () => {
+    const busA = await PgBus.open({ db, onError: e => assert.fail(String(e)) })
+    const busB = await PgBus.open({ db, onError: e => assert.fail(String(e)) })
+    const { kb: a, config, errors } = await testKb(db, {}, { bus: busA })
+    const b = await createKb({
+      config,
+      db,
+      bus: busB,
+      log: () => {},
+      onError: e => void errors.push(e),
+    })
+    const acme = await a.tenants.store.upsertInstalled({
+      installationId: 701,
+      accountId: 9201,
+      account: 'Acme-Labs',
+      accountType: 'Organization',
+    })
+    await a.tenants.store.setRepos(acme.id, [
+      { repo: 'Acme-Labs/widgets', repoId: 7, private: true },
+    ])
+    await a.tenants.store.setMembership(acme.id, CY.id, 'owner')
+    assert.equal((await b.tenants.get('acme-labs'))?.tenant.record, 'claude', 'B keeps the tenant')
+    const answer = await a.app.request(`${ORIGIN}/api/orgs/acme-labs/storage`, {
+      method: 'PATCH',
+      headers: { cookie: sessionOf(CY), origin: ORIGIN, 'content-type': 'application/json' },
+      body: JSON.stringify({ record: 'postgres' }),
+    })
+    assert.equal(answer.status, 200)
+    await until(async () => (await b.tenants.get('acme-labs'))?.tenant.record === 'postgres')
     assert.deepEqual(errors, [])
     await a.close()
     await b.close()
