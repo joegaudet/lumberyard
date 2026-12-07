@@ -167,7 +167,7 @@ html {
     font-size: 14px;
   }
 
-  /* On a phone the bar shows three links, as the landing page does. */
+  /* On a phone the bar shows two links, so it fits next to the brand and the tag. */
   .guide-header nav .wide-only {
     display: none;
   }
