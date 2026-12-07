@@ -154,6 +154,55 @@ export class LiveryStore implements LiveryReader {
     )
   }
 
+  /**
+   * Writes the logo of the team. A team with no team livery gets one with the values of
+   * `livery` (the effective livery), so the logo has a row.
+   */
+  async saveLogo(
+    tenantId: string,
+    logo: { bytes: Uint8Array; type: string; hash: string },
+    livery: LiveryInput,
+    userId: string,
+  ): Promise<void> {
+    await tenantDb(this.#db, tenantId).query(
+      `insert into tenant_livery
+         (name, mark, accent, accent_dark, paper, logo, logo_type, logo_hash, updated_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       on conflict (tenant_id) do update
+         set logo = excluded.logo, logo_type = excluded.logo_type, logo_hash = excluded.logo_hash,
+             updated_by = excluded.updated_by, updated_at = now()`,
+      [
+        livery.name,
+        livery.mark,
+        livery.accent,
+        livery.accentDark,
+        livery.paper,
+        logo.bytes,
+        logo.type,
+        logo.hash,
+        userId,
+      ],
+    )
+  }
+
+  /** The logo of the team with this hash, or null. */
+  async logo(tenantId: string, hash: string): Promise<{ bytes: Uint8Array; type: string } | null> {
+    const { rows } = await tenantDb(this.#db, tenantId).query<{
+      logo: Uint8Array
+      logo_type: string
+    }>('select logo, logo_type from tenant_livery where logo_hash = $1', [hash])
+    const row = rows[0]
+    // pg gives a Buffer and PGlite a Uint8Array: the answer is a Uint8Array for both.
+    return row ? { bytes: new Uint8Array(row.logo), type: row.logo_type } : null
+  }
+
+  /** Deletes the logo. The team livery stays. */
+  async deleteLogo(tenantId: string): Promise<void> {
+    await tenantDb(this.#db, tenantId).query(
+      'update tenant_livery set logo = null, logo_type = null, logo_hash = null, updated_at = now()',
+    )
+  }
+
   /** Deletes the team livery and its logo. */
   async delete(tenantId: string): Promise<void> {
     await tenantDb(this.#db, tenantId).query('delete from tenant_livery')

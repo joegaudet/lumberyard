@@ -26,6 +26,7 @@ import { GitHub } from './github.ts'
 import { IndexSource, PageError } from './index-source.ts'
 import { JSON_API, apiError, isObject, userResource } from './jsonapi.ts'
 import { LiveryResolver, LiveryStore, checkLivery, liveryResource } from './livery.ts'
+import { LOGO_MAX, checkLogo } from './logo-check.ts'
 import { loadPeople } from './people.ts'
 import type { People } from './people.ts'
 import { PublishError } from './publish.ts'
@@ -128,10 +129,26 @@ const sameSecret = (given: string, wanted: string) => {
   return timingSafeEqual(digest(given), digest(wanted))
 }
 
+/**
+ * The body of a request, or null when it has more than `max` bytes. It stops at the limit while
+ * it reads, so a body with no `content-length` cannot fill the memory.
+ */
+async function readLimited(request: Request, max: number): Promise<Uint8Array | null> {
+  if (Number(request.headers.get('content-length') ?? 0) > max) return null
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for await (const chunk of request.body ?? []) {
+    size += chunk.length
+    if (size > max) return null
+    chunks.push(chunk)
+  }
+  return new Uint8Array(Buffer.concat(chunks))
+}
+
 /** The JSON:API answer of an error. */
 const fail = (
   c: Context,
-  status: 400 | 401 | 403 | 404 | 409 | 422 | 500 | 502 | 503,
+  status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 500 | 502 | 503,
   title: string,
   detail?: string,
 ) => c.json({ errors: [apiError(status, title, detail)] }, status, { 'content-type': JSON_API })
@@ -751,6 +768,59 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       await liveryStore.delete(tenant.id)
       log(`The team livery of ${tenant.slug} is deleted, by ${found.user?.login ?? 'nobody'}.`)
       return liveryAnswer(c, tenant)
+    })
+
+    // Uploads or replaces the logo (FR-14, NFR-5). Owners only. The body is the file. The server
+    // makes the name of the file: the SHA-256 of its bytes.
+    api.put('/livery/logo', async c => {
+      const found = await owner(c, 'the livery')
+      if (found instanceof Response) return found
+      const bytes = await readLimited(c.req.raw, LOGO_MAX)
+      if (!bytes) return fail(c, 413, 'Too large', 'Use a file of 256 KB or less.')
+      const checked = checkLogo(bytes, c.req.header('content-type') ?? '')
+      if (!checked.ok) {
+        const title = { 413: 'Too large', 415: 'Not a PNG or an SVG', 422: 'Not safe' }
+        return fail(c, checked.status, title[checked.status], checked.detail)
+      }
+      const { tenant } = found.t
+      const hash = createHash('sha256').update(bytes).digest('hex')
+      const { name, mark, accent, accentDark, paper } = await liveries.effective(tenant)
+      await liveryStore.saveLogo(
+        tenant.id,
+        { bytes, type: checked.type, hash },
+        { name, mark, accent, accentDark, paper },
+        found.user?.id ?? '',
+      )
+      log(`The logo of ${tenant.slug} changed, by ${found.user?.login ?? 'nobody'}.`)
+      return liveryAnswer(c, tenant)
+    })
+
+    api.delete('/livery/logo', async c => {
+      const found = await owner(c, 'the livery')
+      if (found instanceof Response) return found
+      const { tenant } = found.t
+      await liveryStore.deleteLogo(tenant.id)
+      log(`The logo of ${tenant.slug} is deleted, by ${found.user?.login ?? 'nobody'}.`)
+      return liveryAnswer(c, tenant)
+    })
+
+    // The logo, for each reader (NFR-5, NFR-6). The hash is in the URL, so the file at a URL never
+    // changes. The CSP stops a script in a file that a browser opens alone.
+    api.get('/livery/logo/:hash', async c => {
+      const found = await who(c)
+      if (found instanceof Response) return found
+      const hash = c.req.param('hash')
+      const logo = /^[0-9a-f]{64}$/.test(hash)
+        ? await liveryStore.logo(found.t.tenant.id, hash)
+        : null
+      if (!logo) return fail(c, 404, 'Not found')
+      return c.body(logo.bytes.slice(), 200, {
+        'content-type': logo.type,
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+        'x-content-type-options': 'nosniff',
+        // Private: the logo of a private team must not go into a shared cache.
+        'cache-control': 'private, max-age=31536000, immutable',
+      })
     })
 
     // The record setting of the tenant (ADR-0008, PRD Storage and Hosting Modes FR-2). Owners only.
