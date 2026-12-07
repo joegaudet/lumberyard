@@ -134,6 +134,9 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     warn('KB_SECRET is not set: the server made one. Each restart signs out each user.')
   }
   if (secret.length < 32) throw new Error('KB_SECRET must have at least 32 characters.')
+  // A production server on PGlite in memory loses each comment at a restart (the Docker image).
+  if (production && text(env['DATABASE_URL']) === null && text(env['KB_DATA_DIR']) === null)
+    throw new Error('Set DATABASE_URL when NODE_ENV=production: the Postgres URL of the data.')
 
   const loadSecret = text(env['KB_LOAD_SECRET'])
   if (loadSecret !== null && loadSecret.length < 32)

@@ -1,0 +1,9 @@
+# The context of the Docker image: the sources, with no build output, no dependencies, no docs.
+**/node_modules
+**/dist
+**/tmp
+.git
+.vercel
+docs
+e2e
+**/*.inline.html
