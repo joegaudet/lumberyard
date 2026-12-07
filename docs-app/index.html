@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lumberyard guide</title>
+    <meta
+      name="description"
+      content="The Lumberyard guide: comment threads on Skillsaw pages, notes that many people edit at the same time, the deploy on Vercel, and the tests."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="canonical" href="https://joegaudet.com/lumberyard/guide/" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- NOT APPROVED YET: the fonts of the Workbench sites (app.css has the type block). -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+    />
+    <!-- The light or dark choice of the landing page, else the system setting, before the page draws. -->
+    <script>
+      try {
+        const saved = localStorage.getItem('lumberyard-site-scheme')
+        const dark = saved
+          ? saved === 'dark'
+          : window.matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.classList.toggle('dark', dark)
+      } catch {
+        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.classList.add('dark')
+        }
+      }
+    </script>
+
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+
+    {{content-for "head"}}
+
+    <link integrity="" rel="stylesheet" href="/@embroider/virtual/vendor.css" />
+    <link integrity="" rel="stylesheet" href="/@embroider/virtual/app.css" />
+
+    {{content-for "head-footer"}}
+  </head>
+  <body>
+    {{content-for "body"}}
+
+    <script src="/@embroider/virtual/vendor.js"></script>
+    <script type="module">
+      import Application from './app/app'
+      import environment from './app/config/environment'
+
+      Application.create(environment.APP)
+    </script>
+
+    {{content-for "body-footer"}}
+  </body>
+</html>

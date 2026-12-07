@@ -5,8 +5,10 @@ pnpm-lock.yaml
 # workflow that it writes from release-kit.json (node scripts/release-kit/release-kit.mjs).
 scripts/release-kit/
 .github/workflows/release.yml
-# skillsaw writes the pages; the HTML is the source and its CLI formats it.
-docs/
+# skillsaw writes the pages; the HTML is the source and its CLI formats it. The site
+# (docs/site) is checked.
+docs/*
+!docs/site/
 .skillsaw/
 # The builds of the app, and the data of a dev run of the server.
 app/dist/
@@ -14,5 +16,19 @@ app/dist-test/
 app/dist-jig/
 app/tmp/
 server/data/
+docs-app/dist/
+docs-app/tmp/
+# The parts of the site that `pnpm site:build` and the guide build write.
+docs/site/guide/
+docs/site/stories/
+docs/site/joinery/
+docs/site/docs/
+docs/site/404.html
+# The Workbench footer kit: a copy, locked by scripts/workbench-footer/lock.json, and the
+# files that it writes from workbench-footer.json (node scripts/workbench-footer/footer.mjs).
+scripts/workbench-footer/
+docs/site/workbench-footer.css
+docs-app/app/components/workbench-footer.gts
+docs-app/app/styles/workbench-footer.css
 # The test fixtures: the tests check their bytes and hashes.
 server/test/fixtures/
