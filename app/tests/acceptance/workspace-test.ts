@@ -67,7 +67,12 @@ module('Acceptance | workspace', function (hooks) {
       await visit('/ember-workbench')
       assert.deepEqual(await audit(), [], 'light')
       assert.strictEqual(mains(), 1, 'one main landmark')
-      ;(this.owner.lookup('service:layout') as LayoutService).toggleTheme()
+      const layout = this.owner.lookup('service:layout') as LayoutService
+      layout.toggleSidebar()
+      await settled()
+      assert.deepEqual(await audit(), [], 'light, with the sidebar closed')
+      layout.toggleSidebar()
+      layout.toggleTheme()
       await settled()
       assert.strictEqual(root().dataset['theme'], 'dark')
       assert.deepEqual(await audit(), [], 'dark')

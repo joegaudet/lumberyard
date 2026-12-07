@@ -4,6 +4,7 @@ import { modifier } from 'ember-modifier'
 import { AppShell } from '@ember-joinery/ember'
 import AppHeader from 'kb/components/app-header'
 import AppToasts from 'kb/components/app-toasts'
+import WorkspaceSidebar from 'kb/components/workspace-sidebar'
 import DemoNotice from 'kb/components/demo-notice'
 import type FlagsService from 'kb/services/flags'
 import type LayoutService from 'kb/services/layout'
@@ -27,9 +28,15 @@ export default class ApplicationTemplate extends Component {
       class='kb-shell'
       as |shell|
     >
-      <shell.Header class='kb-bar'>
-        <AppHeader />
-      </shell.Header>
+      {{#if this.flags.viewerV2}}
+        <shell.Sidebar @label='Team' id='kb-sidebar' class='kb-sidebar'>
+          <WorkspaceSidebar />
+        </shell.Sidebar>
+      {{else}}
+        <shell.Header class='kb-bar'>
+          <AppHeader />
+        </shell.Header>
+      {{/if}}
       <shell.Main class='kb-main'>
         {{outlet}}
       </shell.Main>

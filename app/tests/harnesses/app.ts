@@ -32,6 +32,57 @@ export class AppHeaderHarness extends ComponentHarness {
 }
 host(AppHeaderHarness, testId('app-header'))
 
+/**
+ * The sidebar of the workspace (`components/workspace-sidebar.gts`, the flag `kb.viewer-v2`). It
+ * has each part of the bar, so it has the API of `AppHeaderHarness`, and the parts of a pane.
+ */
+export class WorkspaceSidebarHarness extends AppHeaderHarness {
+  /** True when the sidebar is an icon rail. */
+  async isCollapsed(): Promise<boolean> {
+    return (await this.self.attribute('data-state')) === 'closed'
+  }
+
+  /** The `aria-expanded` of the collapse button. */
+  async expanded(): Promise<string | null> {
+    return this.elementBy(testId('sidebar-toggle')).attribute('aria-expanded')
+  }
+
+  async toggle(): Promise<void> {
+    await this.elementBy(testId('sidebar-toggle')).click()
+  }
+
+  /** The name of the theme button, as `Use the dark theme`. */
+  async themeLabel(): Promise<string | null> {
+    return this.elementBy(testId('theme-toggle')).attribute('aria-label')
+  }
+
+  async toggleTheme(): Promise<void> {
+    await this.elementBy(testId('theme-toggle')).click()
+  }
+
+  /** True when the sign-in shows (signed out). */
+  async canSignIn(): Promise<boolean> {
+    return (await this.elementBy(testId('sign-in')).count()) > 0
+  }
+
+  /** The name of the user at the bottom, or ''. */
+  async user(): Promise<string> {
+    const user = this.elementBy(testId('sidebar-user'))
+    return (await user.count()) ? clean(await user.text()) : ''
+  }
+
+  /** True when the sync state of the live client shows. */
+  async hasSync(): Promise<boolean> {
+    return (await this.elementBy(testId('sync')).count()) > 0
+  }
+
+  /** Presses a key on the collapse button, as `Control+b`. */
+  async press(key: string): Promise<void> {
+    await this.elementBy(testId('sidebar-toggle')).press(key)
+  }
+}
+host(WorkspaceSidebarHarness, testId('workspace-sidebar'))
+
 /** The popover of the inbox: Dovetail's inbox panel in it. */
 export class InboxPopoverHarness extends ComponentHarness {
   get inbox(): InboxHarness {
