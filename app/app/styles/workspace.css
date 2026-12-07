@@ -389,3 +389,60 @@
   color: var(--ly-accent-ink);
   font-weight: 600;
 }
+
+/* ---------- the page toolbar (FR-5) ---------- */
+
+.kb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ly-space-2) var(--ly-space-3);
+  min-height: 48px;
+  padding: var(--ly-space-1) var(--ly-space-4);
+  border-bottom: 1px solid var(--ly-line);
+  background: var(--ly-surface);
+  font-size: var(--ly-text-sm);
+}
+
+.kb-toolbar-crumbs {
+  min-width: 0;
+  color: var(--ly-muted);
+}
+
+.kb-toolbar-crumbs [aria-current='page'] {
+  color: var(--ly-ink);
+  font-weight: 600;
+}
+
+.kb-toolbar-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--ly-space-2);
+  margin-inline-start: auto;
+}
+
+.kb-toolbar-link,
+.kb-toolbar-link:visited {
+  padding: var(--ly-space-1) var(--ly-space-2);
+  border-radius: var(--ly-radius-md);
+  color: var(--ly-accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.kb-toolbar-link::after {
+  content: ' ↗' / '';
+}
+
+.kb-toolbar-link:hover {
+  background: var(--ly-accent-soft);
+}
+
+/* The side panel closed: the page uses the width. */
+.kb-reader-body[data-inspector='closed'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kb-reader-body[data-inspector='closed'] > .kb-margin {
+  display: none;
+}

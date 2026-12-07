@@ -8,6 +8,8 @@ import { checkA11y } from '@jig-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
 import { clearLayout, computed } from '../helpers/workspace.ts'
 import { AppHeaderHarness } from '../harnesses/app.ts'
+import { PageViewHarness } from '../harnesses/page.ts'
+import { CODEGEN } from '../../fake/fixtures.ts'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 import type LayoutService from 'kb/services/layout'
 
@@ -76,6 +78,23 @@ module('Acceptance | workspace', function (hooks) {
       await settled()
       assert.strictEqual(root().dataset['theme'], 'dark')
       assert.deepEqual(await audit(), [], 'dark')
+    })
+
+    test('axe finds no violation on a page, with each pane open and closed, in both themes (NFR-1)', async function (assert) {
+      await visit(`/ember-workbench/p/${CODEGEN}`)
+      await new PageViewHarness(ember()).isReady.should.equal(true)
+      const layout = this.owner.lookup('service:layout') as LayoutService
+      for (const theme of ['light', 'dark']) {
+        if (layout.theme !== theme) layout.toggleTheme()
+        await settled()
+        assert.deepEqual(await audit(), [], `${theme}, both panes open`)
+        layout.toggleSidebar()
+        layout.toggleInspector()
+        await settled()
+        assert.deepEqual(await audit(), [], `${theme}, both panes closed`)
+        layout.toggleSidebar()
+        layout.toggleInspector()
+      }
     })
   })
 })

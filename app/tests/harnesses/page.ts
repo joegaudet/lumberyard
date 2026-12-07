@@ -83,6 +83,39 @@ export class PageViewHarness extends ComponentHarness {
 }
 host(PageViewHarness, testId('page-view'))
 
+/** The toolbar of a page in the workspace (`components/page-view.gts`, FR-5). */
+export class PageToolbarHarness extends ComponentHarness {
+  /** The items of the breadcrumb, as `Millwork`, `Codegen`, the title. */
+  async crumbs(): Promise<string[]> {
+    return (await this.elementBy(testId('crumb')).texts()).map(t => t.trim())
+  }
+
+  /** The kind and the status. */
+  async badges(): Promise<string[]> {
+    return (await this.elementBy(testId('page-badge')).texts()).map(t => t.trim())
+  }
+
+  /** The text and the address of the link to the published page, or null. */
+  async published(): Promise<{ text: string; href: string | null } | null> {
+    const link = this.elementBy(testId('page-published'))
+    if (!(await link.count())) return null
+    return {
+      text: (await link.text()).replace(/\s+/g, ' ').trim(),
+      href: await link.attribute('href'),
+    }
+  }
+
+  /** The `aria-expanded` of the inspector button. */
+  async inspectorExpanded(): Promise<string | null> {
+    return this.elementBy(testId('inspector-toggle')).attribute('aria-expanded')
+  }
+
+  async toggleInspector(): Promise<void> {
+    await this.elementBy(testId('inspector-toggle')).click()
+  }
+}
+host(PageToolbarHarness, testId('page-toolbar'))
+
 /** The view of a page id that the index does not have. */
 export class MissingPageHarness extends ComponentHarness {
   async text(): Promise<string> {
