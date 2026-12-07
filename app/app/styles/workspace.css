@@ -231,3 +231,161 @@
   margin-top: auto;
   padding-inline: var(--ly-space-2);
 }
+
+/* ---------- the page tree of the sidebar (FR-3, FR-4) ---------- */
+
+.kb-side-body {
+  --kb-tree-project-height: 36px;
+  --kb-tree-group-height: 28px;
+  /* A row that gets the focus stops under the two sticky headers (WCAG 2.4.11). */
+  scroll-padding-top: calc(var(--kb-tree-project-height) + var(--kb-tree-group-height));
+  padding: 0 var(--ly-space-3) var(--ly-space-4);
+}
+
+.kb-tree--side {
+  display: block;
+  margin: 0;
+}
+
+.kb-tree--side .kb-tree-project-name {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0;
+  background: var(--ly-paper);
+  font-size: var(--ly-text-sm);
+}
+
+.kb-tree-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--ly-space-2);
+  width: 100%;
+  min-height: var(--kb-tree-project-height);
+  padding: var(--ly-space-2) var(--ly-space-2) var(--ly-space-1);
+  border: 0;
+  border-radius: var(--ly-radius-md);
+  background: none;
+  color: var(--ly-ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+
+.kb-tree-toggle:hover {
+  background: var(--ly-accent-soft);
+}
+
+.kb-tree-chev {
+  flex: none;
+  color: var(--ly-muted);
+  transition: transform var(--ly-duration) var(--ly-ease);
+}
+
+.kb-tree-toggle[aria-expanded='false'] .kb-tree-chev {
+  transform: rotate(-90deg);
+}
+
+.kb-tree-count {
+  margin-inline-start: auto;
+  color: var(--ly-muted);
+  font-size: var(--ly-text-xs);
+  font-weight: 400;
+}
+
+.kb-tree--side .kb-tree-group-title {
+  position: sticky;
+  top: var(--kb-tree-project-height);
+  z-index: 1;
+  box-sizing: border-box;
+  min-height: var(--kb-tree-group-height);
+  margin: 0;
+  padding: var(--ly-space-2) var(--ly-space-2) var(--ly-space-1) var(--ly-space-5);
+  background: var(--ly-paper);
+  color: var(--ly-muted);
+  font-size: var(--ly-text-xs);
+  letter-spacing: 0.06em;
+}
+
+.kb-tree--side .kb-tree-pages {
+  padding-inline-start: var(--ly-space-4);
+}
+
+.kb-tree--side .kb-tree-children {
+  margin-inline-start: var(--ly-space-3);
+  border-inline-start-color: var(--ly-line-strong);
+}
+
+.kb-tree--side .kb-tree-link {
+  flex-wrap: nowrap;
+  align-items: baseline;
+  min-height: 28px;
+  padding: var(--ly-space-1) var(--ly-space-2);
+  border-radius: var(--ly-radius-md);
+  color: var(--ly-text);
+  font-size: var(--ly-text-sm);
+  line-height: var(--ly-leading-tight);
+}
+
+.kb-tree--side .kb-tree-link:hover {
+  background: var(--ly-accent-soft);
+}
+
+.kb-tree--side .kb-tree-link[aria-current='page'] {
+  background: var(--ly-accent-soft);
+  color: var(--ly-accent-ink);
+  font-weight: 600;
+}
+
+/* The kind first, in small capitals, as in the Skillsaw pages. */
+.kb-tree--side .kb-kind {
+  order: -1;
+  padding: 0;
+  border: 0;
+  color: var(--ly-muted);
+  font-family: var(--ly-font-mono);
+  font-size: 10px;
+}
+
+.kb-tree--side .kb-tree-status {
+  display: none;
+}
+
+/* ---------- the home page (FR-8) ---------- */
+
+[data-kb-workspace] .kb-page-head h1 {
+  color: var(--ly-ink);
+}
+
+.kb-recent {
+  margin-top: var(--ly-space-5);
+}
+
+.kb-recent-title {
+  margin: 0 0 var(--ly-space-2);
+  color: var(--ly-muted);
+  font-size: var(--ly-text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.kb-recent-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kb-recent-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ly-space-2);
+  padding: var(--ly-space-2) 0;
+  border-bottom: 1px solid var(--ly-line);
+  font-size: var(--ly-text-sm);
+}
+
+.kb-recent-item a {
+  color: var(--ly-accent-ink);
+  font-weight: 600;
+}

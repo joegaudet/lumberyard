@@ -10,6 +10,7 @@ import { allStories } from '../jig/stories.ts'
 import { MarginHarness, ThreadHarness } from './harnesses/comments.ts'
 import { DemoNoticeHarness } from './harnesses/demo.ts'
 import { WorkspaceSidebarHarness } from './harnesses/app.ts'
+import { PageTreeHarness } from './harnesses/home.ts'
 import { harnessOf } from './harnesses/host.ts'
 import { eventually } from './helpers/kb.ts'
 
@@ -82,6 +83,12 @@ const CHECKS: Record<string, () => Promise<void>> = {
     await side.links.should.deep.equal(['Pages', 'Comments', 'Notes'])
     await side.user.should.equal('Ana Lima')
     await side.isCollapsed.should.equal(false)
+  },
+  'Workspace/Page tree': async () => {
+    const tree = new PageTreeHarness(ember())
+    await tree.projects.should.deep.equal(['Millwork 2 pages', 'Dovetail 1 page'])
+    await tree.active.should.equal('Codegen from one contract')
+    await tree.expanded('millwork').should.equal('true')
   },
   'Notifications/Inbox': async () => {
     await new (harnessOf(InboxHarness))(ember()).notifications.should.deep.equal([

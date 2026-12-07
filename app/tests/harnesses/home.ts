@@ -31,8 +31,58 @@ export class PageTreeHarness extends ComponentHarness {
   async open(title: string): Promise<void> {
     await this.elementBy(text(title)).click()
   }
+
+  /** The title of the page with `aria-current="page"`, or null (the tree of the sidebar). */
+  async active(): Promise<string | null> {
+    // Each link has one title, so the two lists have the same order.
+    const current = await this.elementBy(testId('tree-link')).map(l => l.attribute('aria-current'))
+    const titles = await this.elementBy(testId('tree-page-title')).texts()
+    const index = current.indexOf('page')
+    return index < 0 ? null : (titles[index]?.trim() ?? null)
+  }
+
+  /** The `aria-expanded` of the disclosure button of a project. */
+  async expanded(project: string): Promise<string | null> {
+    return this.elementBy(testId('tree-toggle'))
+      .nth(await this.#indexOf(project))
+      .attribute('aria-expanded')
+  }
+
+  /** Clicks the disclosure button of a project. */
+  async toggle(project: string): Promise<void> {
+    await this.elementBy(testId('tree-toggle'))
+      .nth(await this.#indexOf(project))
+      .click()
+  }
+
+  /** True when the page with this title shows. */
+  async shows(title: string): Promise<boolean> {
+    const titles = await this.elementBy(testId('tree-page-title')).all()
+    for (const item of titles) if ((await item.text()).trim() === title) return item.isVisible()
+    return false
+  }
+
+  async #indexOf(project: string): Promise<number> {
+    const slugs = await this.elementBy(testId('tree-toggle')).map(b =>
+      b.attribute('data-test-tree-toggle'),
+    )
+    const index = slugs.indexOf(project)
+    if (index < 0) throw new Error(`The tree has no project ${project}.`)
+    return index
+  }
 }
 host(PageTreeHarness, testId('tree'))
+
+/** The recent changes of the home page in the workspace (FR-8). */
+export class RecentChangesHarness extends ComponentHarness {
+  /** Each change, as `Page title: change`. */
+  async changes(): Promise<string[]> {
+    return (await this.elementBy(testId('recent-change')).texts()).map(t =>
+      t.replace(/\s+/g, ' ').trim(),
+    )
+  }
+}
+host(RecentChangesHarness, testId('recent-changes'))
 
 /** The search of the pages and their sections (`components/page-search.gts`). */
 export class PageSearchHarness extends ComponentHarness {
