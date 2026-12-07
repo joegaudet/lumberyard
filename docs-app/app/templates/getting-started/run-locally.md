@@ -1,4 +1,4 @@
-# Run Locally
+# Run locally
 
 You need Node 22.18 or later and pnpm. You do not need Postgres: a local run uses PGlite
 (Postgres in WebAssembly).

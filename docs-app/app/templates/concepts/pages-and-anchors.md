@@ -1,4 +1,4 @@
-# Pages and Anchors
+# Pages and anchors
 
 ## The index
 
@@ -18,7 +18,7 @@ The server loads the index again each `KB_INDEX_RELOAD_SECONDS` (default 300), o
 
 The route `/<slug>/p/<page id>` shows the page in a frame, with its comment margin.
 `GET /api/pages/<page id>` gives the HTML of the page with one change: a `<base href="…">` as
-the first child of `<head>`. Thus the relative files of the page load.
+the first child of `<head>`, so the relative files of the page load.
 
 ## Anchors
 

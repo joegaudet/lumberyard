@@ -1,4 +1,4 @@
-# API Tokens
+# API tokens
 
 An agent can read the comments and the notes with a read-only API token.
 

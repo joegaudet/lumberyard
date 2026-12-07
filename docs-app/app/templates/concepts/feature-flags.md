@@ -1,4 +1,4 @@
-# Feature Flags
+# Feature flags
 
 The flags come from Benchdog. `KB_FLAGS` is a Benchdog flag set: a path to a JSON file, or the
 JSON. The groups `editors` and `signed-in` are available.

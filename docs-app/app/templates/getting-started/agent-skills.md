@@ -1,4 +1,4 @@
-# Agent Skills
+# Agent skills
 
 Lumberyard has no agent skills of its own. The repo uses the skills of
 [Skillsaw](https://ember-workbench.dev/skillsaw/) for its plan: the PRD and the ADRs in `docs/`
