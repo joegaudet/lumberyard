@@ -438,11 +438,121 @@
   background: var(--ly-accent-soft);
 }
 
-/* The side panel closed: the page uses the width. */
-.kb-reader-body[data-inspector='closed'] {
-  grid-template-columns: minmax(0, 1fr);
+/* ---------- the inspector (FR-6, FR-9) ---------- */
+
+/* It stays in the DOM when it is closed, so a comment that is not sent stays. */
+[data-kb-workspace] .kb-aside {
+  width: var(--ly-rail-width);
+  overflow: hidden auto;
+  border-inline-start: 1px solid var(--ly-line);
+  background: var(--ly-paper);
 }
 
-.kb-reader-body[data-inspector='closed'] > .kb-margin {
+[data-kb-workspace] .kb-aside[data-state='closed'] {
   display: none;
+}
+
+.kb-inspector-tabs {
+  width: 100%;
+  padding: var(--ly-space-2) var(--ly-space-3) 0;
+  border-bottom: 1px solid var(--ly-line);
+}
+
+.kb-inspector-tabs [role='tab'] {
+  color: var(--ly-muted);
+  opacity: 1;
+}
+
+.kb-inspector-tabs [role='tab'][aria-selected='true'] {
+  color: var(--ly-ink);
+}
+
+.kb-inspector-count {
+  color: var(--ly-muted);
+  font-weight: 400;
+}
+
+.kb-inspector-panel {
+  padding: var(--ly-space-4);
+}
+
+.kb-inspector-panel[data-state='inactive'] {
+  display: none;
+}
+
+.kb-inspector .kb-margin {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.kb-inspector-title {
+  margin: 0 0 var(--ly-space-3);
+  color: var(--ly-muted);
+  font-size: var(--ly-text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.kb-outline {
+  margin: 0;
+  padding: 0;
+  border-inline-start: 1px solid var(--ly-line-strong);
+  list-style: none;
+}
+
+.kb-outline button {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  margin-inline-start: -1px;
+  padding: var(--ly-space-1) var(--ly-space-3);
+  border: 0;
+  border-inline-start: 2px solid transparent;
+  background: none;
+  color: var(--ly-text);
+  font: inherit;
+  font-size: var(--ly-text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.kb-outline button:hover {
+  background: var(--ly-accent-soft);
+  color: var(--ly-ink);
+}
+
+.kb-outline button[aria-current='location'] {
+  border-inline-start-color: var(--ly-accent);
+  color: var(--ly-accent-ink);
+  font-weight: 600;
+}
+
+.kb-details {
+  display: grid;
+  gap: var(--ly-space-3);
+  margin: 0;
+  font-size: var(--ly-text-sm);
+}
+
+.kb-details dt {
+  color: var(--ly-muted);
+  font-size: var(--ly-text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.kb-details dd {
+  margin: 0;
+  color: var(--ly-ink);
+}
+
+.kb-details a {
+  color: var(--ly-accent-ink);
+}
+
+.kb-details-related {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

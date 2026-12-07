@@ -11,6 +11,7 @@ import { MarginHarness, ThreadHarness } from './harnesses/comments.ts'
 import { DemoNoticeHarness } from './harnesses/demo.ts'
 import { WorkspaceSidebarHarness } from './harnesses/app.ts'
 import { PageTreeHarness } from './harnesses/home.ts'
+import { InspectorHarness } from './harnesses/page.ts'
 import { harnessOf } from './harnesses/host.ts'
 import { eventually } from './helpers/kb.ts'
 
@@ -89,6 +90,11 @@ const CHECKS: Record<string, () => Promise<void>> = {
     await tree.projects.should.deep.equal(['Millwork 2 pages', 'Dovetail 1 page'])
     await tree.active.should.equal('Codegen from one contract')
     await tree.expanded('millwork').should.equal('true')
+  },
+  'Workspace/Inspector': async () => {
+    const inspector = new InspectorHarness(ember())
+    await inspector.tabs.should.deep.equal(['Comments 2', 'Outline', 'Details'])
+    await inspector.selected.should.equal('comments')
   },
   'Notifications/Inbox': async () => {
     await new (harnessOf(InboxHarness))(ember()).notifications.should.deep.equal([

@@ -32,6 +32,7 @@ import type SessionService from 'kb/services/session'
 import CommentMargin from './comment-margin.gts'
 import type { MarginGroup, PlacedThread } from './comment-margin.gts'
 import PageFrame from './page-frame.gts'
+import Inspector from './inspector.gts'
 
 /** The text of a new thread: its anchor, and its range in the frame. */
 interface Selected {
@@ -268,7 +269,9 @@ export default class PageReader extends Component<PageReaderSignature> {
         return false
       }
     })
-    if (hit) this.setFocus(hit.thread.id)
+    if (!hit) return
+    this.setFocus(hit.thread.id)
+    if (this.flags.viewerV2) this.panes.openComments()
   }
 
   /** Listens to the page in the frame: the selection, the clicks, the scroll. */
@@ -325,64 +328,81 @@ export default class PageReader extends Component<PageReaderSignature> {
   })
 
   <template>
-    {{! In the workspace, the margin is the side panel: the inspector button hides it with CSS,
-      so a half-written comment stays. }}
-    <div
-      class='kb-reader-body'
-      data-inspector={{if this.flags.viewerV2 (if this.panes.inspectorOpen 'open' 'closed')}}
-    >
-      <PageFrame
-        @page={{@page}}
-        @section={{@section}}
-        @onSection={{@onSection}}
-        @onDocument={{this.setDocument}}
-      >
-        {{#if this.buttonStyle}}
-          {{#if this.selected.anchor}}
-            <Button
-              @size='sm'
-              class='kb-add-comment'
-              style={{this.buttonStyle}}
-              data-test-add-comment
-              {{on 'click' this.addComment}}
-            >Add comment</Button>
-          {{else if this.selected.problem}}
-            <p
-              class='kb-selection-note'
-              style={{this.buttonStyle}}
-              role='status'
-              data-test-selection-note
-            >
-              {{this.selected.problem}}
-            </p>
+    {{#let
+      (component
+        CommentMargin
+        groups=this.groups
+        openCount=this.openCount
+        resolvedCount=this.resolvedCount
+        showResolved=this.showResolved
+        onToggleResolved=this.toggleResolved
+        focused=@thread
+        onFocus=this.setFocus
+        presence=this.presence
+        draft=this.draftAnchor
+        onSubmitDraft=this.submitDraft
+        onCancelDraft=this.cancelDraft
+        onTyping=this.typing
+        notice=this.notice
+        loading=this.loading
+      )
+      as |Margin|
+    }}
+      <div class='kb-reader-body'>
+        <PageFrame
+          @page={{@page}}
+          @section={{@section}}
+          @onSection={{@onSection}}
+          @onDocument={{this.setDocument}}
+        >
+          {{#if this.buttonStyle}}
+            {{#if this.selected.anchor}}
+              <Button
+                @size='sm'
+                class='kb-add-comment'
+                style={{this.buttonStyle}}
+                data-test-add-comment
+                {{on 'click' this.addComment}}
+              >Add comment</Button>
+            {{else if this.selected.problem}}
+              <p
+                class='kb-selection-note'
+                style={{this.buttonStyle}}
+                role='status'
+                data-test-selection-note
+              >
+                {{this.selected.problem}}
+              </p>
+            {{/if}}
           {{/if}}
+          <span
+            hidden
+            {{this.listen this.doc}}
+            {{this.highlight this.doc this.placed @thread this.draft}}
+            {{this.reveal @thread this.placed}}
+          ></span>
+        </PageFrame>
+        {{#unless this.flags.viewerV2}}
+          {{#if this.flags.comments}}
+            <Margin />
+          {{/if}}
+        {{/unless}}
+      </div>
+      {{! In the workspace, the margin is in the Comments tab of the inspector, in the Aside region. }}
+      {{#if this.flags.viewerV2}}
+        {{#if this.panes.inspectorHost}}
+          {{#in-element this.panes.inspectorHost insertBefore=null}}
+            <Inspector
+              @page={{@page}}
+              @section={{@section}}
+              @onSection={{@onSection}}
+              @commentCount={{if this.flags.comments this.openCount null}}
+            >
+              <Margin />
+            </Inspector>
+          {{/in-element}}
         {{/if}}
-        <span
-          hidden
-          {{this.listen this.doc}}
-          {{this.highlight this.doc this.placed @thread this.draft}}
-          {{this.reveal @thread this.placed}}
-        ></span>
-      </PageFrame>
-      {{#if this.flags.comments}}
-        <CommentMargin
-          id='kb-inspector'
-          @groups={{this.groups}}
-          @openCount={{this.openCount}}
-          @resolvedCount={{this.resolvedCount}}
-          @showResolved={{this.showResolved}}
-          @onToggleResolved={{this.toggleResolved}}
-          @focused={{@thread}}
-          @onFocus={{this.setFocus}}
-          @presence={{this.presence}}
-          @draft={{this.draftAnchor}}
-          @onSubmitDraft={{this.submitDraft}}
-          @onCancelDraft={{this.cancelDraft}}
-          @onTyping={{this.typing}}
-          @notice={{this.notice}}
-          @loading={{this.loading}}
-        />
       {{/if}}
-    </div>
+    {{/let}}
   </template>
 }

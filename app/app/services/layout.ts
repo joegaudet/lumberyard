@@ -50,6 +50,9 @@ export default class LayoutService extends Service {
     (['light', 'dark'] as const).find(t => t === read(LAYOUT_KEYS.theme)) ?? null
   @tracked systemDark = this.media(DARK).matches
 
+  /** The element of the AppShell Aside region, where a page renders its inspector. */
+  @tracked inspectorHost: HTMLElement | null = null
+
   #root: HTMLElement | null = null
 
   /** The media query list of `query`. A test replaces it to give a system theme. */
@@ -74,6 +77,12 @@ export default class LayoutService extends Service {
   selectTab = (tab: InspectorTab): void => {
     this.inspectorTab = tab
     write(LAYOUT_KEYS.tab, tab)
+  }
+
+  /** Opens the inspector on the Comments tab: a click on a passage of a thread (FR-6). */
+  openComments = (): void => {
+    if (!this.inspectorOpen) this.toggleInspector()
+    this.selectTab('comments')
   }
 
   toggleTheme = (): void => {

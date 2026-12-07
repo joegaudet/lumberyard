@@ -93,7 +93,9 @@ The server gives three flags (`GET /api/flags`, with Benchdog):
   (`WorkspaceSidebar`) takes the place of the top bar: the team, the search, the links, the
   inbox, the page tree, the user with the sync state, and a theme button. It collapses to an
   icon rail. The home page shows the search and the recent changes; the tree is in the sidebar
-  only. The app
+  only. A page has a toolbar (the breadcrumb, the badges, the published page) in place of its
+  head, and an inspector in the AppShell Aside region, with the tabs Comments (the comment
+  margin), Outline and Details. A click on a passage opens the Comments tab at its thread. The app
   uses the livery tokens (`app/styles/livery.css`), follows the system theme, and keeps the state of its
   panes in `localStorage` (`kb.sidebar`, `kb.inspector`, `kb.tab`, `kb.theme`). ⌘B (Ctrl+B)
   opens and closes the sidebar, and ⌘. (Ctrl+.) the inspector. The server sends the flag when
