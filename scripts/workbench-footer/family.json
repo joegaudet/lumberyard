@@ -1,0 +1,31 @@
+{
+  "version": 5,
+  "workbench": {
+    "name": "Ember Workbench",
+    "url": "https://ember-workbench.dev/"
+  },
+  "holder": {
+    "name": "Joe Gaudet",
+    "url": "https://joegaudet.com/",
+    "photo": "https://ember-workbench.dev/images/joe.webp"
+  },
+  "tools": [
+    { "slug": "ember-joinery", "name": "Joinery", "url": "https://ember-workbench.dev/ember-joinery/" },
+    { "slug": "ember-formwright", "name": "Formwright", "url": "https://ember-workbench.dev/ember-formwright/" },
+    { "slug": "ember-lattice", "name": "Lattice", "url": "https://ember-workbench.dev/ember-lattice/" },
+    { "slug": "switchyard", "name": "Switchyard", "url": "https://ember-workbench.dev/switchyard/" },
+    { "slug": "real-enums", "name": "Real Enums", "url": "https://ember-workbench.dev/real-enums/" },
+    { "slug": "millwork", "name": "Millwork", "url": "https://ember-workbench.dev/millwork/" },
+    { "slug": "dovetail", "name": "Dovetail", "url": "https://ember-workbench.dev/dovetail/" },
+    { "slug": "ember-marquetry", "name": "Marquetry", "url": "https://ember-workbench.dev/ember-marquetry/" },
+    { "slug": "meridian", "name": "Meridian", "url": "https://ember-workbench.dev/meridian/" },
+    { "slug": "spline", "name": "Spline", "url": "https://ember-workbench.dev/spline/" },
+    { "slug": "scribe", "name": "Scribe", "url": "https://ember-workbench.dev/scribe/" },
+    { "slug": "harnessed", "name": "Harnessed", "url": "https://ember-workbench.dev/harnessed/" },
+    { "slug": "jig", "name": "Jig", "url": "https://ember-workbench.dev/jig/" },
+    { "slug": "kiln", "name": "Kiln", "url": "https://ember-workbench.dev/kiln/" },
+    { "slug": "lumberyard", "name": "Lumberyard", "url": "https://ember-workbench.dev/lumberyard/" },
+    { "slug": "benchdog", "name": "Benchdog", "url": "https://ember-workbench.dev/benchdog/" },
+    { "slug": "skillsaw", "name": "Skillsaw", "url": "https://ember-workbench.dev/skillsaw/" }
+  ]
+}

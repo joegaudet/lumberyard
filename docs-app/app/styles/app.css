@@ -1,0 +1,352 @@
+/*
+ * The Lumberyard guide: the layout of the sibling guides. The colours come from the Joinery
+ * tokens (`@ember-joinery/ember/tokens.css`, imported in app.ts), with the accent of the
+ * Lumberyard livery (.skillsaw/config.json). `.dark` on <html> selects the dark tokens.
+ */
+
+/* ==== TYPE AND CODE: NOT APPROVED YET ==========================================================
+ * The fonts, the type scale and the colours of the code blocks of the Workbench sites wait for
+ * approval. All their values are here, so that a change is small. The scale is the skillsaw
+ * scale (skillsaw site/site.css: the guide page `.doc`). The Shiki theme names are in
+ * app/highlight.ts (THEMES). Keep this block the same as the block in docs/site/site.css.
+ */
+:root {
+  --type-font-sans:
+    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --type-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --type-body: 1rem;
+  --type-body-line: 1.65;
+  --type-heading-line: 1.2;
+  --type-heading-tracking: -0.015em;
+  --type-h1: clamp(2rem, 5vw, 2.8rem);
+  --type-h1-weight: 800;
+  --type-h1-tracking: -0.03em;
+  --type-lead: 1.2rem;
+  --type-h2: 1.6rem;
+  --type-h3: 1.15rem;
+  --type-h4: 1rem;
+  --type-code-inline: 0.86em;
+  --type-code-block: 0.82rem;
+  --type-code-line: 1.75;
+  /* The backgrounds of the two Shiki themes. */
+  --code-bg-light: #ffffff;
+  --code-bg-dark: #0a0c10;
+  --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
+  --code-border: light-dark(#d0d7de, #30363d);
+}
+/* ==== END TYPE AND CODE ======================================================================= */
+
+:root {
+  --g-font: var(--type-font-sans);
+  --g-mono: var(--type-font-mono);
+  --g-bg: var(--background);
+  --g-surface: var(--muted);
+  --g-fg: var(--foreground);
+  --g-muted: var(--muted-foreground);
+  --g-border: var(--border);
+  /* The Lumberyard livery: #8a5a2b is 5.9:1 on white, and #d9a46c is 9:1 on the dark background. */
+  --g-accent: #8a5a2b;
+  --g-accent-soft: rgb(138 90 43 / 0.1);
+  --g-coral: var(--destructive);
+  --g-gutter: 16px;
+  color-scheme: light;
+}
+
+:root.dark {
+  --g-accent: #d9a46c;
+  --g-accent-soft: rgb(217 164 108 / 0.14);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--g-bg);
+  color: var(--g-fg);
+  font: 400 var(--type-body) / var(--type-body-line) var(--g-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: var(--type-heading-line);
+  letter-spacing: var(--type-heading-tracking);
+}
+
+a {
+  color: var(--g-accent);
+}
+
+/* Anchor jumps land below the sticky header. */
+html {
+  scroll-padding-top: 5rem;
+}
+
+/* ---- header and layout --------------------------------------------------------------- */
+
+.guide-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem clamp(var(--g-gutter), 3vw, 2rem);
+  background: color-mix(in srgb, var(--g-bg) 85%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--g-border);
+}
+
+.guide-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.guide-tag {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--g-accent-soft);
+  color: var(--g-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.guide-header nav {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.guide-header nav a {
+  color: var(--g-muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.guide-header nav a:hover {
+  color: var(--g-fg);
+}
+
+.guide-layout {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 clamp(var(--g-gutter), 3vw, 2rem);
+}
+
+.guide-sidebar {
+  position: sticky;
+  top: 4rem;
+  align-self: start;
+  max-height: calc(100vh - 4rem);
+  overflow-y: auto;
+  padding: 1.5rem 0;
+}
+
+.guide-sidebar summary {
+  display: none;
+}
+
+.guide-sidebar ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.guide-sidebar li {
+  margin: 0;
+}
+
+.guide-sidebar nav > ul > li {
+  margin-bottom: 1.1rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--g-muted);
+}
+
+.guide-sidebar nav > ul > li > ul {
+  margin-top: 0.35rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.guide-sidebar a {
+  display: block;
+  padding: 0.28rem 0.7rem;
+  border-radius: 8px;
+  color: var(--g-fg);
+  text-decoration: none;
+}
+
+.guide-sidebar a:hover {
+  background: var(--g-surface);
+}
+
+.guide-sidebar a.active {
+  background: var(--g-accent-soft);
+  color: var(--g-accent);
+  font-weight: 600;
+}
+
+.guide-main {
+  min-width: 0;
+  padding: 1.5rem 0 5rem;
+}
+
+/* The shared Ember Workbench footer (workbench-footer.css): the guide accent and width. */
+.wb-footer {
+  --wb-accent: var(--g-accent);
+  --wb-max: calc(1240px - 4rem); /* .guide-layout, less its side padding */
+}
+
+@media (max-width: 860px) {
+  .guide-layout {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .guide-sidebar {
+    position: static;
+    max-height: none;
+    padding: 0.75rem 0 0;
+  }
+
+  .guide-sidebar summary {
+    display: block;
+    cursor: pointer;
+    font-weight: 600;
+    padding: 0.4rem 0;
+  }
+
+  .guide-sidebar:not([open]) nav {
+    display: none;
+  }
+}
+
+/* ---- prose --------------------------------------------------------------------------- */
+
+.guide-prose {
+  max-width: 50rem;
+}
+
+.guide-prose h1 {
+  margin: 0.5rem 0 0.75rem;
+  font-size: var(--type-h1);
+  font-weight: var(--type-h1-weight);
+  letter-spacing: var(--type-h1-tracking);
+}
+
+.guide-prose h1 + p {
+  font-size: var(--type-lead);
+  color: var(--g-muted);
+}
+
+.guide-prose h2 {
+  margin: 3rem 0 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--g-border);
+  font-size: var(--type-h2);
+  font-weight: 700;
+}
+
+/* The "#" link a heading gets for sharing; shown on hover or focus. */
+.heading-anchor {
+  margin-left: 0.4rem;
+  color: var(--g-muted);
+  text-decoration: none;
+  font-weight: 400;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+:is(h2, h3):hover > .heading-anchor,
+.heading-anchor:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .heading-anchor {
+    opacity: 0.6;
+  }
+}
+
+.guide-prose h3 {
+  margin: 2rem 0 0.5rem;
+  font-size: var(--type-h3);
+}
+
+.guide-prose :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  background: var(--g-accent-soft);
+  font: var(--type-code-inline) var(--g-mono);
+}
+
+/* The code block follows the theme of the page: Shiki writes light-dark() colours. */
+.guide-prose pre {
+  margin: 1.25rem 0;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  border: 1px solid var(--code-border);
+  border-radius: 12px;
+  background: var(--code-bg) !important;
+  font: var(--type-code-block) / var(--type-code-line) var(--g-mono);
+}
+
+/* The browser gives <code> its own monospace font: the block font wins here. */
+.guide-prose pre code {
+  font: inherit;
+}
+
+.guide-prose table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1.25rem 0;
+  font-size: 0.93rem;
+}
+
+.guide-prose th,
+.guide-prose td {
+  padding: 0.55rem 0.8rem;
+  border-bottom: 1px solid var(--g-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.guide-prose th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--g-muted);
+}
+
+.guide-prose td:first-child code {
+  white-space: nowrap;
+}
+
+.guide-loading,
+.guide-error {
+  padding: 1rem;
+  border-radius: 10px;
+}
+
+.guide-error {
+  border: 1px solid var(--g-coral);
+  color: var(--g-coral);
+}

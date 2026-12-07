@@ -10,15 +10,25 @@
   "scripts": {
     "build": "pnpm -r --filter './packages/*' run build",
     "build:app": "pnpm --filter kb run build",
-    "typecheck": "pnpm --filter lumberyard-server --filter kb run typecheck",
+    "typecheck": "pnpm --filter lumberyard-server --filter kb --filter docs-app run typecheck",
     "lint": "pnpm --filter kb run lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node --test scripts/*.test.mjs && pnpm --filter lumberyard-server test",
     "test:ember": "pnpm --filter kb test",
+    "test:guide": "pnpm --filter docs-app test",
     "dev": "pnpm --filter lumberyard-server dev",
     "release": "pnpm build && node scripts/release-kit/publish.mjs",
-    "build:vercel": "pnpm build:app && pnpm --filter lumberyard-server build:vercel"
+    "build:vercel": "pnpm build:app && pnpm --filter lumberyard-server build:vercel",
+    "guide:build": "pnpm --filter docs-app build",
+    "stories:build": "pnpm --filter kb build:jig",
+    "site:css": "node scripts/site-css.mjs",
+    "site:docs": "npx -y @skillsaw/cli@0.5 publish tree --assets files --out docs/site/docs",
+    "site:build": "pnpm site:css && pnpm stories:build && rm -rf docs/site/stories && cp -R app/dist-jig docs/site/stories && pnpm site:docs",
+    "site:highlight": "node scripts/site-highlight.mjs",
+    "site:check": "node scripts/site-links.mjs",
+    "site:gate": "pnpm guide:build && pnpm site:build && pnpm site:check",
+    "site:serve": "node scripts/site-links.mjs --serve"
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",

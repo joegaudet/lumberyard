@@ -1,0 +1,11 @@
+{
+  "order": [
+    "tenants",
+    "pages-and-anchors",
+    "comments",
+    "notes",
+    "publish",
+    "notifications",
+    "feature-flags"
+  ]
+}

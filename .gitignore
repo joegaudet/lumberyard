@@ -4,3 +4,15 @@ dist/
 coverage/
 .DS_Store
 .vercel/
+tmp/
+testem.log
+
+# Built by the guide build.
+docs/site/guide/
+docs/site/404.html
+# The stories page (Jig), built by `pnpm site:build`.
+docs/site/stories/
+# Copied in by `pnpm site:css`.
+docs/site/joinery/
+# The Skillsaw knowledge base, written by `pnpm site:docs`.
+docs/site/docs/

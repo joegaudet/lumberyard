@@ -2,3 +2,20 @@ packages:
   - 'packages/*'
   - 'server'
   - 'app'
+  - 'docs-app'
+
+overrides:
+  # One copy of the Glint template types: Kolay brings an older one, and its components then
+  # do not type-check in the guide.
+  '@glint/template': ^1.9.0
+  # ember-repl (a Kolay dependency, used by docs-app) is a v2 addon with no addon-main file,
+  # which the classic-compat build requires. The patch adds the standard shim.
+  ember-repl: 8.2.3
+
+packageExtensions:
+  ember-repl@8:
+    dependencies:
+      '@embroider/addon-shim': ^1.10.3
+
+patchedDependencies:
+  ember-repl@8.2.3: patches/ember-repl@8.2.3.patch

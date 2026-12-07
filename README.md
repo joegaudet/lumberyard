@@ -1,6 +1,6 @@
 # Lumberyard
 
-A tool of the [Ember Workbench](https://joegaudet.com/ember-workbench/).
+A tool of the [Ember Workbench](https://ember-workbench.dev/).
 
 The npm packages use the scope `@lumberyard-ts/*`. Each package goes in `packages/`.
 
