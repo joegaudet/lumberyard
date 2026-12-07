@@ -13,6 +13,9 @@ Router.map(function () {
     // A page id has slashes (`millwork/prd/2026-11-20-codegen`), so the segment is a wildcard.
     this.route('page', { path: '/p/*page_id', resetNamespace: true })
     this.route('comments', { resetNamespace: true })
+    this.route('settings', { resetNamespace: true }, function () {
+      this.route('livery')
+    })
     this.route('notes', { resetNamespace: true }, function () {
       this.route('new')
       this.route('note', { path: '/:note_id' })

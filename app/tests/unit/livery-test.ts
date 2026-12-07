@@ -2,7 +2,7 @@
 // the colour check, the contrast, and the CSS that the app and the frame get. The CSS comes only
 // from the colours that pass the check (the security review of the livery).
 import { module, test } from 'qunit'
-import { appCss, colour, contrast, frameCss, logoSrc } from 'kb/lib/livery'
+import { appCss, checkDraft, colour, contrast, frameCss, logoSrc } from 'kb/lib/livery'
 import { ACME_LIVERY } from '../../fake/fixtures.ts'
 
 module('Unit | livery', function () {
@@ -69,5 +69,42 @@ module('Unit | livery', function () {
       `/api/livery/logo/${hash}?x=1`,
     ])
       assert.strictEqual(logoSrc(bad), null, String(bad))
+  })
+
+  test('the check of a draft passes the Acme livery', function (assert) {
+    assert.deepEqual(checkDraft(ACME_LIVERY), {})
+  })
+
+  test('an accent with too little contrast fails with its ratio, and says to use a darker accent (FR-13)', function (assert) {
+    const issues = checkDraft({ ...ACME_LIVERY, accent: '#7fa2f0' })
+    assert.deepEqual(Object.keys(issues), ['accent'])
+    assert.strictEqual(issues['accent'], '2.5:1 on white is too low: use a darker accent.')
+    assert.strictEqual(
+      checkDraft({ ...ACME_LIVERY, accentDark: '#2f5bd3' })['accentDark'],
+      '2.7:1 on #1f1f23 is too low: use a lighter dark accent.',
+    )
+  })
+
+  test('the check of a draft refuses an empty name, a long mark and a colour that is not #rrggbb', function (assert) {
+    assert.deepEqual(
+      checkDraft({ name: ' ', mark: 'ABCD', accent: 'blue', accentDark: '', paper: '#fff' }),
+      {
+        name: 'Give the team a name of 1 to 40 characters.',
+        mark: 'The mark has 1 to 3 letters or digits.',
+        accent: 'Use a colour as #rrggbb.',
+        accentDark: 'Use a colour as #rrggbb.',
+        paper: 'Use a colour as #rrggbb.',
+      },
+    )
+  })
+
+  test('the CSS of the preview is scoped to the preview element', function (assert) {
+    const css = appCss(ACME_LIVERY, '.kb-livery-preview')
+    assert.true(
+      css.includes(
+        ":root[data-kb-workspace][data-theme='light'] .kb-livery-preview{--ly-accent:#2f5bd3;--ly-paper:#f2f4f8}",
+      ),
+    )
+    assert.true(css.includes(':root[data-kb-workspace] .kb-livery-preview{--ly-highlight:'))
   })
 })

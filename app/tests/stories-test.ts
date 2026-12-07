@@ -12,6 +12,7 @@ import { DemoNoticeHarness } from './harnesses/demo.ts'
 import { WorkspaceSidebarHarness } from './harnesses/app.ts'
 import { PageTreeHarness } from './harnesses/home.ts'
 import { InspectorHarness } from './harnesses/page.ts'
+import { LiverySettingsHarness } from './harnesses/livery.ts'
 import { harnessOf } from './harnesses/host.ts'
 import { eventually } from './helpers/kb.ts'
 
@@ -95,6 +96,13 @@ const CHECKS: Record<string, () => Promise<void>> = {
     const inspector = new InspectorHarness(ember())
     await inspector.tabs.should.deep.equal(['Comments 2', 'Outline', 'Details'])
     await inspector.selected.should.equal('comments')
+  },
+  'Settings/Team livery': async () => {
+    const form = new LiverySettingsHarness(ember())
+    await form.source.should.equal('Now from: this team')
+    await form.value('Team name').should.equal('Acme Labs')
+    await form.canSave.should.equal(true)
+    await form.canUseRepo.should.equal(true)
   },
   'Notifications/Inbox': async () => {
     await new (harnessOf(InboxHarness))(ember()).notifications.should.deep.equal([

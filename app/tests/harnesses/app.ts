@@ -200,6 +200,15 @@ export class TeamListHarness extends ComponentHarness {
     await this.elementBy(role('menuitem', { name: new RegExp(`^${name}`) })).click()
   }
 
+  /** True when the menu has the settings of the team livery (owners only). */
+  async canChangeLivery(): Promise<boolean> {
+    return (await this.elementBy(testId('team-livery')).count()) > 0
+  }
+
+  async openLivery(): Promise<void> {
+    await this.elementBy(testId('team-livery')).click()
+  }
+
   async canAddTeam(): Promise<boolean> {
     return (await this.elementBy(testId('team-install')).count()) > 0
   }

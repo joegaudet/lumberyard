@@ -615,3 +615,190 @@
 .kb-shell[data-narrow] .kb-toolbar-crumbs {
   flex-basis: 100%;
 }
+
+/* The settings of the team livery (`components/livery-settings.gts`): the form and the logo at
+   the left, the preview of the workspace at the right. */
+.kb-livery {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  gap: var(--ly-space-5);
+  align-items: start;
+}
+
+.kb-livery-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ly-space-4);
+}
+
+.kb-livery-source {
+  margin: 0;
+  padding: var(--ly-space-3);
+  border-radius: var(--ly-radius-md);
+  background: var(--ly-accent-soft);
+  color: var(--ly-text);
+}
+
+.kb-livery-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ly-space-3);
+}
+
+.kb-livery h2 {
+  margin: 0 0 var(--ly-space-2);
+  color: var(--ly-ink);
+  font-size: var(--ly-text-md);
+}
+
+.kb-colour {
+  display: flex;
+  gap: var(--ly-space-2);
+  align-items: center;
+}
+
+.kb-colour-pick {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--ly-line-strong);
+  border-radius: var(--ly-radius-md);
+  background: none;
+}
+
+.kb-colour-hex {
+  font-family: var(--ly-font-mono);
+}
+
+.kb-livery-error {
+  margin: 0;
+  color: var(--ly-bad);
+  font-size: var(--ly-text-sm);
+}
+
+.kb-livery-error:empty {
+  display: none;
+}
+
+.kb-livery-status {
+  color: var(--ly-ok);
+  font-size: var(--ly-text-sm);
+}
+
+.kb-livery-logo-row {
+  display: flex;
+  gap: var(--ly-space-3);
+  align-items: center;
+}
+
+.kb-livery-logo-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--ly-radius-md);
+  background: var(--ly-accent);
+  color: var(--ly-surface);
+  font-weight: 700;
+}
+
+.kb-livery-logo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--ly-surface);
+}
+
+.kb-livery-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ly-space-1);
+  font-weight: 500;
+}
+
+/* The preview. The livery CSS of the draft sets --ly-accent and --ly-paper on it, so the tokens
+   that come from them are declared again here. */
+.kb-livery-preview {
+  --ly-accent-soft: color-mix(in oklab, var(--ly-accent) 12%, var(--ly-surface));
+  --ly-accent-ink: color-mix(in oklab, var(--ly-accent) 62%, var(--ly-ink));
+
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  min-height: 280px;
+  overflow: hidden;
+  border: 1px solid var(--ly-line);
+  border-radius: var(--ly-radius-lg);
+  background: var(--ly-surface);
+}
+
+.kb-lp-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ly-space-1);
+  padding: var(--ly-space-3);
+  border-inline-end: 1px solid var(--ly-line);
+  background: var(--ly-paper);
+  color: var(--ly-text);
+}
+
+.kb-lp-brand {
+  display: flex;
+  gap: var(--ly-space-2);
+  align-items: center;
+  margin-bottom: var(--ly-space-2);
+  color: var(--ly-ink);
+  font-weight: 700;
+}
+
+.kb-lp-row {
+  padding: var(--ly-space-1) var(--ly-space-2);
+  border-radius: var(--ly-radius-sm);
+}
+
+.kb-lp-row--active {
+  background: var(--ly-accent-soft);
+  color: var(--ly-accent-ink);
+  font-weight: 600;
+}
+
+.kb-lp-page {
+  padding: var(--ly-space-5);
+  background: var(--ly-paper);
+  color: var(--ly-text);
+}
+
+.kb-lp-page > * {
+  margin: 0 0 var(--ly-space-2);
+}
+
+.kb-lp-eyebrow {
+  color: var(--ly-muted);
+  font-size: var(--ly-text-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.kb-lp-title {
+  color: var(--ly-ink);
+  font-size: var(--ly-text-lg);
+  font-weight: 700;
+}
+
+.kb-lp-highlight {
+  background: var(--ly-highlight);
+}
+
+.kb-lp-link {
+  color: var(--ly-accent-ink);
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .kb-livery,
+  .kb-livery-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
