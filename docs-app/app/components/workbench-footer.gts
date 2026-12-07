@@ -3,7 +3,7 @@ const WorkbenchFooter = <template>
 <footer class="wb-footer">
 <div class="wb-inner">
 <div class="wb-row">
-<p class="wb-brand"><a class="wb-name" href="https://joegaudet.com/lumberyard/"><img src="https://joegaudet.com/lumberyard/logo.svg" alt="" width="24" height="24">Lumberyard</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
+<p class="wb-brand"><a class="wb-name" href="https://joegaudet.com/lumberyard/"><img src="https://ember-workbench.dev/images/logos/lumberyard.svg" alt="" width="24" height="24">Lumberyard</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
 <ul class="wb-links">
 <li><a href="https://joegaudet.com/lumberyard/">Home</a></li>
 <li><a href="https://joegaudet.com/lumberyard/guide/">Guide</a></li>
@@ -14,7 +14,7 @@ const WorkbenchFooter = <template>
 </ul>
 </div>
 <div class="wb-family">
-<a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> More from Ember Workbench</a>
+<a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> Part of Ember Workbench</a>
 <ul class="wb-tools">
 <li><a href="https://ember-workbench.dev/ember-joinery/"><img src="https://ember-workbench.dev/images/logos/ember-joinery.svg" alt="" width="16" height="16">Joinery</a></li>
 <li><a href="https://ember-workbench.dev/ember-formwright/"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
@@ -30,6 +30,7 @@ const WorkbenchFooter = <template>
 <li><a href="https://ember-workbench.dev/harnessed/"><img src="https://ember-workbench.dev/images/logos/harnessed.svg" alt="" width="16" height="16">Harnessed</a></li>
 <li><a href="https://ember-workbench.dev/jig/"><img src="https://ember-workbench.dev/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
 <li><a href="https://ember-workbench.dev/kiln/"><img src="https://ember-workbench.dev/images/logos/kiln.svg" alt="" width="16" height="16">Kiln</a></li>
+<li><a href="https://ember-workbench.dev/lumberyard/" aria-current="page"><img src="https://ember-workbench.dev/images/logos/lumberyard.svg" alt="" width="16" height="16">Lumberyard</a></li>
 <li><a href="https://ember-workbench.dev/benchdog/"><img src="https://ember-workbench.dev/images/logos/benchdog.svg" alt="" width="16" height="16">Benchdog</a></li>
 <li><a href="https://ember-workbench.dev/skillsaw/"><img src="https://ember-workbench.dev/images/logos/skillsaw.svg" alt="" width="16" height="16">Skillsaw</a></li>
 </ul>

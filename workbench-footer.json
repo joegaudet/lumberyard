@@ -1,7 +1,6 @@
 {
-  "slug": null,
+  "slug": "lumberyard",
   "name": "Lumberyard",
-  "logo": "logo.svg",
   "links": [
     ["Guide", "guide/"],
     ["Docs", "docs/"],

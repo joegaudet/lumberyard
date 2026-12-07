@@ -24,6 +24,7 @@
     { "slug": "harnessed", "name": "Harnessed", "url": "https://ember-workbench.dev/harnessed/" },
     { "slug": "jig", "name": "Jig", "url": "https://ember-workbench.dev/jig/" },
     { "slug": "kiln", "name": "Kiln", "url": "https://ember-workbench.dev/kiln/" },
+    { "slug": "lumberyard", "name": "Lumberyard", "url": "https://ember-workbench.dev/lumberyard/" },
     { "slug": "benchdog", "name": "Benchdog", "url": "https://ember-workbench.dev/benchdog/" },
     { "slug": "skillsaw", "name": "Skillsaw", "url": "https://ember-workbench.dev/skillsaw/" }
   ]
