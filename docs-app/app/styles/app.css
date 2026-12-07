@@ -28,7 +28,10 @@
   --type-code-inline: 0.86em;
   --type-code-block: 0.82rem;
   --type-code-line: 1.75;
-  --code-bg: light-dark(#f6f8fa, #0a0c10);
+  /* The backgrounds of the two Shiki themes. */
+  --code-bg-light: #ffffff;
+  --code-bg-dark: #0a0c10;
+  --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
   --code-border: light-dark(#d0d7de, #30363d);
 }
 /* ==== END TYPE AND CODE ======================================================================= */
@@ -41,7 +44,7 @@
   --g-fg: var(--foreground);
   --g-muted: var(--muted-foreground);
   --g-border: var(--border);
-  /* The Lumberyard livery: #8a5a2b is 6.4:1 on white, #d9a46c is 8.6:1 on the dark background. */
+  /* The Lumberyard livery: #8a5a2b is 5.9:1 on white, and #d9a46c is 9:1 on the dark background. */
   --g-accent: #8a5a2b;
   --g-accent-soft: rgb(138 90 43 / 0.1);
   --g-coral: var(--destructive);
@@ -302,6 +305,11 @@ html {
   border-radius: 12px;
   background: var(--code-bg) !important;
   font: var(--type-code-block) / var(--type-code-line) var(--g-mono);
+}
+
+/* The browser gives <code> its own monospace font: the block font wins here. */
+.guide-prose pre code {
+  font: inherit;
 }
 
 .guide-prose table {

@@ -1,0 +1,30 @@
+# Lumberyard
+
+> The live knowledge base of the Ember Workbench. Lumberyard adds comment threads to each
+> Skillsaw page, and notes that many people edit at the same time. A note goes to git as a
+> Skillsaw `note` page through a pull request. Each GitHub organization or account is a tenant.
+
+Lumberyard is an app, not a package: it has no npm packages yet. The server is Node (Hono and
+`@dovetail-ts/server`) on Postgres (PGlite in dev and tests). The app is Ember (Vite, Embroider,
+TypeScript, `.gts`). `CONTRACT.md` is the contract between the server and the app, and
+`contract/openapi.json` has the JSON:API resources.
+
+Guide: https://joegaudet.com/lumberyard/guide/
+Stories: https://joegaudet.com/lumberyard/stories/
+Plan and decisions: https://joegaudet.com/lumberyard/docs/
+Source: https://github.com/joegaudet/lumberyard
+
+## Facts for agents
+
+1. Run it locally with `pnpm install`, then `pnpm dev` (the server at http://127.0.0.1:8787,
+   with the dev sign-in), then `pnpm --filter kb start` (the app).
+2. An agent reads with a read-only API token: `Authorization: Bearer <token>` on
+   `GET /api/threads`, `GET /api/documents` and `GET /api/documents/<id>`. A token never writes.
+3. Make a token with `pnpm --filter lumberyard-server token <name>`, and add the entry that it
+   prints to `KB_API_TOKENS`.
+4. The routes of an installed tenant are under `/api/orgs/<slug>/`. The same routes under
+   `/api/` are the routes of the configured tenant.
+5. The server never writes over a change in git. A publish stops with `failed` when the file in
+   git changed after the last publish.
+6. The deploy is one Vercel Function and Neon Postgres (ADR-0007). `KB_BUS=1` joins the
+   instances through Postgres LISTEN and NOTIFY.
