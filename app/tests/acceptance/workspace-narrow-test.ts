@@ -49,6 +49,22 @@ module('Acceptance | workspace, narrow', function (hooks) {
     await shell.drawer.should.equal(null)
   })
 
+  test('the focus goes into the drawer, the page under it is inert, and Esc gives the focus back', async function (assert) {
+    await visit('/ember-workbench')
+    await width('320px')
+    const shell = new WorkspaceHarness(ember())
+    await shell.openMenu()
+    await shell.drawer.should.equal('sidebar')
+    await settled()
+    assert.true(document.activeElement?.matches('[data-test-sidebar-toggle]'), 'in the drawer')
+    assert.true(find('.kb-main')?.hasAttribute('inert'), 'the page is inert')
+    await new WorkspaceSidebarHarness(ember()).press('Escape')
+    await shell.drawer.should.equal(null)
+    await settled()
+    assert.false(find('.kb-main')?.hasAttribute('inert'), 'the page is not inert')
+    assert.true(document.activeElement?.matches('[data-test-menu]'), 'back on the menu button')
+  })
+
   test('a link of the drawer closes it, and the backdrop closes it', async function (assert) {
     await visit('/ember-workbench')
     await width('320px')

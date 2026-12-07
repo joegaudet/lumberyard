@@ -96,7 +96,8 @@ export default class ApplicationTemplate extends Component {
           <AppHeader />
         </shell.Header>
       {{/if}}
-      <shell.Main class='kb-main'>
+      {{! The page under an open drawer is inert: no focus and no click go to it. }}
+      <shell.Main class='kb-main' inert={{if this.drawer true}}>
         {{#if this.flags.viewerV2}}
           {{! Less than 768px wide, the sidebar is a drawer: this button opens it. }}
           <div class='kb-menu-bar'>

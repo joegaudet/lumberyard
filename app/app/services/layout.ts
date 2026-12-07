@@ -40,6 +40,10 @@ function write(key: string, value: string): void {
   }
 }
 
+/** A promise of the next animation frame: the render of a change is in the DOM then. */
+const afterFrame = (): Promise<void> =>
+  new Promise(resolve => requestAnimationFrame(() => resolve()))
+
 /** True when the key goes to a text field or an editor, which has its own Ctrl+B. */
 function editable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -95,8 +99,10 @@ export default class LayoutService extends Service {
   closeDrawer = (): void => {
     if (!this.drawer) return
     this.drawer = null
-    this.#opener?.focus()
+    const opener = this.#opener
     this.#opener = null
+    // The page is inert while the drawer is open: the focus goes back after the render.
+    void waitForPromise(afterFrame().then(() => opener?.focus()))
   }
 
   #toggleDrawer(drawer: Drawer): void {
@@ -107,7 +113,7 @@ export default class LayoutService extends Service {
     // The focus goes into the drawer, after it renders.
     const doc = this.#root?.ownerDocument
     void waitForPromise(
-      Promise.resolve().then(() =>
+      afterFrame().then(() =>
         doc?.querySelector<HTMLElement>(`[data-drawer-focus='${drawer}']`)?.focus(),
       ),
     )

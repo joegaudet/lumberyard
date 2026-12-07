@@ -9,7 +9,7 @@ import { setupKb } from '../helpers/kb.ts'
 import { clearLayout, computed } from '../helpers/workspace.ts'
 import { AppHeaderHarness } from '../harnesses/app.ts'
 import { PageViewHarness } from '../harnesses/page.ts'
-import { CODEGEN } from '../../fake/fixtures.ts'
+import { ANA, CODEGEN } from '../../fake/fixtures.ts'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 import type LayoutService from 'kb/services/layout'
 
@@ -49,7 +49,7 @@ module('Acceptance | workspace', function (hooks) {
   })
 
   module('flag on', function (hooks) {
-    setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
+    const kb = setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
 
     test('the page area has the --ly-surface colour (FR-1)', async function (assert) {
       await visit('/ember-workbench')
@@ -94,6 +94,20 @@ module('Acceptance | workspace', function (hooks) {
         assert.deepEqual(await audit(), [], `${theme}, both panes closed`)
         layout.toggleSidebar()
         layout.toggleInspector()
+      }
+    })
+
+    test('axe finds no violation on the comments, the notes, a new note and a note, in both themes (NFR-1)', async function (assert) {
+      const note = kb.backend.seedDocument({ title: 'Release checklist', owner: ANA })
+      const routes = ['comments', 'notes', 'notes/new', `notes/${note}`]
+      const layout = this.owner.lookup('service:layout') as LayoutService
+      for (const theme of ['light', 'dark']) {
+        for (const route of routes) {
+          await visit(`/ember-workbench/${route}`)
+          if (layout.theme !== theme) layout.toggleTheme()
+          await settled()
+          assert.deepEqual(await audit(), [], `${theme}: /${route}`)
+        }
       }
     })
   })
