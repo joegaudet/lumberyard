@@ -12,6 +12,7 @@ import type { IndexPage } from 'kb/lib/kb-index'
 import type FlagsService from 'kb/services/flags'
 import type KbService from 'kb/services/kb'
 import type LayoutService from 'kb/services/layout'
+import { SHORTCUT } from 'kb/services/layout'
 import PageReader from './page-reader.gts'
 
 const kindLabel = (kind: string) => DocumentKind.valueFor(kind)?.label ?? kind
@@ -35,9 +36,7 @@ export default class PageView extends Component<PageViewSignature> {
   @service declare kb: KbService
   @service declare layout: LayoutService
 
-  get inspectorLabel(): string {
-    return `${this.layout.inspectorShown ? 'Close' : 'Open'} the side panel (⌘.)`
-  }
+  inspectorTitle = `Side panel (${SHORTCUT.inspector})`
 
   get projectName(): string {
     const page = this.args.page
@@ -85,8 +84,9 @@ export default class PageView extends Component<PageViewSignature> {
                 @size='icon'
                 aria-controls='kb-inspector'
                 aria-expanded={{if this.layout.inspectorShown 'true' 'false'}}
-                aria-label={{this.inspectorLabel}}
-                title={{this.inspectorLabel}}
+                aria-label='Side panel'
+                aria-keyshortcuts='Control+. Meta+.'
+                title={{this.inspectorTitle}}
                 data-test-inspector-toggle
                 {{on 'click' this.layout.toggleInspector}}
               >

@@ -68,6 +68,7 @@ module('Unit | layout', function (hooks) {
   test('each change goes to localStorage', function (assert) {
     withSystem(this.owner, false)
     const layout = this.owner.lookup('service:layout') as LayoutService
+    layout.mountInspector()
     layout.toggleSidebar()
     layout.toggleInspector()
     layout.selectTab('details')
@@ -126,6 +127,7 @@ module('Unit | layout', function (hooks) {
     const root = document.createElement('div')
     document.body.append(root)
     const stop = layout.start(root)
+    layout.mountInspector()
     try {
       assert.true(key(root, { key: 'b', ctrlKey: true }).defaultPrevented)
       assert.false(layout.sidebarOpen)
@@ -137,11 +139,15 @@ module('Unit | layout', function (hooks) {
       assert.true(layout.inspectorOpen)
       key(root, { key: 'b' })
       assert.true(layout.sidebarOpen, 'a key with no Cmd or Ctrl does nothing')
+      key(root, { key: 'B', ctrlKey: true })
+      assert.false(layout.sidebarOpen, 'Caps Lock gives B: it is the same shortcut')
+      key(root, { key: 'B', ctrlKey: true })
     } finally {
       stop()
       root.remove()
     }
-    key(root, { key: 'b', ctrlKey: true })
+    // The listener was on the document: a key on the document after stop must do nothing.
+    key(root, { key: 'b', ctrlKey: true }, document.body)
     assert.true(layout.sidebarOpen, 'after stop, the keys do nothing')
   })
 
@@ -172,6 +178,7 @@ module('Unit | layout', function (hooks) {
     withSystem(this.owner, false)
     const layout = this.owner.lookup('service:layout') as LayoutService
     layout.narrow = true
+    layout.mountInspector()
     assert.strictEqual(layout.drawer, null)
     assert.false(layout.sidebarShown, 'a narrow app starts with no drawer')
     layout.toggleSidebar()
@@ -203,5 +210,23 @@ module('Unit | layout', function (hooks) {
       stop()
       root.remove()
     }
+  })
+
+  test('with no inspector on the screen, the inspector toggle does nothing', function (assert) {
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    layout.toggleInspector()
+    assert.true(layout.inspectorOpen)
+    assert.strictEqual(localStorage.getItem(LAYOUT_KEYS.inspector), null)
+    layout.narrow = true
+    layout.toggleInspector()
+    assert.strictEqual(layout.drawer, null)
+    const unmount = layout.mountInspector()
+    layout.toggleInspector()
+    assert.strictEqual(layout.drawer, 'inspector')
+    layout.closeDrawer()
+    unmount()
+    layout.toggleInspector()
+    assert.strictEqual(layout.drawer, null, 'after the inspector goes, the toggle does nothing')
   })
 })

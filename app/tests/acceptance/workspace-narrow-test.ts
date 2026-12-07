@@ -2,13 +2,15 @@
 // over the page, Esc closes them, and the app has no horizontal scroll at 320px.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { currentURL, find, settled, visit } from '@ember/test-helpers'
+import { currentURL, find, findAll, settled, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
-import { checkA11y } from '@jig-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
+import { audit } from '../helpers/workspace.ts'
 import { WorkspaceHarness, WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { PageToolbarHarness, PageViewHarness } from '../harnesses/page.ts'
 import { CODEGEN } from '../../fake/fixtures.ts'
+import { selectInPage } from '../helpers/frame.ts'
+import { InspectorHarness } from '../harnesses/page.ts'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 
 const app = () => document.querySelector('#ember-testing') as HTMLElement
@@ -65,6 +67,64 @@ module('Acceptance | workspace, narrow', function (hooks) {
     assert.true(document.activeElement?.matches('[data-test-menu]'), 'back on the menu button')
   })
 
+  test('the open drawer is a modal dialog: the rest of the app is inert, and Shift+Tab stays in it', async function (assert) {
+    await visit('/ember-workbench')
+    await width('320px')
+    const shell = new WorkspaceHarness(ember())
+    await shell.openMenu()
+    await shell.drawer.should.equal('sidebar')
+    await settled()
+    const drawer = find('#kb-sidebar') as HTMLElement
+    const dialog = find('[data-test-workspace-sidebar]') as HTMLElement
+    assert.strictEqual(dialog.getAttribute('role'), 'dialog')
+    assert.strictEqual(dialog.getAttribute('aria-modal'), 'true')
+    assert.ok(dialog.getAttribute('aria-label'), 'the dialog has a name')
+    for (const selector of ['.kb-main', '[data-jn-app-shell-skip-link]'])
+      for (const element of findAll(selector))
+        assert.true(element.closest('[inert]') !== null, `${selector} is inert`)
+    await new WorkspaceSidebarHarness(ember()).pressOnFirst('Shift+Tab')
+    assert.true(drawer.contains(document.activeElement), 'the focus stays in the drawer')
+    await shell.escape()
+    await shell.drawer.should.equal(null)
+    await settled()
+    assert.strictEqual(find('[inert]'), null, 'nothing is inert after the drawer closes')
+    assert.strictEqual(dialog.getAttribute('role'), null)
+  })
+
+  test('Ctrl+period does nothing where no inspector is', async function (assert) {
+    await visit('/ember-workbench')
+    await width('320px')
+    const shell = new WorkspaceHarness(ember())
+    await shell.press('Control+.')
+    await shell.drawer.should.equal(null)
+    assert.strictEqual(find('[inert]'), null, 'the page is not inert')
+  })
+
+  test('Add comment opens the inspector drawer on the Comments tab', async function () {
+    await visit(`/ember-workbench/p/${CODEGEN}`)
+    await width('320px')
+    const view = new PageViewHarness(ember())
+    await view.isReady.should.equal(true)
+    await selectInPage('the same contract', { section: 'summary' })
+    await view.addComment()
+    await new WorkspaceHarness(ember()).drawer.should.equal('inspector')
+    const inspector = new InspectorHarness(ember())
+    await inspector.selected.should.equal('comments')
+    await inspector.margin.hasDraft.should.equal(true)
+  })
+
+  test('the inspector drawer puts the focus on the selected tab', async function (assert) {
+    await visit(`/ember-workbench/p/${CODEGEN}`)
+    await width('320px')
+    await new PageToolbarHarness(ember()).toggleInspector()
+    await new WorkspaceHarness(ember()).drawer.should.equal('inspector')
+    await settled()
+    assert.true(
+      document.activeElement?.matches('[role="tab"][aria-selected="true"]') ?? false,
+      'the selected tab has the focus',
+    )
+  })
+
   test('a link of the drawer closes it, and the backdrop closes it', async function (assert) {
     await visit('/ember-workbench')
     await width('320px')
@@ -105,11 +165,8 @@ module('Acceptance | workspace, narrow', function (hooks) {
     await width('320px')
     const shell = new WorkspaceHarness(ember())
     await shell.openMenu()
-    await new Promise(resolve => setTimeout(resolve, 300))
-    const found = await checkA11y(app())
-    assert.deepEqual(
-      found.filter(v => v.id !== 'landmark-no-duplicate-main').map(v => v.id),
-      [],
-    )
+    await shell.drawer.should.equal('sidebar')
+    await settled()
+    assert.deepEqual(await audit(), [])
   })
 })

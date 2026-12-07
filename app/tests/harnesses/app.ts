@@ -12,6 +12,11 @@ export class AppHeaderHarness extends ComponentHarness {
     return (await this.elementBy(testId('nav')).texts()).map(clean)
   }
 
+  /** True when a button of the bar has this accessible name. */
+  async hasNamedButton(name: string | RegExp): Promise<boolean> {
+    return (await this.elementBy(role('button', { name })).count()) > 0
+  }
+
   async go(link: 'Pages' | 'Comments' | 'Notes'): Promise<void> {
     await this.elementBy(role('link', { name: link })).click()
   }
@@ -74,6 +79,11 @@ export class WorkspaceSidebarHarness extends AppHeaderHarness {
   /** True when the sync state of the live client shows. */
   async hasSync(): Promise<boolean> {
     return (await this.elementBy(testId('sync')).count()) > 0
+  }
+
+  /** Presses a key on the brand link, the first control of the sidebar. */
+  async pressOnFirst(key: string): Promise<void> {
+    await this.elementBy(testId('brand')).press(key)
   }
 
   /** Presses a key on the collapse button, as `Control+b`. */
@@ -202,7 +212,12 @@ export class WorkspaceHarness extends ComponentHarness {
 
   /** Pushes Esc on the menu button. */
   async escape(): Promise<void> {
-    await this.elementBy(testId('menu')).press('Escape')
+    await this.press('Escape')
+  }
+
+  /** Pushes a key on the menu button, as `Control+.`. */
+  async press(key: string): Promise<void> {
+    await this.elementBy(testId('menu')).press(key)
   }
 
   /** Clicks the backdrop of a drawer. */

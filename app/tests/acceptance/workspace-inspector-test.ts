@@ -4,8 +4,8 @@ import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
 import { currentURL, find, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
-import { setupKb } from '../helpers/kb.ts'
-import { clickInPage, selectInPage } from '../helpers/frame.ts'
+import { eventually, setupKb } from '../helpers/kb.ts'
+import { clickInPage, pageDocument, painted, selectInPage } from '../helpers/frame.ts'
 import { InspectorHarness, PageToolbarHarness, PageViewHarness } from '../harnesses/page.ts'
 import { WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { BEN, CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
@@ -131,6 +131,75 @@ module('Acceptance | workspace inspector', function (hooks) {
       await visit('/ember-workbench/p/millwork/prd/gone')
       const aside = find('.kb-aside')
       assert.true(aside === null || getComputedStyle(aside).display === 'none')
+    })
+
+    test('Add comment opens a closed inspector on the Comments tab, with the form', async function () {
+      const { view, inspector } = await openPage()
+      await new PageToolbarHarness(ember()).toggleInspector()
+      await inspector.isOpen.should.equal(false)
+      await selectInPage('the same contract', { section: 'summary' })
+      await view.addComment()
+      await inspector.isOpen.should.equal(true)
+      await inspector.selected.should.equal('comments')
+      await inspector.margin.hasDraft.should.equal(true)
+    })
+
+    test('Add comment goes from the Outline tab to the Comments tab', async function () {
+      const { view, inspector } = await openPage()
+      await inspector.select('outline')
+      await selectInPage('the same contract', { section: 'summary' })
+      await view.addComment()
+      await inspector.selected.should.equal('comments')
+      await inspector.margin.hasDraft.should.equal(true)
+    })
+
+    test('a click on a thread in the inspector marks its passage and scrolls to it (FR-6)', async function (assert) {
+      kb.backend.seedThread({
+        page: CODEGEN,
+        anchor: { section: 'design', exact: 'one file for each kind of output' },
+        author: BEN,
+        comments: [{ author: BEN, body: 'One file each?' }],
+      })
+      const { inspector } = await openPage()
+      await inspector.margin.threadCount.should.equal(1)
+      await inspector.margin.thread(0).focus()
+      const active = await eventually(
+        () => painted('kb-thread-active'),
+        v => v.length === 1,
+      )
+      assert.deepEqual(active, ['one file for each kind of output'])
+      const doc = await pageDocument()
+      const scrolled = await eventually(
+        () => doc.defaultView?.scrollY ?? 0,
+        y => y > 0,
+      )
+      assert.true(scrolled > 0, 'the page scrolls to the passage')
+      const rules = doc.adoptedStyleSheets
+        .flatMap(sheet => [...sheet.cssRules].map(rule => rule.cssText))
+        .join('\n')
+      assert.true(rules.includes('kb-thread-active'), 'the frame has the highlight styles')
+      assert.false(/251,? 146,? 60/.test(rules), 'the highlights use the livery tokens')
+    })
+
+    test('Ctrl+period works when the focus is in the page of the frame (FR-9)', async function () {
+      const { inspector } = await openPage()
+      const doc = await pageDocument()
+      const win = doc.defaultView as Window & typeof globalThis
+      doc.body.dispatchEvent(
+        new win.KeyboardEvent('keydown', {
+          key: '.',
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+      await inspector.isOpen.should.equal(false)
+    })
+
+    test('Ctrl+period does nothing on a page id that the index does not have', async function (assert) {
+      await visit('/ember-workbench/p/millwork/prd/gone')
+      await new WorkspaceSidebarHarness(ember()).press('Control+.')
+      assert.strictEqual(localStorage.getItem(LAYOUT_KEYS.inspector), null)
     })
 
     test('a comment that is not sent stays when the reader changes the tab', async function () {

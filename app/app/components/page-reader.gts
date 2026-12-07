@@ -227,6 +227,8 @@ export default class PageReader extends Component<PageReaderSignature> {
     if (!this.selected || !anchor) return
     this.draft = { anchor, range: this.selected.range }
     this.selected = null
+    // In the workspace, the form is in the Comments tab of the inspector: show it.
+    if (this.flags.viewerV2) this.panes.openComments()
   }
 
   cancelDraft = (): void => {
@@ -283,13 +285,17 @@ export default class PageReader extends Component<PageReaderSignature> {
     const onLayout = () => {
       this.layout++
     }
+    // The shortcuts of the workspace also work when the focus is in the page.
+    const onKey = this.flags.viewerV2 ? this.panes.onKey : null
     doc.addEventListener('selectionchange', onSelection)
     doc.addEventListener('click', onClick)
+    if (onKey) doc.addEventListener('keydown', onKey)
     win?.addEventListener('scroll', onLayout, { passive: true })
     win?.addEventListener('resize', onLayout)
     return () => {
       doc.removeEventListener('selectionchange', onSelection)
       doc.removeEventListener('click', onClick)
+      if (onKey) doc.removeEventListener('keydown', onKey)
       win?.removeEventListener('scroll', onLayout)
       win?.removeEventListener('resize', onLayout)
     }

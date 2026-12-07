@@ -6,7 +6,7 @@ import type RouterService from '@ember/routing/router-service'
 import { on } from '@ember/modifier'
 import { AppShell, Button, Icon } from '@ember-joinery/ember'
 import { PANEL_LEFT } from 'kb/lib/icons'
-import { NARROW } from 'kb/services/layout'
+import { NARROW, SHORTCUT } from 'kb/services/layout'
 import AppHeader from 'kb/components/app-header'
 import AppToasts from 'kb/components/app-toasts'
 import WorkspaceSidebar from 'kb/components/workspace-sidebar'
@@ -33,20 +33,35 @@ export default class ApplicationTemplate extends Component {
     const element = marker.parentElement
     if (!element) return
     let frame = 0
+    let done: (() => void) | null = null
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return
       const narrow = entry.contentRect.width < NARROW
       // The change waits for the next frame: a change of layout in the callback of the observer
-      // makes the browser report a loop.
+      // makes the browser report a loop. `settled()` of the tests waits for the change. A new
+      // size cancels the frame before, and ends its wait.
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => this.layout.setNarrow(narrow))
+      done?.()
+      void waitForPromise(
+        new Promise<void>(resolve => {
+          done = resolve
+          frame = requestAnimationFrame(() => {
+            this.layout.setNarrow(narrow)
+            done = null
+            resolve()
+          })
+        }),
+      )
     })
     observer.observe(element)
     return () => {
       cancelAnimationFrame(frame)
+      done?.()
       observer.disconnect()
     }
   })
+
+  sidebarTitle = `Sidebar (${SHORTCUT.sidebar})`
 
   /** The page route has the inspector in the Aside region. */
   get onPage(): boolean {
@@ -86,8 +101,6 @@ export default class ApplicationTemplate extends Component {
     >
       {{#if this.flags.viewerV2}}
         <span hidden {{this.watchWidth}}></span>
-      {{/if}}
-      {{#if this.flags.viewerV2}}
         <shell.Sidebar @label='Team' id='kb-sidebar' class='kb-sidebar'>
           <WorkspaceSidebar />
         </shell.Sidebar>
@@ -96,8 +109,7 @@ export default class ApplicationTemplate extends Component {
           <AppHeader />
         </shell.Header>
       {{/if}}
-      {{! The page under an open drawer is inert: no focus and no click go to it. }}
-      <shell.Main class='kb-main' inert={{if this.drawer true}}>
+      <shell.Main class='kb-main'>
         {{#if this.flags.viewerV2}}
           {{! Less than 768px wide, the sidebar is a drawer: this button opens it. }}
           <div class='kb-menu-bar'>
@@ -107,7 +119,9 @@ export default class ApplicationTemplate extends Component {
               class='kb-menu'
               aria-controls='kb-sidebar'
               aria-expanded={{if this.layout.sidebarShown 'true' 'false'}}
-              aria-label='Open the sidebar'
+              aria-label='Sidebar'
+              aria-keyshortcuts='Control+B Meta+B'
+              title={{this.sidebarTitle}}
               data-test-menu
               {{on 'click' this.layout.toggleSidebar}}
             >
@@ -134,6 +148,7 @@ export default class ApplicationTemplate extends Component {
         <div
           class='kb-backdrop'
           aria-hidden='true'
+          data-drawer-keep
           data-test-backdrop
           {{on 'click' this.layout.closeDrawer}}
         ></div>

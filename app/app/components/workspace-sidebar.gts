@@ -12,6 +12,7 @@ import type { IconNode } from '@ember-joinery/ember/components/icon'
 import { ConnectionBadge, DeadLetters, SyncStatus } from '@dovetail-ts/ember'
 import type { DovetailService } from '@dovetail-ts/ember'
 import type LayoutService from 'kb/services/layout'
+import { SHORTCUT } from 'kb/services/layout'
 import type SessionService from 'kb/services/session'
 import { COMMENTS, MOON, NOTES, PAGES, PANEL_LEFT, SUN } from 'kb/lib/icons'
 import { currentOrg } from 'kb/lib/org'
@@ -50,14 +51,17 @@ export default class WorkspaceSidebar extends Component {
     return this.layout.narrow || this.layout.sidebarOpen
   }
 
+  /** The open drawer is a modal dialog: LayoutService makes the rest of the app inert. */
+  get isDrawer(): boolean {
+    return this.layout.drawer === 'sidebar'
+  }
+
   /** A link of the drawer closes it: the page that it opens is under the drawer. */
   closeOnLink = (event: MouseEvent): void => {
     if (event.target instanceof Element && event.target.closest('a')) this.layout.closeDrawer()
   }
 
-  get toggleLabel(): string {
-    return `${this.layout.sidebarShown ? 'Close' : 'Open'} the sidebar (⌘B)`
-  }
+  toggleTitle = `Sidebar (${SHORTCUT.sidebar})`
 
   get themeIcon(): IconNode {
     return this.layout.theme === 'dark' ? SUN : MOON
@@ -71,6 +75,9 @@ export default class WorkspaceSidebar extends Component {
     <div
       class='kb-side'
       data-state={{if this.expanded 'open' 'closed'}}
+      role={{if this.isDrawer 'dialog'}}
+      aria-modal={{if this.isDrawer 'true'}}
+      aria-label={{if this.isDrawer 'Team'}}
       data-test-workspace-sidebar
       {{on 'click' this.closeOnLink}}
     >
@@ -85,8 +92,9 @@ export default class WorkspaceSidebar extends Component {
           class='kb-side-toggle'
           aria-controls='kb-sidebar'
           aria-expanded={{if this.layout.sidebarShown 'true' 'false'}}
-          aria-label={{this.toggleLabel}}
-          title={{this.toggleLabel}}
+          aria-label='Sidebar'
+          aria-keyshortcuts='Control+B Meta+B'
+          title={{this.toggleTitle}}
           data-test-sidebar-toggle
           data-drawer-focus='sidebar'
           {{on 'click' this.layout.toggleSidebar}}
@@ -97,7 +105,7 @@ export default class WorkspaceSidebar extends Component {
       {{#if this.session.signedIn}}
         <div class='kb-side-team'><TeamMenu /></div>
       {{/if}}
-      <div class='kb-side-search'><Palette /></div>
+      <div class='kb-side-search'><Palette @workspace={{true}} /></div>
       <ul class='kb-side-nav'>
         <li>
           <LinkTo @route='org.index' @model={{this.org}} class='kb-side-item' data-test-nav='pages'>
@@ -140,7 +148,7 @@ export default class WorkspaceSidebar extends Component {
       {{/if}}
       <div class='kb-side-foot'>
         {{#if this.session.signedIn}}
-          <UserMenu />
+          <UserMenu @workspace={{true}} />
           <div class='kb-side-who'>
             <span class='kb-side-name' data-test-sidebar-user>{{this.session.user.name}}</span>
             <div class='kb-sync' data-test-sync>
