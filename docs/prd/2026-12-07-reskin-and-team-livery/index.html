@@ -1237,7 +1237,7 @@ Content-Type: image/svg+xml
 
 <section id="work-items">
   <h2>Work items</h2>
-  <p>The whole plan, 40 points. Each item is one pull request. WI-1 to WI-7 are the re-skin; WI-8 to WI-13 are the team livery. WI-8 and WI-10 are server work and can run in parallel with the re-skin. WI-11 needs WI-2.</p>
+  <p>The whole plan, 40 points. Each item is one pull request. WI-1 to WI-7 are the re-skin; WI-8 to WI-13 are the team livery. WI-8 to WI-10 are server work and can run in parallel with the re-skin. WI-11 needs WI-2.</p>
   <figure class="work-graph" id="fig-work-items" data-title="Work item dependencies"></figure>
   <article class="work" id="WI-1" data-depends="" data-reqs="FR-1 FR-7 NFR-1" data-estimate="3" data-team="Frontend" data-issue="">
     <h3><span class="work-id">WI-1</span>Livery tokens, LayoutService and the flag</h3>
@@ -1267,7 +1267,7 @@ Content-Type: image/svg+xml
   </article><article class="work" id="WI-9" data-depends="WI-8" data-reqs="FR-10 FR-12 FR-13" data-estimate="3" data-team="Backend" data-issue="">
     <h3><span class="work-id">WI-9</span>tenant_livery table, save and delete</h3>
     <p>The migration with row-level security, <code>LiveryStore</code>, <code>PUT</code> and <code>DELETE /livery</code> with the owner check and the validation of FR-13. Tests for owner, editor, member and anonymous.</p>
-  </article><article class="work" id="WI-10" data-depends="" data-reqs="FR-14 NFR-5 NFR-6" data-estimate="5" data-team="Backend" data-issue="">
+  </article><article class="work" id="WI-10" data-depends="WI-9" data-reqs="FR-14 NFR-5 NFR-6" data-estimate="5" data-team="Backend" data-issue="">
     <h3><span class="work-id">WI-10</span>Logo check, upload and serve</h3>
     <p><code>LogoCheck</code> with the PNG magic bytes and the SVG allowlist, the test set of attacks, the logo endpoints with CSP, <code>nosniff</code> and the hash URL. A security review before merge.</p>
   </article><article class="work" id="WI-11" data-depends="WI-8 WI-2" data-reqs="FR-16 FR-17 FR-18" data-estimate="3" data-team="Frontend" data-issue="">
@@ -1420,7 +1420,8 @@ Content-Type: image/svg+xml
   <h2>Changelog</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
-    <tbody><tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>First version: the Viewer Redesign PRD (Option B) and the Team Livery PRD in one plan.</td></tr></tbody>
+    <tbody><tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>First version: the Viewer Redesign PRD (Option B) and the Team Livery PRD in one plan.</td></tr>
+      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-10 depends on WI-9: the logo is stored in the tenant_livery table.</td></tr></tbody>
   </table></div>
 </section>
 

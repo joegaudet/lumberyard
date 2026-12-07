@@ -485,7 +485,9 @@
         "DEC-5",
         "DEC-6"
       ],
-      "depends": [],
+      "depends": [
+        "WI-9"
+      ],
       "issue": null,
       "reqs": [
         "FR-14",
