@@ -1,0 +1,398 @@
+// A team database on the hosted server (PRD Storage and Hosting Modes, FR-10, FR-11, NFR-5,
+// ADR-0008): the URL check, the sealed URL, the move of the rows in the two directions, the
+// read-only time of a move, the pools, the purge, and the storage routes of an owner.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { after, before, beforeEach, describe, it } from 'node:test'
+import type { Kb } from '../src/app.ts'
+import { pgliteDb, migrate, tenantDb } from '../src/db.ts'
+import type { Db } from '../src/db.ts'
+import { checkDatabaseUrl, openSealed, seal } from '../src/seal.ts'
+import { TeamDatabases } from '../src/team-databases.ts'
+import type { Tenant } from '../src/tenants.ts'
+import { TenantStore } from '../src/tenants.ts'
+import type { KbUser, Thread } from '../src/types.ts'
+import { testDb } from './helpers.ts'
+import { sessionOf, testKb } from './kb.ts'
+import { ANA, CY, PRD, PRD_HASH, anchorOf, world } from './world.ts'
+
+const ORIGIN = 'http://kb.test'
+const KEY = 'a-database-key-with-more-than-32-characters'
+const TEAM_URL = 'postgres://acme:pw@db.acme.example:5432/kb'
+const ACME = {
+  installationId: 801,
+  accountId: 9301,
+  account: 'Acme-Labs',
+  accountType: 'Organization' as const,
+}
+const OTHER = {
+  installationId: 802,
+  accountId: 9302,
+  account: 'Other-Co',
+  accountType: 'Organization' as const,
+}
+
+function threadRow(authorId = ANA.id): Thread {
+  return {
+    id: randomUUID(),
+    page: PRD,
+    anchor: anchorOf('the text'),
+    state: 'open',
+    anchorLost: false,
+    checkedHash: PRD_HASH,
+    authorId,
+    resolvedById: null,
+    createdAt: new Date().toISOString(),
+    resolvedAt: null,
+  }
+}
+
+/** The database, with a close that does nothing: the test closes it, not the pool. */
+const kept = (db: Db): Db => ({
+  query: (sql, params) => db.query(sql, params),
+  transaction: work => db.transaction(work),
+  close: async () => {},
+})
+
+/** The rows of a tenant in one table of a database, as the system sees them. */
+async function count(db: Db, table: string, tenantId: string): Promise<number> {
+  const { rows } = await db.query<{ n: number | string }>(
+    `select count(*) as n from ${table} where tenant_id = $1`,
+    [tenantId],
+  )
+  return Number(rows[0]?.n ?? 0)
+}
+
+describe('the URL of a team database', () => {
+  it('takes a postgres URL of a public host', () => {
+    for (const url of [
+      TEAM_URL,
+      'postgresql://u:p@ep-cool-1.us-east-2.aws.neon.tech/kb?sslmode=require',
+    ])
+      assert.equal(checkDatabaseUrl(url), null, url)
+  })
+
+  it('refuses another scheme, a local host and a private address', () => {
+    for (const url of [
+      'mysql://u:p@db.example.com/kb',
+      'not a url',
+      'postgres://u:p@localhost/kb',
+      'postgres://u:p@127.0.0.1/kb',
+      'postgres://u:p@10.1.2.3/kb',
+      'postgres://u:p@172.16.0.9/kb',
+      'postgres://u:p@192.168.1.5/kb',
+      'postgres://u:p@169.254.169.254/kb',
+      'postgres://u:p@[::1]/kb',
+      'postgres://u:p@0.0.0.0/kb',
+    ])
+      assert.notEqual(checkDatabaseUrl(url), null, url)
+  })
+})
+
+describe('a sealed URL', () => {
+  it('opens with the same key only', () => {
+    const sealed = seal(KEY, TEAM_URL)
+    assert.ok(!sealed.includes('db.acme.example'), 'the sealed text does not show the URL')
+    assert.equal(openSealed(KEY, sealed), TEAM_URL)
+    assert.throws(() => openSealed('another-key-with-more-than-32-characters!!', sealed))
+  })
+})
+
+describe('the move of a tenant', () => {
+  let shared: Db
+  let team: Db
+  let store: TenantStore
+  let acme: Tenant
+  let other: Tenant
+  let databases: TeamDatabases
+  let opened: { url: string; max: number }[]
+
+  before(async () => {
+    shared = await testDb()
+  })
+
+  after(async () => {
+    await shared.close()
+  })
+
+  beforeEach(async () => {
+    await world(shared)
+    store = new TenantStore(shared)
+    acme = await store.upsertInstalled(ACME)
+    other = await store.upsertInstalled(OTHER)
+    team = await pgliteDb()
+    opened = []
+    databases = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: (url, max) => {
+        opened.push({ url, max })
+        return kept(team)
+      },
+      onError: error => assert.fail(String(error)),
+    })
+    const scoped = tenantDb(shared, acme.id)
+    const thread = threadRow()
+    await scoped.query(
+      `insert into threads (id, page, anchor, state, anchor_lost, checked_hash, author_id, created_at)
+       values ($1, $2, $3, 'open', false, $4, $5, now())`,
+      [thread.id, thread.page, JSON.stringify(thread.anchor), thread.checkedHash, ANA.id],
+    )
+    await scoped.query(
+      `insert into comments (id, thread_id, body, author_id, created_at) values ($1, $2, 'In Acme', $3, now())`,
+      [randomUUID(), thread.id, ANA.id],
+    )
+    await scoped.query(`insert into doc_updates (room, doc, data) values ('note:1', 'n1', 'AAA')`)
+    await tenantDb(shared, other.id).query(
+      `insert into doc_updates (room, doc, data) values ('note:9', 'n9', 'BBB')`,
+    )
+  })
+
+  it('moves the rows of the tenant to the team database, and leaves the other tenants', async () => {
+    await databases.link(acme, TEAM_URL)
+    for (const table of ['threads', 'comments', 'doc_updates']) {
+      assert.equal(
+        await count(shared, table, acme.id),
+        0,
+        `no ${table} of Acme in the shared database`,
+      )
+      assert.equal(
+        await count(team, table, acme.id),
+        1,
+        `the ${table} of Acme in the team database`,
+      )
+    }
+    assert.equal(await count(shared, 'doc_updates', other.id), 1, 'the rows of Other stay')
+    assert.deepEqual(await databases.info(acme.id), {
+      provider: 'url',
+      project: '',
+      state: 'linked',
+      error: '',
+    })
+    assert.deepEqual(opened, [{ url: TEAM_URL, max: 2 }], 'one pool of 2 connections or less')
+  })
+
+  it('keeps the URL sealed in the shared database', async () => {
+    await databases.link(acme, TEAM_URL)
+    const { rows } = await shared.query<{ url_sealed: string }>(
+      'select url_sealed from tenant_databases',
+    )
+    assert.equal(rows.length, 1)
+    assert.ok(!rows[0]?.url_sealed.includes('db.acme.example'))
+  })
+
+  it('gives a linked tenant its team database, with the rules of a tenant', async () => {
+    await databases.link(acme, TEAM_URL)
+    const route = await databases.route(acme.id)
+    assert.equal(route.readOnly, false)
+    const db = tenantDb(route.db, acme.id)
+    const thread = threadRow(CY.id)
+    await db.query(
+      `insert into threads (id, page, anchor, state, anchor_lost, checked_hash, author_id, created_at)
+       values ($1, $2, $3, 'open', false, $4, $5, now())`,
+      [thread.id, thread.page, JSON.stringify(thread.anchor), thread.checkedHash, CY.id],
+    )
+    assert.equal(await count(team, 'threads', acme.id), 2, 'a new thread goes to the team database')
+    assert.equal(
+      (await tenantDb(route.db, other.id).query('select * from threads')).rows.length,
+      0,
+      'row-level security works in the team database too',
+    )
+  })
+
+  it('gives the shared database, read-only, while the rows move', async () => {
+    await shared.query(
+      `insert into tenant_databases (tenant_id, provider, url_sealed, state) values ($1, 'url', $2, 'copying')`,
+      [acme.id, seal(KEY, TEAM_URL)],
+    )
+    const route = await databases.route(acme.id)
+    assert.equal(route.readOnly, true)
+    await assert.rejects(
+      tenantDb(route.db, acme.id, { readOnly: true }).query(
+        `insert into doc_updates (room, doc, data) values ('note:1', 'n1', 'CCC')`,
+      ),
+      /read-only/,
+    )
+  })
+
+  it('moves a row that comes late to the shared database on the next route', async () => {
+    await databases.link(acme, TEAM_URL)
+    await tenantDb(shared, acme.id).query(
+      `insert into doc_updates (room, doc, data) values ('note:1', 'n1', 'LATE')`,
+    )
+    await databases.route(acme.id)
+    assert.equal(await count(shared, 'doc_updates', acme.id), 0)
+    assert.equal(await count(team, 'doc_updates', acme.id), 2)
+  })
+
+  it('moves the rows back when the owner chooses the hosted database', async () => {
+    await databases.link(acme, TEAM_URL)
+    await databases.unlink(acme.id)
+    assert.equal(await count(shared, 'threads', acme.id), 1)
+    assert.equal(await count(shared, 'comments', acme.id), 1)
+    assert.equal(await count(team, 'threads', acme.id), 0)
+    assert.equal(await databases.info(acme.id), null)
+    assert.equal((await databases.route(acme.id)).db, shared)
+  })
+
+  it('keeps all rows in the shared database when the team database refuses them', async () => {
+    const broken: Db = {
+      query: async () => ({ rows: [] }),
+      transaction: async () => {
+        throw new Error('the team database refused the write')
+      },
+      close: async () => {},
+    }
+    const failing = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: () => broken,
+      onError: () => {},
+    })
+    await assert.rejects(failing.link(acme, TEAM_URL), /refused/)
+    assert.equal(await count(shared, 'threads', acme.id), 1)
+    assert.equal(await count(shared, 'comments', acme.id), 1)
+    assert.equal((await failing.info(acme.id))?.state, 'failed')
+    assert.equal(
+      (await failing.route(acme.id)).db,
+      shared,
+      'a failed link uses the shared database',
+    )
+  })
+
+  it('deletes the data of an uninstalled tenant in its team database at the purge', async () => {
+    await databases.link(acme, TEAM_URL)
+    await store.setState(acme.id, 'uninstalled')
+    await databases.purge(new Date(Date.now() + 60_000))
+    assert.equal(await count(team, 'threads', acme.id), 0)
+    assert.equal(await count(team, 'comments', acme.id), 0)
+    assert.equal(await databases.info(acme.id), null)
+  })
+
+  it('closes a pool with no use for 5 minutes, and opens it again at the next query', async () => {
+    let now = 0
+    let closed = 0
+    const counting: Db = {
+      query: (sql, params) => team.query(sql, params),
+      transaction: work => team.transaction(work),
+      close: async () => void closed++,
+    }
+    const timed = new TeamDatabases({
+      db: shared,
+      key: KEY,
+      connect: () => counting,
+      now: () => now,
+      onError: error => assert.fail(String(error)),
+    })
+    await timed.link(acme, TEAM_URL)
+    const route = await timed.route(acme.id)
+    now = 4 * 60_000
+    await timed.closeIdle()
+    assert.equal(closed, 0)
+    now = 10 * 60_000
+    await timed.closeIdle()
+    assert.equal(closed, 1)
+    await tenantDb(route.db, acme.id).query('select 1')
+    assert.equal(await count(team, 'threads', acme.id), 1, 'the pool opens again')
+  })
+
+  it('refuses to link the configured tenant', async () => {
+    const configured = await store.byId('ember-workbench')
+    assert.ok(configured)
+    await assert.rejects(databases.link(configured, TEAM_URL), /configured/)
+  })
+})
+
+describe('the storage routes of an owner', () => {
+  let db: Db
+  let kb: Kb
+  let acme: Tenant
+  let team: Db
+
+  before(async () => {
+    db = await testDb()
+  })
+
+  after(async () => {
+    await db.close()
+  })
+
+  function call(path: string, user: KbUser | null, init: RequestInit = {}) {
+    const headers = new Headers(init.headers)
+    if (user) headers.set('cookie', sessionOf(user))
+    if (init.method && init.method !== 'GET') {
+      headers.set('origin', ORIGIN)
+      headers.set('content-type', 'application/json')
+    }
+    return kb.app.request(`${ORIGIN}${path}`, { ...init, headers })
+  }
+
+  const put = (user: KbUser | null, body: unknown) =>
+    call('/api/orgs/acme-labs/storage/database', user, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    })
+
+  async function state(): Promise<{ database: { state: string } | null }> {
+    return (await (await call('/api/orgs/acme-labs/storage', CY)).json()) as {
+      database: { state: string } | null
+    }
+  }
+
+  async function start(env: Record<string, string> = { KB_DATABASE_KEY: KEY }) {
+    team = await pgliteDb()
+    await migrate(team)
+    ;({ kb } = await testKb(db, env, { connectTeamDatabase: () => kept(team) }))
+    acme = await kb.tenants.store.upsertInstalled(ACME)
+    await kb.tenants.store.setRepos(acme.id, [
+      { repo: 'Acme-Labs/widgets', repoId: 1, private: true },
+    ])
+    await kb.tenants.store.setMembership(acme.id, CY.id, 'owner')
+  }
+
+  beforeEach(() => start())
+
+  it('links a team database by URL, and the threads of the tenant come from it', async () => {
+    const context = await kb.tenants.get('acme-labs')
+    assert.ok(context)
+    const thread = threadRow(CY.id)
+    await context.repos.insertThread(thread)
+    const answer = await put(CY, { provider: 'url', url: TEAM_URL })
+    assert.equal(answer.status, 202)
+    for (let i = 0; i < 200 && (await state()).database?.state !== 'linked'; i++)
+      await new Promise(r => setTimeout(r, 10))
+    assert.equal((await state()).database?.state, 'linked')
+    assert.equal(await count(team, 'threads', acme.id), 1)
+    assert.equal(await count(db, 'threads', acme.id), 0)
+    const now = await kb.tenants.get('acme-labs')
+    assert.ok(now)
+    assert.deepEqual(
+      (await now.repos.threads()).map(t => t.id),
+      [thread.id],
+      'the tenant reads its threads from the team database',
+    )
+    assert.deepEqual(
+      (await now.repos.users([CY.id])).map(u => u.login),
+      ['cy'],
+      'the users stay in the shared database',
+    )
+  })
+
+  it('refuses an editor, a bad URL, a private host, and the logins that come later', async () => {
+    await kb.tenants.store.setMembership(acme.id, ANA.id, 'editor')
+    kb.tenants.forget('acme-labs')
+    assert.equal((await put(ANA, { provider: 'url', url: TEAM_URL })).status, 403)
+    assert.equal((await put(CY, { provider: 'url', url: 'nope' })).status, 422)
+    assert.equal(
+      (await put(CY, { provider: 'url', url: 'postgres://u:p@127.0.0.1/kb' })).status,
+      422,
+    )
+    assert.equal((await put(CY, { provider: 'neon', project: 'x' })).status, 422)
+    assert.equal((await state()).database, null)
+  })
+
+  it('answers 503 when KB_DATABASE_KEY is not set', async () => {
+    await start({})
+    assert.equal((await put(CY, { provider: 'url', url: TEAM_URL })).status, 503)
+  })
+})

@@ -425,7 +425,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <div><dt>Created</dt><dd data-meta="created"><time>2026-12-07</time></dd></div>
     <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-07</time></dd></div>
     <div><dt>One-pager</dt><dd data-meta="one-pager">None</dd></div>
-    <div><dt>Related</dt><dd data-meta="related"><a href="../../adr/0008-self-hosted-mode/index.html">ADR-0008</a>, <a href="../2026-12-06-lumberyard-for-teams/index.html">Lumberyard for Many Teams</a>, <a href="https://github.com/joegaudet/kiln/blob/main/docs/prd/2026-12-06-kiln-tracker/index.html">Kiln tracker PRD</a></dd></div>
+    <div><dt>Related</dt><dd data-meta="related"><a href="../../adr/0008-self-hosted-mode/index.html">ADR-0008</a>, <a href="../2026-12-06-lumberyard-for-teams/index.html">Lumberyard for Many Teams</a>, <a href="https://github.com/joegaudet/kiln/blob/main/docs/prd/2026-12-06-kiln-tracker/index.html">Kiln tracker PRD</a>, <a href="https://github.com/joegaudet/lumberyard/pull/5">PR #5</a></dd></div>
   </dl>
 </header>
 
@@ -694,16 +694,17 @@ ul.assumptions li::marker{color:var(--accent-strong)}
   </article>
   <article class="req" id="FR-11">
     <h3><span class="req-id">FR-11</span>A link moves the data of the tenant</h3>
-    <p>When an owner links a team database, the server runs the migrations on it and copies the rows of the tenant to it. Then it deletes them from the shared database.</p>
+    <p>When an owner links a team database, the server runs the migrations on it. It copies the tenant row and drops the foreign keys to the users. Then it moves the data that people write: threads, comments, notes, their doc updates and events, the record history and the sync cursors. The system rows stay in the shared database: the tenant, its members, its repos and page cache, its tokens, the notifications and the users.</p>
     <ul class="ac">
-      <li><b>Given</b> a hosted tenant with 40 pages, 12 notes and 300 comments in the shared database<br><b>When</b> the owner links a Neon project<br><b>Then</b> the Neon project has the 40 pages, the 12 notes and the 300 comments<br><b>And</b> the shared database has only the tenant row and the database link<br></li>
-      <li><b>Given</b> a copy that fails at row 150<br><b>When</b> the server stops the copy<br><b>Then</b> the tenant stays on the shared database with all its rows<br></li>
+      <li><b>Given</b> a hosted tenant with threads, comments and doc updates in the shared database<br><b>When</b> the owner links a team database<br><b>Then</b> the team database has these rows<br><b>And</b> the shared database has none of them, and the rows of the other tenants stay<br></li>
+      <li><b>Given</b> a team database that refuses the write<br><b>When</b> the owner links it<br><b>Then</b> the link is in the state failed<br><b>And</b> the tenant stays on the shared database with all its rows<br></li>
+      <li><b>Given</b> a tenant whose rows move<br><b>When</b> a member writes<br><b>Then</b> the write is refused, because the tenant is read-only<br><b>And</b> a row that comes late to the shared database moves at the next route<br></li>
       <li><b>Given</b> a linked tenant<br><b>When</b> the owner chooses Hosted again<br><b>Then</b> the rows go back to the shared database<br></li>
     </ul>
   </article>
   <article class="req" id="NFR-1">
     <h3><span class="req-id">NFR-1</span>A team that brings its Postgres costs the operator no database</h3>
-    <p>A linked tenant keeps no rows in the shared database, other than its tenant row and its database link. An own deploy sends no request to a service of the operator: the hosted deploy, hosted Benchdog, or the hosted Kiln auth worker.</p>
+    <p>A linked tenant keeps none of the data that people write in the shared database (FR-11). Its system rows and its page cache stay there. An own deploy sends no request to a service of the operator: the hosted deploy, hosted Benchdog, or the hosted Kiln auth worker.</p>
     <ul class="ac">
       <li><b>Given</b> the Compose file in CI, with a network that blocks the hosts of the operator<br><b>When</b> the e2e test signs in, opens a page and writes a comment<br><b>Then</b> the test passes<br><b>And</b> the log has no blocked request<br></li>
     </ul>
@@ -770,8 +771,9 @@ ul.assumptions li::marker{color:var(--accent-strong)}
             text tenant_id
             text provider
             text project
-            bytea url_sealed
-            bytea token_sealed
+            text url_sealed
+            text error
+            timestamptz linked_at
             int schema_version
             text state
           }
@@ -989,7 +991,7 @@ Location: {the OAuth authorize URL of Neon}?client_id=…&amp;state=…</code></
   </article>
   <article class="work" id="WI-11" data-depends="WI-1" data-reqs="FR-10 FR-11 NFR-5" data-estimate="8" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-11</span>Team databases on the hosted server: the URL form</h3>
-    <p>After FW-5. The table <code>tenant_databases</code>, <code>KB_DATABASE_KEY</code>, the tenant pools, the migrations on a team database, and the copy in the two directions. The PUT route and the Postgres URL choice of the dialog. The load test of NFR-5.</p>
+    <p>Built on <code>feat/joe/storage-modes</code>: the table <code>tenant_databases</code>, <code>KB_DATABASE_KEY</code>, the pools and the migrations on a team database. Also built: the move in the two directions, the read-only time, the sweep, the purge and the routes. Still open: the Postgres URL choice of the dialog (with WI-2), and the load test of NFR-5 on real team databases.</p>
   </article>
   <article class="work" id="WI-12" data-depends="WI-11" data-reqs="FR-10" data-estimate="3" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-12</span>The Neon login</h3>
@@ -1031,6 +1033,7 @@ Location: {the OAuth authorize URL of Neon}?client_id=…&amp;state=…</code></
     <h3><span class="future-id">FW-5</span>What must change in the server for a team database?</h3>
     <p>The tables of threads, comments, documents and comment events have foreign keys to the global <code>users</code> table (<code class="path">server/src/migrations.ts:23</code>). The inbox reads the notifications of a user across tenants. The purge of an uninstalled tenant deletes by cascade in the shared database only. Migration 2 makes a role and grants it (<code class="path">server/src/migrations.ts:93</code>), which a managed Neon or Supabase role can refuse.</p>
     <p class="decides"><b>Decides:</b> The design of WI-11 for the users, the inbox, the purge and the migrations on a managed role. Joe Gaudet decides how far ADR-0001 changes.</p>
+    <p>The build of WI-11 answered most of it. The users and the notifications stay in the shared database, and a team database has no foreign keys to the users. The purge deletes the tenant in its team database first. Still open: a test of migration 2 on a managed Neon and Supabase role.</p>
   </article>
 </section>
 
@@ -1098,7 +1101,8 @@ Location: {the OAuth authorize URL of Neon}?client_id=…&amp;state=…</code></
     <thead><tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr></thead>
     <tbody>
       <tr><td>Many linked team databases pass the connection limit of a hosted instance.</td><td>Medium</td><td>High</td><td>Pools of 2 connections or less through the provider pooler, the idle close, and the load test of NFR-5.</td></tr>
-      <tr><td>WI-11 needs a refactor of the single-database design of ADR-0001: users, the inbox, the purge and the roles.</td><td>High</td><td>High</td><td>FW-5 before WI-11. Its size can change.</td></tr>
+      <tr><td>Migration 2 makes a role, which a managed Neon or Supabase role can refuse.</td><td>Medium</td><td>High</td><td>The link fails with the state failed, and the tenant stays on the shared database. FW-5 tests it on real projects.</td></tr>
+      <tr><td>A host name that resolves to a private address passes the URL check.</td><td>Low</td><td>Medium</td><td>Only owners can give a URL, and the server runs no query other than the migrations and the tenant data on it.</td></tr>
       <tr><td>A sealed team database URL leaks.</td><td>Low</td><td>High</td><td>The key is only in the environment of the deploy. The owner can remove the link, and the provider can rotate the password.</td></tr>
       <tr><td>A copy of the rows fails half way.</td><td>Medium</td><td>Medium</td><td>The shared rows stay until the copy ends, and a failed copy keeps the tenant on the shared database.</td></tr>
       <tr><td>A code path forgets the record setting and syncs a tenant in M-1.</td><td>Medium</td><td>High</td><td>One record gate, and the suite runs with each setting.</td></tr>
@@ -1154,7 +1158,8 @@ Location: {the OAuth authorize URL of Neon}?client_id=…&amp;state=…</code></
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Added the guides and the marketing sites: FR-8, FR-9 and WI-8 to WI-10.</td></tr>
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>The answers of Joe Gaudet: a team database on the hosted server with Neon and Supabase logins (FR-10, FR-11, NFR-5, WI-11 to WI-14, FW-4, DEC-4). Claude keeps the notes. The mode pages go in the guide of each tool.</td></tr>
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-1 and WI-3 started on <code>feat/joe/storage-modes</code>. The routes are under <code>/api/orgs/{org}/storage</code>, the image uses port 8787, and NFR-3 measures page loads.</td></tr>
-      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Added FW-5 and a risk: a team database needs changes to the users, the inbox, the purge and the roles. WI-11 waits for FW-5.</td></tr></tbody>
+      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Added FW-5 and a risk: a team database needs changes to the users, the inbox, the purge and the roles. WI-11 waits for FW-5.</td></tr>
+      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-11 built on <code>feat/joe/storage-modes</code> (draft PR #5): team databases by URL. The data that people write moves; the system rows, the page cache, the users and the notifications stay shared.</td></tr></tbody>
   </table></div>
 </section>
 

@@ -586,6 +586,7 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
     <li data-kind="good">A team gets its own database with a Neon or Supabase login, and runs no server.</li>
     <li data-kind="bad">The hosted server keeps a pool for each connected database. This changes ADR-0001 for those tenants, and a load test must show the limit.</li>
     <li data-kind="bad">The operator keeps a database secret or a provider token for each connected tenant, encrypted in the shared database.</li>
+    <li data-kind="neutral">A team database keeps the data that people write. The system rows, the page cache, the users and the notifications stay in the shared database, so the inbox and the indexer do not change.</li>
     <li data-kind="bad">A release with a migration runs it on each connected database. A failed run stops only that tenant.</li>
     <li data-kind="bad">PRD DEC-3 (Claude wins a conflict) applies only to M-2 and M-3. In M-1 and M-4, Postgres is the record, and the sync runner does not run.</li>
     <li data-kind="bad">The tests run with each record setting and each database place.</li>
@@ -639,7 +640,8 @@ p.chosen{border-left:3px solid var(--accent);padding:var(--space-2) var(--space-
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>The answers of Joe Gaudet: four storage modes, and own hosting from a Docker image.</td></tr>
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Kiln gets the same modes. Kiln FR-30 and the Compose file are part of this decision.</td></tr>
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Added the diagrams of the four modes and of own hosting.</td></tr>
-      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>The answers of Joe Gaudet: a team can connect its own Postgres to the hosted server (OPT-2), and Claude keeps the notes.</td></tr></tbody>
+      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>The answers of Joe Gaudet: a team can connect its own Postgres to the hosted server (OPT-2), and Claude keeps the notes.</td></tr>
+      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>The build of WI-11 sets which tables move to a team database.</td></tr></tbody>
   </table></div>
 </section>
 

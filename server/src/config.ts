@@ -58,6 +58,11 @@ export interface Config {
    * has its own setting, which an owner changes.
    */
   record: RecordSetting | null
+  /**
+   * `KB_DATABASE_KEY`: the key that seals the URL of each team database (ADR-0008). Null: an owner
+   * cannot link a team database.
+   */
+  databaseKey: string | null
   /** The built app (`app/dist`). */
   appDist: string
   /** Seconds between two loads of the index. 0: only at the start and on SIGHUP. */
@@ -138,6 +143,10 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
   if (production && text(env['DATABASE_URL']) === null && text(env['KB_DATA_DIR']) === null)
     throw new Error('Set DATABASE_URL when NODE_ENV=production: the Postgres URL of the data.')
 
+  const databaseKey = text(env['KB_DATABASE_KEY'])
+  if (databaseKey !== null && databaseKey.length < 32)
+    throw new Error('KB_DATABASE_KEY must have at least 32 characters.')
+
   const loadSecret = text(env['KB_LOAD_SECRET'])
   if (loadSecret !== null && loadSecret.length < 32)
     throw new Error('KB_LOAD_SECRET must have at least 32 characters.')
@@ -209,6 +218,7 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     workbenchDir,
     flags: text(env['KB_FLAGS']),
     record: recordSetting(env['KB_RECORD']),
+    databaseKey,
     appDist: text(env['KB_APP_DIST']) ?? DEFAULT_APP_DIST,
     indexReloadSeconds: whole(
       'KB_INDEX_RELOAD_SECONDS',
