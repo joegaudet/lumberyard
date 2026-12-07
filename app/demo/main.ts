@@ -17,6 +17,8 @@ const CHANNEL = 'lumberyard-demo'
 async function start(): Promise<void> {
   const params = new URLSearchParams(location.search)
   const options = demoOptions(params.get('as'), `${import.meta.env.BASE_URL}pull-request.html`)
+  // shortcut: with no server on the channel, `?peer=1` waits 5 s, then starts its own data. Show a
+  // wait message if the second frame ever loads long before the first one.
   const host = params.has('peer') ? await findHost(CHANNEL) : null
   const backend = host ? new ChannelBackend(CHANNEL, host, options) : new FakeBackend(options)
   // The first frame holds the server, for each other frame and tab of the demo.

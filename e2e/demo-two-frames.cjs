@@ -1,7 +1,8 @@
 // The demo on the landing page: two frames of the demo (Ana and Ben) share one fake server over a
 // BroadcastChannel. Ana comments on the page in her frame, and the script checks that Ben's frame
-// shows the comment. Then, on a narrow screen, only Ana's frame shows, with a link to Ben. Last,
-// the person switch of the demo starts the app again as Cal.
+// shows the comment and a notification. On a narrow screen, only Ana's frame shows, and its link
+// opens Ben in a new tab on the same server. The person switch starts the app again as Cal, and
+// the pull request page of the demo loads.
 //
 //   pnpm site:gate                    # builds docs/site, with docs/site/demo
 //   node e2e/demo-two-frames.cjs      # serves docs/site at /lumberyard/, as Pages does
@@ -45,6 +46,23 @@ async function demoFrame(page, login) {
     await page.waitForTimeout(100)
   }
   throw new Error(`the frame of ${login} did not load`)
+}
+
+/** The unread count of the inbox in a frame of the demo. */
+async function unread(frame) {
+  const text = await frame.locator('[data-test-inbox-button]').first().innerText()
+  return Number(text.replace(/\D+/g, '') || 0)
+}
+
+/** Reads `read` until `ok` holds, or the time runs out. */
+async function until(read, ok, what) {
+  const end = Date.now() + WAIT
+  for (;;) {
+    const value = await read()
+    if (ok(value)) return value
+    if (Date.now() > end) throw new Error(`${what}: ${JSON.stringify(value)}`)
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
 }
 
 /** The Skillsaw page in a frame of the demo (a blob URL), once its text is there. */
@@ -92,6 +110,14 @@ async function twoFrames(browser, url) {
   const quote = await ben.locator('[data-test-thread] [data-test-thread-quote]').first().innerText()
   check(quote.includes(picked), `Ben sees the quote ${JSON.stringify(quote)}, not ${picked}`)
   step("Ben's frame shows the comment of Ana, with its quote")
+
+  // Ben owns the page, so a new thread on it is a notification for him.
+  await until(
+    () => unread(ben),
+    n => n === 1,
+    'the unread count of Ben is not 1',
+  )
+  step('Ben gets a notification')
   await page.close()
 }
 
@@ -108,6 +134,18 @@ async function narrow(browser, url) {
   const link = page.getByRole('link', { name: 'Open as Ben in a new tab' })
   check(await link.isVisible(), 'no "Open as Ben in a new tab" link on a narrow screen')
   step('on a narrow screen, only the frame of Ana shows, with a link to Ben')
+
+  // The link opens Ben in a new tab: it uses the server of Ana's frame over the same channel.
+  const [tab] = await Promise.all([page.context().waitForEvent('page'), link.click()])
+  watch(tab, 'tab')
+  await pageFrame(tab.mainFrame())
+  const people = await until(
+    () => tab.locator('[data-test-margin] [data-test-dovetail-avatar-label]').allInnerTexts(),
+    names => names.some(name => name.includes('Ana Lima')),
+    'the tab of Ben does not show Ana on the page',
+  )
+  step('the new tab of Ben shares the server of Ana:', people.join(', '))
+  await tab.close()
   await page.close()
 }
 
@@ -126,6 +164,14 @@ async function personSwitch(browser, url) {
   await page.close()
 }
 
+async function pullRequestPage(url) {
+  for (const path of ['demo/pull-request.html', 'site.css', 'joinery/joinery.css']) {
+    const response = await fetch(`${url}${path}`)
+    check(response.ok, `${path}: HTTP ${response.status}`)
+  }
+  step('the pull request page of the demo and its styles load')
+}
+
 async function main() {
   const { serve } = await import('../scripts/site-links.mjs')
   const { server, url } = await serve(SITE)
@@ -134,6 +180,7 @@ async function main() {
     await twoFrames(browser, `${url}lumberyard/`)
     await narrow(browser, `${url}lumberyard/`)
     await personSwitch(browser, `${url}lumberyard/`)
+    await pullRequestPage(`${url}lumberyard/`)
     check(problems.length === 0, `errors in the browser:\n${problems.join('\n')}`)
     console.log('demo-two-frames: each step passed')
   } finally {

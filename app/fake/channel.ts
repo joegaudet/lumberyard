@@ -167,7 +167,12 @@ export class ChannelBackend extends FakeBackend {
   }
 }
 
-/** A Dovetail connection to the server of another frame. */
+/**
+ * A Dovetail connection to the server of another frame.
+ *
+ * shortcut: when the frame with the server closes, this connection does not see it, and its writes
+ * stop with no error. Add a heartbeat from the server if the demo gets more than the landing page.
+ */
 class ChannelTransport implements ClientTransport {
   isOpen = false
   readonly #conn = uuid()
