@@ -16,7 +16,7 @@
  * approval. All their values are here, so that a change is small. The scale is the skillsaw
  * scale (skillsaw site/site.css on origin/main). The Shiki theme names are in
  * scripts/site-highlight.mjs (THEMES). Keep this block the same as the block in
- * docs-app/app/styles/app.css.
+ * docs-app/app/styles/app.css, and as the font and code values in app/demo/demo.css.
  */
 :root {
   --type-font-sans:
@@ -608,4 +608,64 @@ pre > code {
   margin-top: 0.75rem;
   color: var(--site-ink-muted);
   font-size: var(--type-small);
+}
+
+/* ---- the demo: Ana and Ben side by side ---------------------------------------------------- */
+
+/* Two frames of the demo (app/demo). They share one fake server over a BroadcastChannel. On a
+   narrow screen, only the frame of Ana shows, and a link opens Ben in a new tab. */
+.demo-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.demo-pair figure {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.demo-pair figcaption {
+  color: var(--muted-foreground);
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+
+.demo-pair iframe {
+  width: 100%;
+  height: 640px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.demo-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.demo-narrow {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .demo-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* display: none keeps the lazy frame of Ben from loading. */
+  .demo-pair .demo-second {
+    display: none;
+  }
+
+  .demo-narrow {
+    display: inline-flex;
+  }
+
+  .demo-pair iframe {
+    height: 560px;
+  }
 }

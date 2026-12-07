@@ -9,6 +9,7 @@ const WorkbenchFooter = <template>
 <li><a href="https://ember-workbench.dev/lumberyard/guide/">Guide</a></li>
 <li><a href="https://ember-workbench.dev/lumberyard/docs/">Docs</a></li>
 <li><a href="https://ember-workbench.dev/lumberyard/stories/">Stories</a></li>
+<li><a href="https://ember-workbench.dev/lumberyard/demo/">Demo</a></li>
 <li><a href="https://github.com/joegaudet/lumberyard">GitHub</a></li>
 <li><a href="https://ember-workbench.dev/lumberyard/llms.txt">llms.txt</a></li>
 </ul>
@@ -23,6 +24,7 @@ const WorkbenchFooter = <template>
 <li><a href="https://ember-workbench.dev/real-enums/"><img src="https://ember-workbench.dev/images/logos/real-enums.svg" alt="" width="16" height="16">Real Enums</a></li>
 <li><a href="https://ember-workbench.dev/millwork/"><img src="https://ember-workbench.dev/images/logos/millwork.svg" alt="" width="16" height="16">Millwork</a></li>
 <li><a href="https://ember-workbench.dev/dovetail/"><img src="https://ember-workbench.dev/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
+<li><a href="https://ember-workbench.dev/veneer/"><img src="https://ember-workbench.dev/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
 <li><a href="https://ember-workbench.dev/ember-marquetry/"><img src="https://ember-workbench.dev/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
 <li><a href="https://ember-workbench.dev/meridian/"><img src="https://ember-workbench.dev/images/logos/meridian.svg" alt="" width="16" height="16">Meridian</a></li>
 <li><a href="https://ember-workbench.dev/spline/"><img src="https://ember-workbench.dev/images/logos/spline.svg" alt="" width="16" height="16">Spline</a></li>

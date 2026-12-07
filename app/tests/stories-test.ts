@@ -8,6 +8,7 @@ import { ember } from '@harnessed-ts/ember'
 import { ConnectionBadgeHarness, InboxHarness } from '@dovetail-ts/test-support'
 import { allStories } from '../jig/stories.ts'
 import { MarginHarness, ThreadHarness } from './harnesses/comments.ts'
+import { DemoNoticeHarness } from './harnesses/demo.ts'
 import { harnessOf } from './harnesses/host.ts'
 import { eventually } from './helpers/kb.ts'
 
@@ -26,6 +27,12 @@ function expect(ok: boolean, what: string): void {
 }
 
 const CHECKS: Record<string, () => Promise<void>> = {
+  'Demo/Notice': async () => {
+    const notice = new DemoNoticeHarness(ember())
+    await notice.title.should.equal('This is a demo.')
+    await notice.people.should.deep.equal(['Ana Lima', 'Ben Okafor', 'Cal Reyes'])
+    await notice.person.should.equal('ana')
+  },
   'Comments/Thread': async () => {
     const thread = new ThreadHarness(ember())
     await thread.comments.should.deep.equal([

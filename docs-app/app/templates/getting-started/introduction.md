@@ -39,6 +39,12 @@ at the root of the repo is the contract between the server and the app.
 The app also uses Formwright, Lattice, Scribe, Switchyard, Real Enums and Benchdog. The table in
 `app/README.md` tells where.
 
+## Try it
+
+The [demo](https://ember-workbench.dev/lumberyard/demo/) is the app on example data, with no
+sign-in. The data stays in your browser, and a reload starts the demo again. The person switch at
+the top shows the app as Ana, Ben or Cal.
+
 ## Next
 
 - [Run it locally](run-locally.md).

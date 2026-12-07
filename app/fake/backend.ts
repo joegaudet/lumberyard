@@ -68,6 +68,10 @@ export interface FakeBackendOptions {
   latency?: number
   /** A name for the IndexedDB databases of the clients. Default: a new one. */
   name?: string
+  /** The pull request URL of a publish. Default: a GitHub URL. */
+  prUrl?: string
+  /** When set, a publish ends as `open` after this time in ms. Default: `finishPublish` ends it. */
+  publishAfter?: number | null
 }
 
 /** An online switch, for one client. */
@@ -161,12 +165,15 @@ export class FakeBackend {
   readonly publishes: string[] = []
   /** When set, a publish answers 503 with this text, as the server with no `GITHUB_TOKEN`. */
   publishBlocked: string | null = null
+  readonly prUrl: string
+  readonly publishAfter: number | null
   #texts = new Map<string, PageText>()
   /** `anchorLost` of each thread: the server keeps it, and does not send it. */
   #lost = new Map<string, boolean>()
   #urls = new Map<string, string>()
   #time = Date.parse('2026-12-06T09:00:00Z')
   #databases = new Set<string>()
+  #starts = 0
 
   constructor(options: FakeBackendOptions = {}) {
     this.index = options.index ?? fixtureIndex()
@@ -185,6 +192,8 @@ export class FakeBackend {
     setOrg(this.org)
     this.devLogin = options.devLogin ?? true
     this.latency = options.latency ?? 0
+    this.prUrl = options.prUrl ?? 'https://github.com/joegaudet/example/pull/7'
+    this.publishAfter = options.publishAfter ?? null
     this.name = options.name ?? `kb-fake-${Date.now()}-${++runs}`
     for (const [id, text] of Object.entries(PAGE_TEXT)) this.#texts.set(id, text)
     this.live = inPageServer<KbUser>({
@@ -258,9 +267,12 @@ export class FakeBackend {
     return this.live.connect()
   }
 
-  /** The options of `dovetail.configure()` for the app: an own database, lock and network. */
+  /**
+   * The options of `dovetail.configure()` for the app: an own database, lock and network. Each
+   * start of the app gets a new database, so the demo can start the app again on this server.
+   */
   dovetailOptions(): Partial<DovetailConfig> {
-    const name = this.database('app')
+    const name = this.database(`app-${++this.#starts}`)
     return {
       dbName: name,
       docStorage: new MemoryDocStorage(),
@@ -289,14 +301,13 @@ export class FakeBackend {
 
   // ---------- HTTP ----------
 
-  /** The HTTP routes of the contract. */
-  async fetch(input: string, init: RequestInit = {}): Promise<Response> {
+  /** The HTTP routes of the contract, for the user `me` (default: the signed-in user). */
+  async fetch(input: string, init: RequestInit = {}, me = this.me): Promise<Response> {
     const url = new URL(input, 'http://kb.test')
     const method = (init.method ?? 'GET').toUpperCase()
     this.requests.push(`${method} ${url.pathname}${url.search}`)
     if (this.latency) await new Promise(resolve => setTimeout(resolve, this.latency))
     const path = url.pathname
-    const me = this.me
     // The routes of a team: `/api/orgs/<org>/...` (CONTRACT.md, "HTTP routes").
     const scoped = /^\/api\/orgs\/([^/]+)(\/.*)$/.exec(path)
     if (scoped?.[1] && scoped[2]) {
@@ -306,7 +317,7 @@ export class FakeBackend {
       } catch {
         return error(404, 'Not found.')
       }
-      return this.#teamFetch(org, scoped[2], method, url)
+      return this.#teamFetch(org, scoped[2], method, url, me)
     }
     if (method === 'GET' && path === '/api/me') {
       if (!me) return error(401, 'Sign in.')
@@ -404,8 +415,13 @@ export class FakeBackend {
    * The routes of a team. The configured team has the pages and the records. Another team has no
    * pages and no records. A private team is not there (404) for a person with no role in it.
    */
-  async #teamFetch(org: string, rest: string, method: string, url: URL): Promise<Response> {
-    const me = this.me
+  async #teamFetch(
+    org: string,
+    rest: string,
+    method: string,
+    url: URL,
+    me: KbUser | null,
+  ): Promise<Response> {
     const role = this.roleIn(org, me)
     const home = org === this.org
     const team = this.teams.find(t => t.org === org)
@@ -448,7 +464,7 @@ export class FakeBackend {
     if (method === 'POST' && publish?.[1]) {
       if (!me) return error(401, 'Sign in.')
       if (role !== 'owner' && role !== 'editor') return error(403, 'Only an editor can publish.')
-      return this.#publish(decodeURIComponent(publish[1]))
+      return this.#publish(decodeURIComponent(publish[1]), me)
     }
     return error(404, `The fake server has no route ${method} ${url.pathname}.`)
   }
@@ -889,8 +905,7 @@ export class FakeBackend {
 
   // ---------- publish ----------
 
-  #publish(id: string): Response {
-    const me = this.me
+  #publish(id: string, me: KbUser | null): Response {
     if (!me) return error(401, 'Sign in first.')
     if (!this.editors.has(me.login)) return error(403, 'Only an editor can publish.')
     if (this.publishBlocked) return error(503, this.publishBlocked)
@@ -901,15 +916,16 @@ export class FakeBackend {
     if (previous['state'] === 'pending') return error(409, 'A publish of this note is in progress.')
     const next = this.#setPublish(id, { ...previous, state: 'pending', error: null })
     this.publishes.push(id)
+    if (this.publishAfter !== null)
+      setTimeout(() => this.finishPublish(id, 'open'), this.publishAfter)
     return json({ data: next, included: this.#usersOf([next]) }, 202)
   }
 
   /** Ends the publish of a note: `open` (with a pull request), `merged` or `failed`. */
   finishPublish(id: string, state: 'open' | 'merged' | 'failed', error?: string): void {
-    const pr = `https://github.com/joegaudet/example/pull/${7}`
     this.#setPublish(id, {
       state,
-      prUrl: state === 'failed' ? null : pr,
+      prUrl: state === 'failed' ? null : this.prUrl,
       key: 'notes/2026-12-06-note',
       hash: state === 'failed' ? null : 'abc123',
       error: state === 'failed' ? (error ?? 'The pull request could not be made.') : null,
