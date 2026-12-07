@@ -313,6 +313,16 @@ html {
   font: inherit;
 }
 
+/* JetBrains Mono joins |> and => into one glyph. Code must show each character. This rule comes
+   after each `font` shorthand above, which sets the ligatures again, with the same selectors. */
+code,
+pre,
+.guide-prose :not(pre) > code,
+.guide-prose pre,
+.guide-prose pre code {
+  font-variant-ligatures: none;
+}
+
 .guide-prose table {
   display: block;
   width: 100%;

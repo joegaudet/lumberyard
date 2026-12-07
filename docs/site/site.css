@@ -52,6 +52,13 @@
 }
 /* ==== END TYPE AND CODE ======================================================================= */
 
+/* JetBrains Mono joins |> and => into one glyph. Code must show each character. No layer, so it
+   comes after each `font` shorthand, which sets the ligatures again. */
+code,
+pre {
+  font-variant-ligatures: none;
+}
+
 /* ---- tokens -------------------------------------------------------------------------------- */
 
 :root {

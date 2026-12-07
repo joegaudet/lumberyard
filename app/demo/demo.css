@@ -33,3 +33,10 @@ pre {
 code {
   font-size: var(--type-code-inline);
 }
+
+/* JetBrains Mono joins |> and => into one glyph. Code must show each character. */
+code,
+kbd,
+pre {
+  font-variant-ligatures: none;
+}
