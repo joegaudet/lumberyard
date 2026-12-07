@@ -32,6 +32,8 @@ import type { Publisher } from './publish.ts'
 import { Repos } from './repos.ts'
 import { serveApp } from './static.ts'
 import { SqlNotificationStore } from './stores.ts'
+import { isRecord, recordOf } from './record.ts'
+import type { RecordSetting } from './record.ts'
 import { CONFIGURED_TENANT, TenantHub, splitRoom } from './tenant-hub.ts'
 import type { TenantContext } from './tenant-hub.ts'
 import { TenantStore } from './tenants.ts'
@@ -121,7 +123,7 @@ const sameSecret = (given: string, wanted: string) => {
 /** The JSON:API answer of an error. */
 const fail = (
   c: Context,
-  status: 400 | 401 | 403 | 404 | 409 | 500 | 502 | 503,
+  status: 400 | 401 | 403 | 404 | 409 | 422 | 500 | 502 | 503,
   title: string,
   detail?: string,
 ) => c.json({ errors: [apiError(status, title, detail)] }, status, { 'content-type': JSON_API })
@@ -216,12 +218,18 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   const home = await hub.configured()
 
   /** The tenants of a user, with the role in each, for `/api/me`. */
-  async function tenantsOf(
-    user: KbUser,
-  ): Promise<
-    { org: string; name: string; role: string | null; kind: string; publicComments: boolean }[]
+  async function tenantsOf(user: KbUser): Promise<
+    {
+      org: string
+      name: string
+      role: string | null
+      kind: string
+      publicComments: boolean
+      record: RecordSetting
+    }[]
   > {
     const configured = access.grant(user)
+    const homeTenant = (await store.byId(home.tenant.id)) ?? home.tenant
     const list = [
       {
         org: config.tenant,
@@ -229,6 +237,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
         role: configured.role as string | null,
         kind: 'configured',
         publicComments: configured.publicComments,
+        record: recordOf(homeTenant, config),
       },
     ]
     for (const m of await store.memberships(user.id)) {
@@ -239,6 +248,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
         role: m.role,
         kind: 'installed',
         publicComments: false,
+        record: recordOf(m.tenant, config),
       })
     }
     return list
@@ -680,6 +690,24 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       if (found instanceof Response) return found
       c.header('cache-control', 'no-store')
       return c.json(flagsFor(flagSet, found.user, isEditor(found.user, found.grant)))
+    })
+
+    // The record setting of the tenant (ADR-0008, PRD Storage and Hosting Modes FR-2). Owners only.
+    api.patch('/storage', async c => {
+      const found = await who(c)
+      if (found instanceof Response) return found
+      if (found.grant.role !== 'owner')
+        return fail(c, 403, 'Forbidden', 'Only an owner can change the storage.')
+      if (config.record !== null)
+        return fail(c, 409, 'Conflict', 'KB_RECORD sets the record setting of this deploy.')
+      const body: unknown = await c.req.json().catch(() => null)
+      const record = isObject(body) ? body['record'] : null
+      if (!isRecord(record)) return fail(c, 422, 'Not valid', 'record is postgres or claude.')
+      const tenant = found.t.tenant
+      await store.setRecord(tenant.id, record)
+      hub.forget(tenant.slug)
+      log(`The record setting of ${tenant.slug} is ${record}, by ${found.user?.login ?? 'nobody'}.`)
+      return c.json({ org: tenant.slug, record })
     })
 
     return api

@@ -245,4 +245,9 @@ alter table tenants add column index_lease timestamptz;
 create table bus_messages (id bigserial primary key, body text not null, created_at timestamptz not null default now());
 revoke all on bus_messages from lumberyard_app;
 `,
+  // 5: the storage modes (ADR-0008). The record setting of each tenant: claude (the plan of
+  // today, so each tenant stays in M-2) or postgres. KB_RECORD of an own deploy wins over it.
+  `
+alter table tenants add column record text not null default 'claude' check (record in ('postgres', 'claude'));
+`,
 ]

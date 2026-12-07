@@ -5,6 +5,7 @@
 import type { Role } from './access.ts'
 import { ROLES } from './access.ts'
 import type { Db } from './db.ts'
+import type { RecordSetting } from './record.ts'
 
 export type TenantState = 'active' | 'suspended' | 'uninstalled'
 export type TenantKind = 'configured' | 'installed'
@@ -24,6 +25,8 @@ export interface Tenant {
   publicRead: boolean
   state: TenantState
   uninstalledAt: string | null
+  /** The record setting (ADR-0008): the store that keeps the pages and the notes. */
+  record: RecordSetting
 }
 
 export interface TenantRepo {
@@ -82,6 +85,7 @@ interface TenantRow {
   public_read: boolean
   state: TenantState
   uninstalled_at: Date | string | null
+  record: RecordSetting
 }
 
 const iso = (value: Date | string | null): string | null =>
@@ -106,11 +110,12 @@ function tenantOf(r: TenantRow): Tenant {
     publicRead: r.public_read,
     state: r.state,
     uninstalledAt: iso(r.uninstalled_at),
+    record: r.record,
   }
 }
 
 const COLUMNS =
-  'id, slug, account, account_id, account_type, kind, installation_id, public_read, state, uninstalled_at'
+  'id, slug, account, account_id, account_type, kind, installation_id, public_read, state, uninstalled_at, record'
 const T_COLUMNS = COLUMNS.split(', ')
   .map(c => `t.${c}`)
   .join(', ')
@@ -240,6 +245,13 @@ export class TenantStore {
     await this.#db.query('update tenants set public_read = $2, updated_at = now() where id = $1', [
       id,
       on,
+    ])
+  }
+
+  async setRecord(id: string, record: RecordSetting): Promise<void> {
+    await this.#db.query('update tenants set record = $2, updated_at = now() where id = $1', [
+      id,
+      record,
     ])
   }
 

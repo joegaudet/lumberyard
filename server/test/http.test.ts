@@ -216,6 +216,7 @@ describe('the user routes', () => {
             role: 'editor',
             kind: 'configured',
             publicComments: false,
+            record: 'claude',
           },
         ],
         install: null,

@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseApiTokens } from './api-tokens.ts'
+import { isRecord } from './record.ts'
+import type { RecordSetting } from './record.ts'
 import type { ApiToken } from './api-tokens.ts'
 import { RESERVED_SLUGS, SLUG } from './tenants.ts'
 
@@ -51,6 +53,11 @@ export interface Config {
   workbenchRepo: string
   workbenchDir: string
   flags: string | null
+  /**
+   * `KB_RECORD`: the record setting of each tenant of an own deploy (ADR-0008). Null: each tenant
+   * has its own setting, which an owner changes.
+   */
+  record: RecordSetting | null
   /** The built app (`app/dist`). */
   appDist: string
   /** Seconds between two loads of the index. 0: only at the start and on SIGHUP. */
@@ -89,6 +96,13 @@ function tenantSlug(value: string | undefined): string {
   if (!SLUG.test(given)) throw new Error('KB_TENANT must be a GitHub login: letters, digits and -.')
   if (RESERVED_SLUGS.has(given))
     throw new Error(`KB_TENANT cannot be ${given}: the server or the app has this path.`)
+  return given
+}
+
+function recordSetting(value: string | undefined): RecordSetting | null {
+  const given = text(value)?.toLowerCase() ?? null
+  if (given === null) return null
+  if (!isRecord(given)) throw new Error('KB_RECORD must be postgres or claude.')
   return given
 }
 
@@ -191,6 +205,7 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     workbenchRepo,
     workbenchDir,
     flags: text(env['KB_FLAGS']),
+    record: recordSetting(env['KB_RECORD']),
     appDist: text(env['KB_APP_DIST']) ?? DEFAULT_APP_DIST,
     indexReloadSeconds: whole(
       'KB_INDEX_RELOAD_SECONDS',

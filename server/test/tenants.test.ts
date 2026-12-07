@@ -309,6 +309,7 @@ describe('the routes of a tenant', () => {
         role: null,
         kind: 'configured',
         publicComments: false,
+        record: 'claude',
       },
       {
         org: 'acme-labs',
@@ -316,6 +317,7 @@ describe('the routes of a tenant', () => {
         role: 'member',
         kind: 'installed',
         publicComments: false,
+        record: 'claude',
       },
     ])
   })
