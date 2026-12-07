@@ -1,0 +1,35 @@
+/* The demo of the site only (demo/main.ts imports it): the type of the Workbench sites on the app. */
+
+/* ==== TYPE AND CODE: NOT APPROVED YET ==========================================================
+ * The fonts and the code values of the Workbench sites wait for approval. These are the values of
+ * the block in docs/site/site.css that a tool page uses. Keep them the same as that block, and
+ * as the block in docs-app/app/styles/app.css.
+ */
+:root {
+  --type-font-sans:
+    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --type-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --type-code-inline: 0.86em;
+  --type-code-block: 0.82rem;
+  --type-code-line: 1.75;
+}
+/* ==== END TYPE AND CODE ======================================================================= */
+
+:root {
+  --font-sans: var(--type-font-sans);
+  --font-mono: var(--type-font-mono);
+}
+
+body {
+  font-family: var(--type-font-sans);
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--type-font-mono);
+}
+
+code {
+  font-size: var(--type-code-inline);
+}

@@ -11,6 +11,7 @@ export default ts.config(
       'dist/',
       'dist-test/',
       'dist-jig/',
+      'dist-demo/',
       'tmp/',
       'node_modules/',
       'app/generated/',

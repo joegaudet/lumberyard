@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import { extensions, classicEmberSupport, ember } from '@embroider/vite'
 import { babel } from '@rollup/plugin-babel'
 import { jig } from '@jig-ts/vite'
+import { lumberyardDemo } from './vite-demo.mjs'
 
 // The Lumberyard server (`server/`). In development, Vite sends the API, the sign-in and
 // the Dovetail routes to it, so the app and the server have one origin. `KB_SERVER` changes it.
@@ -11,6 +12,8 @@ export default defineConfig({
   plugins: [
     // The stories page: `npm start` serves it at /jig/, `npm run build:jig` builds dist-jig.
     jig(),
+    // The demo of the site: `npm run build:demo` builds dist-demo.
+    lumberyardDemo(),
     classicEmberSupport(),
     ember(),
     babel({ babelHelpers: 'runtime', extensions }),
