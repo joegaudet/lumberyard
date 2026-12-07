@@ -27,6 +27,7 @@ const ORG: Tenant = {
   publicRead: true,
   state: 'active',
   uninstalledAt: null,
+  record: 'claude',
 }
 const PERSONAL: Tenant = {
   ...ORG,

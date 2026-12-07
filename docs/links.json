@@ -1,0 +1,640 @@
+{
+  "issues": {},
+  "items": {
+    "prd/2026-12-06-lumberyard-for-teams#WI-1": {
+      "adrs": [
+        "adr/0001-tenants-share-one-database",
+        "adr/0003-a-github-app-for-each-app",
+        "adr/0008-self-hosted-mode"
+      ],
+      "decisions": [
+        "DEC-2",
+        "DEC-5",
+        "DEC-7",
+        "DEC-11"
+      ],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-1",
+        "NFR-1"
+      ],
+      "title": "Tenant tables and row-level security"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-10": {
+      "adrs": [],
+      "decisions": [
+        "DEC-3",
+        "DEC-12"
+      ],
+      "depends": [
+        "WI-9"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-7",
+        "NFR-4"
+      ],
+      "title": "Rebuild from the Claude record"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-11": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-9"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-8"
+      ],
+      "title": "Publish a note to Claude"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-12": {
+      "adrs": [
+        "adr/0004-https-links-with-desktop-mirror"
+      ],
+      "decisions": [
+        "DEC-1",
+        "DEC-8"
+      ],
+      "depends": [
+        "WI-3"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10"
+      ],
+      "title": "The link package @ember-workbench/links"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-13": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-12",
+        "WI-15",
+        "WI-16"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-11"
+      ],
+      "title": "The Linked panel"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-14": {
+      "adrs": [
+        "adr/0006-hosted-benchdog"
+      ],
+      "decisions": [
+        "DEC-10"
+      ],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-16"
+      ],
+      "title": "Hosted Benchdog with tenants"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-15": {
+      "adrs": [
+        "adr/0006-hosted-benchdog"
+      ],
+      "decisions": [
+        "DEC-10"
+      ],
+      "depends": [
+        "WI-14",
+        "WI-3"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-16"
+      ],
+      "title": "Lumberyard flags from hosted Benchdog"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-16": {
+      "adrs": [
+        "adr/0004-https-links-with-desktop-mirror"
+      ],
+      "decisions": [
+        "DEC-1",
+        "DEC-8"
+      ],
+      "depends": [
+        "WI-12"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10",
+        "FR-11"
+      ],
+      "title": "Kiln tenant URLs and links"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-17": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-3"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-12",
+        "NFR-7"
+      ],
+      "title": "The Electron build of Lumberyard"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-18": {
+      "adrs": [
+        "adr/0005-offline-read-cache-in-dovetail"
+      ],
+      "decisions": [
+        "DEC-4",
+        "DEC-9"
+      ],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-13",
+        "NFR-5"
+      ],
+      "title": "A read cache in Dovetail"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-19": {
+      "adrs": [
+        "adr/0005-offline-read-cache-in-dovetail"
+      ],
+      "decisions": [
+        "DEC-4",
+        "DEC-9"
+      ],
+      "depends": [
+        "WI-17",
+        "WI-18"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-13",
+        "NFR-5"
+      ],
+      "title": "Offline prefetch of a tenant"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-2": {
+      "adrs": [
+        "adr/0003-a-github-app-for-each-app"
+      ],
+      "decisions": [
+        "DEC-2",
+        "DEC-7"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-1",
+        "FR-2"
+      ],
+      "title": "Install webhook of the Lumberyard GitHub App"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-20": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-17"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-14"
+      ],
+      "title": "Local repo files"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-21": {
+      "adrs": [
+        "adr/0002-claude-record-sync-runner"
+      ],
+      "decisions": [
+        "DEC-6"
+      ],
+      "depends": [
+        "WI-17",
+        "WI-9"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-15",
+        "FR-17",
+        "NFR-2"
+      ],
+      "title": "Claude Code in the desktop app"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-22": {
+      "adrs": [],
+      "decisions": [
+        "DEC-4"
+      ],
+      "depends": [
+        "WI-18"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-18"
+      ],
+      "title": "Kiln offline"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-3": {
+      "adrs": [
+        "adr/0003-a-github-app-for-each-app",
+        "adr/0004-https-links-with-desktop-mirror"
+      ],
+      "decisions": [
+        "DEC-1",
+        "DEC-2",
+        "DEC-7",
+        "DEC-8"
+      ],
+      "depends": [
+        "WI-2"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-2",
+        "FR-3",
+        "FR-10"
+      ],
+      "title": "Sign-in, roles and tenant URLs"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-4": {
+      "adrs": [
+        "adr/0003-a-github-app-for-each-app"
+      ],
+      "decisions": [
+        "DEC-7"
+      ],
+      "depends": [
+        "WI-2"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-4"
+      ],
+      "title": "An index for each tenant"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-5": {
+      "adrs": [
+        "adr/0001-tenants-share-one-database",
+        "adr/0008-self-hosted-mode"
+      ],
+      "decisions": [
+        "DEC-5",
+        "DEC-11"
+      ],
+      "depends": [
+        "WI-3",
+        "WI-4"
+      ],
+      "issue": null,
+      "reqs": [
+        "NFR-6"
+      ],
+      "title": "Deploy and load test"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-6": {
+      "adrs": [
+        "adr/0002-claude-record-sync-runner"
+      ],
+      "decisions": [
+        "DEC-6"
+      ],
+      "depends": [
+        "WI-4"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-5",
+        "FR-9",
+        "NFR-3"
+      ],
+      "title": "Notify API and tenant tokens"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-7": {
+      "adrs": [
+        "adr/0002-claude-record-sync-runner"
+      ],
+      "decisions": [
+        "DEC-6"
+      ],
+      "depends": [
+        "WI-6"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-5"
+      ],
+      "title": "skillsaw lumberyard notify"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-8": {
+      "adrs": [
+        "adr/0002-claude-record-sync-runner"
+      ],
+      "decisions": [
+        "DEC-3",
+        "DEC-12",
+        "DEC-6"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-6"
+      ],
+      "title": "Sync API, versions and history"
+    },
+    "prd/2026-12-06-lumberyard-for-teams#WI-9": {
+      "adrs": [
+        "adr/0002-claude-record-sync-runner"
+      ],
+      "decisions": [
+        "DEC-3",
+        "DEC-12",
+        "DEC-6"
+      ],
+      "depends": [
+        "WI-8"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-6",
+        "NFR-2"
+      ],
+      "title": "The lumberyard skill and the scheduled task"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-1": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1",
+        "DEC-3"
+      ],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-1",
+        "NFR-2"
+      ],
+      "title": "The record setting and the record gate"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-10": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-6",
+        "WI-9"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-8",
+        "FR-9"
+      ],
+      "title": "Kiln guide and marketing site: the same modes"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-11": {
+      "adrs": [],
+      "decisions": [
+        "DEC-4"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10",
+        "FR-11",
+        "NFR-5"
+      ],
+      "title": "Team databases on the hosted server: the URL form"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-12": {
+      "adrs": [],
+      "decisions": [
+        "DEC-4"
+      ],
+      "depends": [
+        "WI-11"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10"
+      ],
+      "title": "The Neon login"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-13": {
+      "adrs": [],
+      "decisions": [
+        "DEC-4"
+      ],
+      "depends": [
+        "WI-11"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10"
+      ],
+      "title": "The Supabase login"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-14": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-12",
+        "WI-13"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-8"
+      ],
+      "title": "Guide page \"Bring your own Postgres\", with screenshots"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-2": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-2"
+      ],
+      "title": "The storage dialog and the PATCH route"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-3": {
+      "adrs": [
+        "adr/0008-self-hosted-mode"
+      ],
+      "decisions": [
+        "DEC-2"
+      ],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-3",
+        "NFR-3",
+        "NFR-4"
+      ],
+      "title": "The Lumberyard Docker image"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-4": {
+      "adrs": [
+        "adr/0008-self-hosted-mode"
+      ],
+      "decisions": [
+        "DEC-2"
+      ],
+      "depends": [
+        "WI-3",
+        "WI-6"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-4",
+        "NFR-1"
+      ],
+      "title": "The shared Compose file and its e2e test"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-5": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-4"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-5"
+      ],
+      "title": "The self-hosting guide page"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-6": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-7"
+      ],
+      "title": "The Kiln image reads KILN_RECORD"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-7": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-6"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-6"
+      ],
+      "title": "A server URL in the Kiln PWA and the Electron apps"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-8": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-2",
+        "WI-5"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-8"
+      ],
+      "title": "Lumberyard guide: the modes"
+    },
+    "prd/2026-12-07-storage-and-hosting-modes#WI-9": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-8"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-9"
+      ],
+      "title": "Lumberyard marketing site: modes and Docker"
+    }
+  },
+  "pages": {
+    "adr/0001-tenants-share-one-database": {
+      "kind": "adr",
+      "onePager": null,
+      "path": "docs/adr/0001-tenants-share-one-database/index.html",
+      "title": "Tenants Share One Database with Row-Level Security",
+      "tracker": null
+    },
+    "adr/0002-claude-record-sync-runner": {
+      "kind": "adr",
+      "onePager": null,
+      "path": "docs/adr/0002-claude-record-sync-runner/index.html",
+      "title": "A Sync Runner in Claude Moves the Record, and Skillsaw Notifies Pages",
+      "tracker": null
+    },
+    "adr/0003-a-github-app-for-each-app": {
+      "kind": "adr",
+      "onePager": null,
+      "path": "docs/adr/0003-a-github-app-for-each-app/index.html",
+      "title": "Each App Has Its Own GitHub App",
+      "tracker": null
+    },
+    "adr/0004-https-links-with-desktop-mirror": {
+      "kind": "adr",
+      "onePager": null,
+      "path": "docs/adr/0004-https-links-with-desktop-mirror/index.html",
+      "title": "Links Are https URLs with the Organization, and Desktop Apps Mirror Them",
+      "tracker": null
+    },
+    "adr/0005-offline-read-cache-in-dovetail": {
+      "kind": "adr",
+      "onePager": null,
+      "path": "docs/adr/0005-offline-read-cache-in-dovetail/index.html",
+      "title": "The Offline Copy Is a Read Cache in Dovetail",
+      "tracker": null
+    },
+    "adr/0006-hosted-benchdog": {
+      "kind": "adr",
+      "onePager": null,
+      "path": "docs/adr/0006-hosted-benchdog/index.html",
+      "title": "Benchdog Is Hosted Once for All Tenants",
+      "tracker": null
+    },
+    "adr/0007-vercel-functions-with-a-postgres-bus": {
+      "kind": "adr",
+      "onePager": null,
+      "path": "docs/adr/0007-vercel-functions-with-a-postgres-bus/index.html",
+      "title": "Lumberyard Runs on Vercel Functions, and a Postgres Bus Joins the Instances",
+      "tracker": null
+    },
+    "adr/0008-self-hosted-mode": {
+      "kind": "adr",
+      "onePager": null,
+      "path": "docs/adr/0008-self-hosted-mode/index.html",
+      "title": "Lumberyard and Kiln Give Four Storage Modes, and a Team Can Bring Its Own Postgres or Its Own Server",
+      "tracker": null
+    },
+    "prd/2026-12-06-lumberyard-for-teams": {
+      "kind": "prd",
+      "onePager": null,
+      "path": "docs/prd/2026-12-06-lumberyard-for-teams/index.html",
+      "title": "Lumberyard for Many Teams",
+      "tracker": null
+    },
+    "prd/2026-12-07-storage-and-hosting-modes": {
+      "kind": "prd",
+      "onePager": null,
+      "path": "docs/prd/2026-12-07-storage-and-hosting-modes/index.html",
+      "title": "Storage and Hosting Modes",
+      "tracker": null
+    }
+  },
+  "tracker": null,
+  "version": 1
+}

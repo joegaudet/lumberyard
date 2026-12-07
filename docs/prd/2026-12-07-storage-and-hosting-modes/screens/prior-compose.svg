@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" font-family="ui-monospace, Menlo, monospace" font-size="13">
+  <rect width="640" height="160" rx="8" fill="#24170c"/>
+  <text x="20" y="34" fill="#d9a46c">$ docker compose up -d</text>
+  <text x="20" y="64" fill="#e6f4ec">✔ Container plausible_db        Healthy</text>
+  <text x="20" y="88" fill="#e6f4ec">✔ Container plausible_events_db Healthy</text>
+  <text x="20" y="112" fill="#e6f4ec">✔ Container plausible           Started</text>
+  <text x="20" y="140" fill="#9a9a9a"># One .env file sets the base URL and the secret key.</text>
+</svg>
