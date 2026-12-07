@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" font-family="system-ui,sans-serif" font-size="12">
+<rect width="640" height="200" fill="#f4f3f0"/>
+<rect x="60" y="60" width="32" height="32" rx="6" fill="#fff" stroke="#5b5b5b"/>
+<rect x="56" y="56" width="40" height="40" rx="9" fill="none" stroke="#8a5a2b" stroke-width="2"/>
+<text x="40" y="130" fill="#2e2e2e">Focus ring, 2px, 3:1 contrast</text>
+<rect x="320" y="64" width="24" height="24" rx="4" fill="#fff" stroke="#5b5b5b"/>
+<path d="M316 60h32v32h-32z" fill="none" stroke="#1f5bb8" stroke-dasharray="3 3"/>
+<text x="290" y="130" fill="#2e2e2e">Target 24 × 24 CSS px or more</text>
+</svg>

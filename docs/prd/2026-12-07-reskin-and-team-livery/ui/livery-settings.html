@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- skillsaw:design -->
+<meta name="skillsaw:design" content="Joinery (zinc) + Lumberyard">
+<title>Team livery settings</title>
+<style>
+/* The styles of Lumberyard, the knowledge base app. The app is a tool: the Joinery tokens (zinc), the dark
+   Workbench bar (BRAND.md, section 2) and the Workbench orange for the active parts. */
+
+:root {
+  --kb-accent: #fb923c;
+  --kb-accent-strong: #c2410c;
+  --kb-bar: #0b0b14;
+  --kb-highlight: rgb(251 146 60 / 0.3);
+  --kb-highlight-active: rgb(251 146 60 / 0.6);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+
+.kb-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.kb-muted {
+  color: var(--muted-foreground);
+  font-size: 0.875em;
+}
+
+.kb-error {
+  color: var(--destructive);
+  font-size: 0.875rem;
+}
+
+/* ---------- the bar ---------- */
+
+.kb-bar {
+  background: var(--kb-bar) !important;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  color-scheme: dark;
+}
+
+.kb-nav {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 56px;
+  padding-inline: 1rem;
+  color: #cbd5e1;
+}
+
+.kb-nav a,
+.kb-nav a:visited {
+  color: #cbd5e1;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.kb-nav a:hover,
+.kb-nav a.active {
+  color: #f8fafc;
+}
+
+.kb-nav .kb-brand,
+.kb-nav .kb-brand:visited {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #f8fafc;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.kb-nav .kb-team {
+  gap: 0.375rem;
+  max-width: 14rem;
+  font-weight: 600;
+}
+
+.kb-nav .kb-team span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-nav .kb-team:hover,
+.kb-nav .kb-team[aria-expanded='true'] {
+  background: rgb(255 255 255 / 0.12);
+  color: #f8fafc;
+}
+
+.kb-team-list {
+  min-width: 16rem;
+}
+
+.kb-team-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  white-space: nowrap;
+}
+
+.kb-links {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kb-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+.kb-nav button,
+.kb-nav [data-slot='button'] {
+  color: #f8fafc;
+}
+
+.kb-sync {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.kb-sign-in {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.kb-dead-letters {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
+@media (max-width: 720px) {
+  .wide-only,
+  .kb-sync [role='status']:last-child {
+    display: none;
+  }
+
+  .kb-nav {
+    gap: 0.75rem;
+  }
+
+  .kb-nav a {
+    font-size: 14px;
+  }
+}
+
+.kb-popover {
+  display: grid;
+  gap: 0.5rem;
+  width: min(20rem, 90vw);
+}
+
+.kb-inbox {
+  width: min(26rem, 94vw);
+  max-height: 70vh;
+  overflow: auto;
+}
+
+/* ---------- pages ---------- */
+
+.kb-main {
+  min-height: 0;
+}
+
+.kb-page {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.kb-page--wide {
+  max-width: 90rem;
+}
+
+.kb-page-head h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+}
+
+.kb-page-head {
+  margin-bottom: 1.25rem;
+}
+
+/* ---------- the tree ---------- */
+
+.kb-tree {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.kb-tree-project-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.kb-tree-group-title {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+}
+
+.kb-tree-pages,
+.kb-tree-children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kb-tree-children {
+  margin-inline-start: 1rem;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 0.5rem;
+}
+
+.kb-tree-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.375rem;
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+}
+
+.kb-tree-link:hover,
+.kb-tree-link:focus-visible {
+  background: var(--accent);
+}
+
+/* ---------- search ---------- */
+
+.kb-search input {
+  width: 100%;
+}
+
+.kb-search-results {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.kb-search-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.kb-search-link:hover {
+  background: var(--accent);
+}
+
+.kb-search-title mark {
+  background: var(--kb-highlight);
+  color: inherit;
+}
+
+/* ---------- a page: the frame and the margin ---------- */
+
+.kb-reader {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 57px);
+  height: calc(100dvh - 57px);
+}
+
+.kb-reader-head {
+  padding: 0.75rem 1rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.kb-reader-head h1 {
+  margin: 0.125rem 0 0.375rem;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+.kb-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+}
+
+.kb-crumbs a {
+  color: inherit;
+}
+
+.kb-reader-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.kb-reader-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  flex: 1;
+  min-height: 0;
+}
+
+.kb-reader-body:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kb-frame-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.kb-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+
+.kb-frame-notice {
+  margin: 0.5rem;
+}
+
+@media (max-width: 900px) {
+  .kb-reader {
+    height: auto;
+  }
+
+  .kb-reader-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kb-frame {
+    height: 75vh;
+  }
+}
+
+/* ---------- the open comments ---------- */
+
+.kb-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.kb-filter {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.kb-filter--grow {
+  flex: 1 1 16rem;
+}
+
+.kb-filter-count {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+}
+
+.kb-grid-box {
+  height: min(70vh, 40rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+</style>
+<!-- /skillsaw:design -->
+</head>
+<body>
+<!-- skillsaw:content -->
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* The settings screen of a team livery, at /<org>/settings/livery. Owners only.
+   A form at the left, the live workspace at the right. Only the tokens of tokens.css. */
+html, body { height: 100%; margin: 0; }
+body { background: var(--paper); color: var(--text); font-family: var(--font-sans); font-size: var(--text-sm); }
+.ls { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--space-5); height: 100%; box-sizing: border-box; padding: var(--space-5); }
+.form { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); overflow-y: auto; min-width: 0; }
+.form h1 { margin: 0; font-size: var(--text-lg); color: var(--ink); }
+.sub { margin: var(--space-1) 0 0; color: var(--muted); line-height: var(--leading-body); }
+.source { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); background: var(--accent-soft); }
+.source b { color: var(--ink); }
+.source code { font-family: var(--font-mono); font-size: var(--text-xs); }
+.label { font-size: var(--text-xs); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 var(--space-2); }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.wide { grid-column: 1 / -1; }
+.field label { font-weight: 500; color: var(--text); }
+.field input[type="text"] { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius-md); padding: 6px var(--space-2); min-height: 32px; box-sizing: border-box; width: 100%; }
+.field input[aria-invalid="true"] { border-color: var(--bad); }
+.color { display: flex; gap: var(--space-2); align-items: center; }
+.color input[type="color"] { width: 32px; height: 32px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: none; flex: none; }
+.color input[type="text"] { font-family: var(--font-mono); font-size: var(--text-xs); }
+.logo-row { display: flex; gap: var(--space-3); align-items: center; }
+.logo-prev { width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--accent); color: var(--surface); display: grid; place-items: center; font-weight: 700; overflow: hidden; flex: none; }
+.logo-prev img { width: 100%; height: 100%; object-fit: contain; background: var(--surface); }
+.hint { color: var(--muted); font-size: var(--text-xs); line-height: 1.5; margin: 0; }
+.err { color: var(--bad); font-size: var(--text-xs); margin: 0; }
+.btn { font: inherit; font-weight: 600; min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.file { position: relative; overflow: hidden; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.checks { display: flex; flex-direction: column; gap: var(--space-1); }
+.check { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-xs); }
+.check b { font-variant-numeric: tabular-nums; }
+.pass { color: var(--ok); } .fail { color: var(--bad); }
+.actions { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.saved { color: var(--ok); font-size: var(--text-xs); }
+.stage { position: relative; min-width: 0; align-self: start; aspect-ratio: 1440 / 900; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
+.stage iframe { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; border: 0; transform-origin: 0 0; }
+.stage-cap { position: absolute; right: var(--space-3); bottom: var(--space-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 2px var(--space-3); font-size: var(--text-xs); color: var(--muted); }
+:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+@media (max-width: 900px) { html, body { height: auto; } .ls { grid-template-columns: minmax(0, 1fr); height: auto; } }
+</style>
+
+<main class="ls">
+  <form class="form" id="form" aria-labelledby="ls-title" novalidate>
+    <div>
+      <h1 id="ls-title">Team livery</h1>
+      <p class="sub">The look of Lumberyard and of the pages it shows, for each member of this team. Only owners can change it.</p>
+    </div>
+
+    <div class="source" id="source" aria-live="polite">
+      <span>Now from: <b id="src-name">the repo joegaudet/lumberyard</b></span>
+      <code id="src-path">.skillsaw/config.json › livery</code>
+    </div>
+
+    <div>
+      <p class="label">Brand</p>
+      <div class="fields">
+        <div class="field wide"><label for="f-name">Team name</label><input type="text" id="f-name" maxlength="40" required></div>
+        <div class="field"><label for="f-mark">Mark</label><input type="text" id="f-mark" maxlength="3" aria-describedby="mark-hint"><p class="hint" id="mark-hint">1 to 3 letters. Shows when there is no logo.</p></div>
+        <div class="field"><label for="f-paper">Paper</label><div class="color"><input type="color" id="c-paper" aria-label="Pick the paper colour"><input type="text" id="f-paper" maxlength="7"></div></div>
+        <div class="field"><label for="f-accent">Accent</label><div class="color"><input type="color" id="c-accent" aria-label="Pick the accent colour"><input type="text" id="f-accent" maxlength="7" aria-describedby="contrast"></div></div>
+        <div class="field"><label for="f-accentDark">Accent, dark theme</label><div class="color"><input type="color" id="c-accentDark" aria-label="Pick the dark accent colour"><input type="text" id="f-accentDark" maxlength="7" aria-describedby="contrast"></div></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="label">Logo</p>
+      <div class="logo-row">
+        <div class="logo-prev" id="logo-prev" aria-hidden="true"></div>
+        <span class="btn file">Upload<input type="file" id="f-logo" accept="image/png,image/svg+xml" aria-describedby="logo-hint logo-err" aria-label="Upload a logo"></span>
+        <button class="btn" type="button" id="logo-remove" hidden>Remove</button>
+      </div>
+      <p class="hint" id="logo-hint">PNG or SVG, 256 KB or less. Lumberyard removes scripts and links from an SVG.</p>
+      <p class="err" id="logo-err" role="alert"></p>
+    </div>
+
+    <div id="contrast">
+      <p class="label">Contrast (WCAG 2.2 AA needs 4.5:1)</p>
+      <div class="checks" id="checks"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" type="submit" id="save">Save</button>
+      <button class="btn" type="button" id="reset">Use the repo livery</button>
+      <span class="saved" id="saved" role="status"></span>
+    </div>
+  </form>
+
+  <div class="stage" id="stage">
+    <iframe id="ws" src="workspace.html" title="Preview: the workspace with this livery"></iframe>
+    <span class="stage-cap">Preview</span>
+  </div>
+</main>
+
+<script>
+(() => {
+  const REPO = { name: 'Ember Workbench', mark: 'EW', accent: '#8a5a2b', accentDark: '#d9a46c', paper: '#f4f3f0', logo: '' };
+  const EXAMPLES = {
+    acme: { name: 'Acme Labs', mark: 'AL', accent: '#2f5bd3', accentDark: '#8fb0ff', paper: '#f2f4f8', logo: '' },
+    northwind: { name: 'Northwind Health', mark: 'NH', accent: '#1f6f52', accentDark: '#6fd1a8', paper: '#f1f5f2', logo: '' },
+    contrast: { name: 'Acme Labs', mark: 'AL', accent: '#7fa2f0', accentDark: '#8fb0ff', paper: '#f2f4f8', logo: '' },
+  };
+  const $ = (id) => document.getElementById(id);
+  const hex = (v) => /^#[0-9a-f]{6}$/i.test(v);
+  const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  console.assert(Math.abs(ratio('#000000', '#ffffff') - 21) < 0.01, 'contrast maths');
+
+  const hash = new URLSearchParams(location.hash.slice(1));
+  let livery = { ...(EXAMPLES[hash.get('team')] ?? REPO) };
+  let fromTeam = hash.has('team');
+  const theme = hash.get('theme') === 'dark' ? 'dark' : 'light';
+  if (theme === 'dark') document.documentElement.dataset.theme = 'dark';
+
+  function fill() {
+    $('f-name').value = livery.name; $('f-mark').value = livery.mark;
+    for (const k of ['paper', 'accent', 'accentDark']) { $('f-' + k).value = livery[k]; $('c-' + k).value = livery[k]; }
+  }
+  function apply() {
+    const prev = $('logo-prev'); prev.replaceChildren();
+    if (livery.logo) { const i = document.createElement('img'); i.src = livery.logo; i.alt = ''; prev.append(i); } else prev.textContent = livery.mark;
+    prev.style.background = livery.accent;
+    $('logo-remove').hidden = !livery.logo;
+    $('src-name').textContent = fromTeam ? 'this team (saved here)' : 'the repo joegaudet/lumberyard';
+    $('src-path').textContent = fromTeam ? 'Lumberyard › team settings' : '.skillsaw/config.json › livery';
+    const rows = [['Accent on white', ratio(livery.accent, '#ffffff')], ['Dark accent on the dark page', ratio(livery.accentDark, '#1f1f23')]];
+    let ok = true;
+    $('checks').replaceChildren(...rows.map(([label, r]) => {
+      const pass = r >= 4.5; ok = ok && pass;
+      const row = document.createElement('div'); row.className = 'check';
+      const l = document.createElement('span'); l.textContent = label;
+      const v = document.createElement('b'); v.className = pass ? 'pass' : 'fail'; v.textContent = `${r.toFixed(1)}:1 ${pass ? 'pass' : 'too low: use a darker accent'}`;
+      row.append(l, v); return row;
+    }));
+    $('f-accent').setAttribute('aria-invalid', String(ratio(livery.accent, '#ffffff') < 4.5));
+    $('f-accentDark').setAttribute('aria-invalid', String(ratio(livery.accentDark, '#1f1f23') < 4.5));
+    $('save').disabled = !ok || !livery.name.trim();
+    $('ws').contentWindow?.postMessage({ type: 'livery', livery, theme }, '*');
+  }
+  const changed = () => { $('saved').textContent = ''; apply(); };
+
+  $('f-name').oninput = (e) => { livery.name = e.target.value; changed(); };
+  $('f-mark').oninput = (e) => { livery.mark = e.target.value; changed(); };
+  for (const k of ['paper', 'accent', 'accentDark']) {
+    $('c-' + k).oninput = (e) => { livery[k] = e.target.value; $('f-' + k).value = e.target.value; changed(); };
+    $('f-' + k).oninput = (e) => { const v = e.target.value.trim(); if (hex(v)) { livery[k] = v.toLowerCase(); $('c-' + k).value = livery[k]; changed(); } };
+  }
+  $('f-logo').onchange = (e) => {
+    const file = e.target.files?.[0]; $('logo-err').textContent = '';
+    if (!file) return;
+    if (!['image/png', 'image/svg+xml'].includes(file.type)) { $('logo-err').textContent = 'Use a PNG or an SVG file.'; return; }
+    if (file.size > 256 * 1024) { $('logo-err').textContent = `The file is ${Math.round(file.size / 1024)} KB. Use a file of 256 KB or less.`; return; }
+    const r = new FileReader(); r.onload = () => { livery.logo = r.result; changed(); }; r.readAsDataURL(file);
+  };
+  $('logo-remove').onclick = () => { livery.logo = ''; $('f-logo').value = ''; changed(); };
+  $('reset').onclick = () => { livery = { ...REPO }; fromTeam = false; fill(); changed(); };
+  $('form').onsubmit = (e) => { e.preventDefault(); fromTeam = true; apply(); $('saved').textContent = 'Saved. Members see it on their next page load.'; };
+
+  addEventListener('message', (e) => { if (e.source === $('ws').contentWindow && e.data?.type === 'livery-ready') apply(); });
+  $('ws').addEventListener('load', apply);
+  const stage = $('stage'), frame = $('ws');
+  new ResizeObserver(() => { frame.style.transform = `scale(${stage.clientWidth / 1440})`; }).observe(stage);
+  fill(); apply();
+})();
+</script>
+<!-- /skillsaw:content -->
+</body>
+</html>
