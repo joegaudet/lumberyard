@@ -213,6 +213,7 @@ export class LiveryStore implements LiveryReader {
 
 const COLOUR = /^#[0-9a-f]{6}$/i
 const MARK = /^[A-Za-z0-9]{1,3}$/
+const CONTROL = /[\u0000-\u001f\u007f]/
 /** The least contrast of an accent (WCAG 2.2 AA, normal text). */
 export const MIN_CONTRAST = 4.5
 /** The dark surface of the app, under the dark accent. */
@@ -244,7 +245,8 @@ export function checkLivery(attributes: unknown): LiveryInput | JsonApiError[] {
   const errors: JsonApiError[] = []
   const name = typeof attributes['name'] === 'string' ? attributes['name'].trim() : ''
   const length = [...name].length
-  if (length < 1 || length > NAME_MAX)
+  // Postgres text cannot keep a NUL, and no name needs a control character.
+  if (length < 1 || length > NAME_MAX || CONTROL.test(name))
     errors.push(bad('name', `The name has 1 to ${NAME_MAX} characters.`))
   const mark = typeof attributes['mark'] === 'string' ? attributes['mark'] : ''
   if (!MARK.test(mark)) errors.push(bad('mark', 'The mark has 1 to 3 letters or digits.'))

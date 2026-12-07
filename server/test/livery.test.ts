@@ -318,6 +318,9 @@ describe('PUT and DELETE /livery (FR-10, FR-12, FR-13)', () => {
     assert.deepEqual(await pointers({ ...ACME_LIVERY, name: 'x'.repeat(41) }), [
       '/data/attributes/name',
     ])
+    assert.deepEqual(await pointers({ ...ACME_LIVERY, name: 'Acme\u0000Labs' }), [
+      '/data/attributes/name',
+    ])
     assert.deepEqual(await pointers({ ...ACME_LIVERY, mark: 'ABCD' }), ['/data/attributes/mark'])
     assert.deepEqual(await pointers({ ...ACME_LIVERY, paper: 'white', accentDark: 7 }), [
       '/data/attributes/accentDark',

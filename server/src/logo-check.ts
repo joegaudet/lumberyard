@@ -67,8 +67,6 @@ class NotSvg extends Error {}
 
 /** The problem of a CSS text (a `style` element or attribute), or null. */
 function cssProblem(css: string): string | null {
-  // A CSS escape can hide a word, for example `u\72l(` for `url(`.
-  if (css.includes('\\')) return 'a backslash in its CSS'
   if (/@import/i.test(css)) return 'an @import in its CSS'
   return valueProblem(css)
 }
@@ -76,10 +74,15 @@ function cssProblem(css: string): string | null {
 /** The problem of a value of an attribute or of CSS, or null. */
 function valueProblem(value: string): string | null {
   // A browser drops the control characters and the spaces in a scheme, so the check does too.
+  // A browser reads `fill`, `filter` and the other presentation attributes as CSS, and a CSS
+  // escape can hide a word there too, for example `u\\72l(` for `url(`.
+  if (value.includes('\\')) return 'a backslash'
   const squeezed = value.replace(/[\s\u0000-\u001f]/g, '').toLowerCase()
   if (squeezed.includes('javascript:')) return 'a javascript: URL'
   if (/url\s*\(/i.test(value.replace(LOCAL_URL, ''))) return 'a url() to an outside file'
   if (squeezed.includes('expression(')) return 'a CSS expression()'
+  // image-set() takes a plain string as a URL.
+  if (squeezed.includes('image-set(')) return 'an image-set() to an outside file'
   return null
 }
 

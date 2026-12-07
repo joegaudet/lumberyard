@@ -94,6 +94,17 @@ const ATTACKS: [string, string, string][] = [
     '<style><![CDATA[ rect { fill: url(//evil.test/a) } ]]></style>',
     'url',
   ],
+  ['a CSS escape in fill', '<rect fill="u\\72l(//evil.test/a)"/>', 'backslash'],
+  [
+    'an image-set in a style element',
+    '<style>rect { fill: image-set("//evil.test/a" 1x) }</style>',
+    'image-set',
+  ],
+  [
+    'an image-set in a style attribute',
+    '<rect style="fill: image-set(\'//evil.test/a\' 1x)"/>',
+    'image-set',
+  ],
   ['an attribute out of the allowlist', '<rect formaction="x"/>', 'the attribute formaction'],
   ['an attribute in another namespace', '<rect xmlns:e="urn:evil" e:href="#a"/>', 'xmlns:e'],
   ['an element out of the allowlist', '<iframe src="https://evil.test"/>', 'an iframe element'],

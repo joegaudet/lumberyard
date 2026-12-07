@@ -81,7 +81,8 @@ function liveryOf(value: unknown): RepoLivery | null {
   if (!isRecord(value)) return null
   const livery: RepoLivery = {}
   const name = value['name']
-  if (typeof name === 'string' && name.trim())
+  // jsonb cannot keep a NUL, and no name needs a control character.
+  if (typeof name === 'string' && name.trim() && !/[\u0000-\u001f\u007f]/.test(name))
     livery.name = [...name.trim()].slice(0, NAME_MAX).join('')
   for (const key of ['accent', 'accentDark'] as const) {
     const colour = value[key]
