@@ -234,6 +234,8 @@ const MARK = /^[A-Za-z0-9]{1,3}$/
 export const MIN_CONTRAST = 4.5
 /** The dark surface of the app, under the dark accent. */
 export const DARK_SURFACE = '#1f1f23'
+/** The lightest text on the paper (`--ly-muted`). The text and the ink are darker. */
+export const MUTED_TEXT = '#5b5b5b'
 
 /** The relative luminance of a `#rrggbb` colour (WCAG 2.2). */
 function luminance(hex: string): number {
@@ -293,6 +295,16 @@ export function checkLivery(attributes: unknown): LiveryInput | JsonApiError[] {
         bad(
           'accentDark',
           `The dark accent has ${shown(ratio)} on ${DARK_SURFACE}. Use ${MIN_CONTRAST}:1 or more.`,
+        ),
+      )
+  }
+  if (paper !== undefined) {
+    const ratio = contrast(MUTED_TEXT, paper)
+    if (ratio < MIN_CONTRAST)
+      errors.push(
+        bad(
+          'paper',
+          `The paper has ${shown(ratio)} with the muted text ${MUTED_TEXT}. Use ${MIN_CONTRAST}:1 or more.`,
         ),
       )
   }
