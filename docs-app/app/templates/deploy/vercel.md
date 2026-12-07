@@ -57,6 +57,11 @@ Vercel calls `GET /api/cron/<job>` with `Authorization: Bearer <CRON_SECRET>`.
   headers to `/dovetail/ws`.
 - **Use HTTPS.** With an `https:` value in `KB_PUBLIC_URL`, the cookies get the `Secure` flag.
 
+## Your own Vercel project
+
+A team can deploy Lumberyard to its own Vercel project with these steps, and link its own Neon
+database. The bill of the team then pays for it. For a host with Docker, see [Docker](docker.md).
+
 ## One Node process
 
 Build the app with `pnpm build:app`. Then start the server with `pnpm --filter lumberyard-server

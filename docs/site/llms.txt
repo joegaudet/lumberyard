@@ -26,5 +26,9 @@ Source: https://github.com/joegaudet/lumberyard
    `/api/` are the routes of the configured tenant.
 5. The server never writes over a change in git. A publish stops with `failed` when the file in
    git changed after the last publish.
-6. The deploy is one Vercel Function and Neon Postgres (ADR-0007). `KB_BUS=1` joins the
+6. The hosted deploy is one Vercel Function and Neon Postgres (ADR-0007). `KB_BUS=1` joins the
    instances through Postgres LISTEN and NOTIFY.
+7. A tenant has one of four storage modes (ADR-0008): Postgres is hosted or the team's own, and
+   Postgres or Claude keeps the pages and the notes. No mode uses an AI API key.
+8. A team can run Lumberyard from the Docker image `ghcr.io/joegaudet/lumberyard` (port 8787,
+   `DATABASE_URL` is necessary), or link its own Postgres to a hosted tenant.

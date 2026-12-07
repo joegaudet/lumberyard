@@ -1,6 +1,7 @@
 {
   "order": [
     "tenants",
+    "storage-modes",
     "pages-and-anchors",
     "comments",
     "notes",
