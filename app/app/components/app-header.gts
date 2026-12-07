@@ -15,6 +15,10 @@ import UserMenu from './user-menu.gts'
 import SignIn from './sign-in.gts'
 import TeamMenu from './team-menu.gts'
 import { currentOrg } from 'kb/lib/org'
+import config from 'kb/config/environment'
+
+// Under the root URL of the build: the demo of the site is at /lumberyard/demo/.
+const LOGO = `${config.rootURL}logo.svg`
 
 export default class AppHeader extends Component {
   @service declare session: SessionService
@@ -29,7 +33,7 @@ export default class AppHeader extends Component {
   <template>
     <nav class='kb-nav' aria-label='Main' data-test-app-header>
       <LinkTo @route='org.index' @model={{this.org}} class='kb-brand' data-test-brand>
-        <img src='/logo.svg' alt='' width='28' height='28' />
+        <img src={{LOGO}} alt='' width='28' height='28' />
         <span>Lumberyard</span>
       </LinkTo>
       {{#if this.session.signedIn}}
