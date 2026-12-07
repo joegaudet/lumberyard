@@ -1,7 +1,8 @@
 // The sidebar of the workspace (the flag `kb.viewer-v2`). It has each part of the bar
 // (`AppHeader`): the brand, the team, the search, the links, the inbox, the user with the sync
 // state, the sign-in. It adds the page tree and the theme button. The collapse button
-// and Cmd+B (Ctrl+B) make it an icon rail; `LayoutService` keeps the state.
+// and Cmd+B (Ctrl+B) make it an icon rail; `LayoutService` keeps the state. With the flag
+// `kb.team-livery`, the brand is the logo or the mark of the team, and its name.
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
@@ -12,6 +13,7 @@ import type { IconNode } from '@ember-joinery/ember/components/icon'
 import { ConnectionBadge, DeadLetters, SyncStatus } from '@dovetail-ts/ember'
 import type { DovetailService } from '@dovetail-ts/ember'
 import type LayoutService from 'kb/services/layout'
+import type LiveryService from 'kb/services/livery'
 import { SHORTCUT } from 'kb/services/layout'
 import type SessionService from 'kb/services/session'
 import { COMMENTS, MOON, NOTES, PAGES, PANEL_LEFT, SUN } from 'kb/lib/icons'
@@ -31,6 +33,7 @@ const LOGO = `${config.rootURL}logo.svg`
 export default class WorkspaceSidebar extends Component {
   @service declare dovetail: DovetailService
   @service declare layout: LayoutService
+  @service declare livery: LiveryService
   @service declare router: RouterService
   @service declare session: SessionService
 
@@ -83,8 +86,27 @@ export default class WorkspaceSidebar extends Component {
     >
       <div class='kb-side-top'>
         <LinkTo @route='org.index' @model={{this.org}} class='kb-side-brand' data-test-brand>
-          <img src={{LOGO}} alt='' width='24' height='24' />
-          <span class='kb-side-label'>Lumberyard</span>
+          {{! The team livery: the name and the mark are text only (the security review). }}
+          {{#if this.livery.team}}
+            {{#if this.livery.logo}}
+              <img
+                src={{this.livery.logo}}
+                alt={{this.livery.team.name}}
+                width='24'
+                height='24'
+                class='kb-side-logo'
+                data-test-brand-logo
+              />
+            {{else}}
+              <span class='kb-side-mark' aria-hidden='true' data-test-brand-mark>
+                {{this.livery.team.mark}}
+              </span>
+            {{/if}}
+            <span class='kb-side-label' data-test-brand-name>{{this.livery.team.name}}</span>
+          {{else}}
+            <img src={{LOGO}} alt='' width='24' height='24' />
+            <span class='kb-side-label' data-test-brand-name>Lumberyard</span>
+          {{/if}}
         </LinkTo>
         <Button
           @variant='ghost'

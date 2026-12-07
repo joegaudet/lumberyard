@@ -27,11 +27,25 @@ import { CONTEXT, MAX_EXACT, isLost, pageText } from 'kb/lib/anchor'
 import type { Anchor } from 'kb/lib/anchor'
 import type { KbIndex } from 'kb/lib/kb-index'
 import { DEFAULT_ORG, setOrg } from 'kb/lib/org'
+import { DEFAULT_LIVERY } from 'kb/lib/livery'
 import { docRoom, innerRoom, kbRoom, pageRoom } from 'kb/lib/records'
 import type { KbUser, Role, Team } from 'kb/services/session'
 import { ANA, PAGE_TEXT, PEOPLE, USERS, fixtureIndex, pageHtml } from './fixtures.ts'
 
-export type FlagKey = 'kb.comments' | 'kb.editing' | 'kb.viewer-v2'
+export type FlagKey = 'kb.comments' | 'kb.editing' | 'kb.viewer-v2' | 'kb.team-livery'
+
+/** The team livery of the configured team (a row of `tenant_livery`). */
+export interface FakeLivery {
+  name: string
+  mark: string
+  accent: string
+  accentDark: string
+  paper: string
+  /** The bytes of the logo, or none. */
+  logo?: Uint8Array | null
+  /** The type of the logo. Default `image/png`. */
+  logoType?: string
+}
 
 /** A team of the GitHub App (an installed tenant). It has no pages and no records. */
 export interface FakeTeam {
@@ -68,6 +82,8 @@ export interface FakeBackendOptions {
   latency?: number
   /** A name for the IndexedDB databases of the clients. Default: a new one. */
   name?: string
+  /** The team livery of the configured team. Default: none (the default livery). */
+  livery?: FakeLivery | null
   /** The pull request URL of a publish. Default: a GitHub URL. */
   prUrl?: string
   /** When set, a publish ends as `open` after this time in ms. Default: `finishPublish` ends it. */
@@ -134,6 +150,12 @@ function relId(resource: Resource | undefined, name: string): string | null {
 
 const userRef = (id: string) => ({ data: { type: 'user', id } })
 
+/** The mark of a team with no livery: the first letters of the words of its slug (as the server). */
+const markOf = (slug: string): string => {
+  const [first = 'LY', second] = slug.split(/[^A-Za-z0-9]+/).filter(Boolean)
+  return (second ? `${first[0]}${second[0]}` : first.slice(0, 2)).toUpperCase()
+}
+
 /** The text of each section, as a page in the fixture has it. */
 export type PageText = Record<string, string[]>
 
@@ -167,6 +189,11 @@ export class FakeBackend {
   publishBlocked: string | null = null
   readonly prUrl: string
   readonly publishAfter: number | null
+  /** The team livery of the configured team, or null. A test can change it. */
+  livery: FakeLivery | null
+  /** The hash of each logo, and the blob URL of each hash: an `img` loads a blob URL. */
+  #logoHashes = new WeakMap<Uint8Array, string>()
+  #logoUrls = new Map<string, string>()
   #texts = new Map<string, PageText>()
   /** `anchorLost` of each thread: the server keeps it, and does not send it. */
   #lost = new Map<string, boolean>()
@@ -183,6 +210,7 @@ export class FakeBackend {
       'kb.comments': true,
       'kb.editing': true,
       'kb.viewer-v2': false,
+      'kb.team-livery': false,
       ...options.flags,
     }
     this.org = options.org ?? DEFAULT_ORG
@@ -199,6 +227,7 @@ export class FakeBackend {
     this.latency = options.latency ?? 0
     this.prUrl = options.prUrl ?? 'https://github.com/joegaudet/example/pull/7'
     this.publishAfter = options.publishAfter ?? null
+    this.livery = options.livery ?? null
     this.name = options.name ?? `kb-fake-${Date.now()}-${++runs}`
     for (const [id, text] of Object.entries(PAGE_TEXT)) this.#texts.set(id, text)
     this.live = inPageServer<KbUser>({
@@ -441,6 +470,7 @@ export class FakeBackend {
     if (method === 'GET' && rest === '/flags') {
       return json({ ...this.flags })
     }
+    if (method === 'GET' && rest === '/livery') return json({ data: this.liveryResource(org) })
     // The comments and the notes: for the people of the team.
     const read = (): Response | null =>
       !me ? error(401, 'Sign in.') : role === null ? error(403, 'Only the team reads them.') : null
@@ -469,6 +499,45 @@ export class FakeBackend {
       return this.#publish(decodeURIComponent(publish[1]), me)
     }
     return error(404, `The fake server has no route ${method} ${url.pathname}.`)
+  }
+
+  // ---------- the livery ----------
+
+  /** The effective livery of a team (`GET /api/orgs/<org>/livery`): the team livery, or the default. */
+  liveryResource(org: string): Resource {
+    const team = org === this.org ? this.livery : null
+    const logoUrl = team?.logo
+      ? `/api/orgs/${encodeURIComponent(org)}/livery/logo/${this.#logoHash(team.logo, team.logoType)}`
+      : null
+    const attributes = team
+      ? {
+          name: team.name,
+          mark: team.mark,
+          accent: team.accent,
+          accentDark: team.accentDark,
+          paper: team.paper,
+          logoUrl,
+          source: 'team',
+          sourceRepo: null,
+        }
+      : { ...DEFAULT_LIVERY, mark: markOf(org), logoUrl, source: 'default', sourceRepo: null }
+    return { type: 'livery', id: org, attributes }
+  }
+
+  /** A blob URL for the server URL of a logo, so that an `img` shows it. Else the URL itself. */
+  logoUrl(url: string): string {
+    return this.#logoUrls.get(url.slice(url.lastIndexOf('/') + 1)) ?? url
+  }
+
+  /** A hash for the bytes of a logo (the server uses SHA-256), with a blob URL for it. */
+  #logoHash(bytes: Uint8Array, type = 'image/png'): string {
+    let hash = this.#logoHashes.get(bytes)
+    if (!hash) {
+      hash = (this.#logoUrls.size + 1).toString(16).padStart(64, '0')
+      this.#logoHashes.set(bytes, hash)
+      this.#logoUrls.set(hash, URL.createObjectURL(new Blob([bytes.slice()], { type })))
+    }
+    return hash
   }
 
   // ---------- records ----------
@@ -953,8 +1022,9 @@ export class FakeBackend {
   /** Closes the server, frees the page URLs and deletes the databases of the clients. */
   async destroy(): Promise<void> {
     this.live.server.close()
-    for (const url of this.#urls.values()) URL.revokeObjectURL(url)
+    for (const url of [...this.#urls.values(), ...this.#logoUrls.values()]) URL.revokeObjectURL(url)
     this.#urls.clear()
+    this.#logoUrls.clear()
     await Promise.all(
       [...this.#databases].map(
         name =>

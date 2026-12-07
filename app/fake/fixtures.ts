@@ -12,6 +12,23 @@ export const USERS = [ANA, BEN, CAL]
 /** The owner names of the pages, to logins (`people.json`). */
 export const PEOPLE: Record<string, string> = { 'Ben Okafor': 'ben', 'Ana Lima': 'ana' }
 
+/** The team livery of Acme Labs in the PRD of the livery (FR-16, FR-17). */
+export const ACME_LIVERY = {
+  name: 'Acme Labs',
+  mark: 'AL',
+  accent: '#2f5bd3',
+  accentDark: '#8fb0ff',
+  paper: '#f2f4f8',
+}
+
+/** A PNG of one pixel: a logo for the fake server. */
+export const PNG_LOGO = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  ),
+  c => c.charCodeAt(0),
+)
+
 export const CODEGEN = 'millwork/prd/2026-11-20-codegen'
 export const ONE_CONTRACT = 'millwork/adr/0001-one-contract'
 export const OFFLINE = 'dovetail/prd/2026-10-01-offline-sync'

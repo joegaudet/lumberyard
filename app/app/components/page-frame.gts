@@ -12,6 +12,7 @@ import { pageIdAt } from 'kb/lib/kb-index'
 import type { IndexPage } from 'kb/lib/kb-index'
 import type ApiService from 'kb/services/api'
 import type KbService from 'kb/services/kb'
+import type LiveryService from 'kb/services/livery'
 
 /** A message of the page to the app. */
 interface PageMessage {
@@ -55,6 +56,7 @@ export interface PageFrameSignature {
 export default class PageFrame extends Component<PageFrameSignature> {
   @service declare api: ApiService
   @service declare kb: KbService
+  @service declare livery: LiveryService
   @service declare router: RouterService
 
   /** True when the page said `ready`. */
@@ -79,6 +81,8 @@ export default class PageFrame extends Component<PageFrameSignature> {
     }
     const onLoad = () => {
       this.loaded = true
+      // The team livery goes into the page in the frame only: the page file does not change.
+      this.livery.applyTo(iframe.contentDocument)
       this.args.onDocument?.(iframe.contentDocument)
     }
     window.addEventListener('message', onMessage)

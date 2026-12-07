@@ -83,7 +83,7 @@ the user (a comment on a thread of theirs, a reply, a resolve).
 
 ### Flags
 
-The server gives three flags (`GET /api/flags`, with Benchdog):
+The server gives four flags (`GET /api/flags`, with Benchdog):
 
 - `kb.comments`: with it off, the pages have no comments, the top bar has no Comments link, and
   `/comments` says that the comments are off.
@@ -103,6 +103,14 @@ The server gives three flags (`GET /api/flags`, with Benchdog):
   panes in `localStorage` (`kb.sidebar`, `kb.inspector`, `kb.tab`, `kb.theme`). ⌘B (Ctrl+B)
   opens and closes the sidebar, and ⌘. (Ctrl+.) the inspector. The server sends the flag when
   `KB_FLAGS` has it; with no value, it is off.
+- `kb.team-livery`: the livery of the team (it needs `kb.viewer-v2`; off by default). The app reads
+  `GET /api/orgs/<org>/livery` with the team, and again on each page that it opens, so a member
+  gets a change on the next page. The livery service (`app/services/livery.ts`) puts the accent,
+  the paper and the dark accent on the livery tokens, and the highlights take the accent. The
+  sidebar shows the logo of the team (an `img` with the team name as its alt text) or its mark,
+  and the team name. Each page in the frame gets `--accent` and `--paper` in a style sheet of its
+  document (`adoptedStyleSheets`); the page file does not change. The CSS comes only from the
+  colours that are `#rrggbb`.
 
 ## How it is made
 

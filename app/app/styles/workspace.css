@@ -189,6 +189,26 @@
   display: none;
 }
 
+.kb-side-logo {
+  flex: none;
+  object-fit: contain;
+  border-radius: var(--ly-radius-sm);
+}
+
+/* The mark of a team livery. The accent passes 4.5:1 on the surface in each theme (FR-13). */
+.kb-side-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--ly-radius-sm);
+  background: var(--ly-accent);
+  color: var(--ly-surface);
+  font-size: var(--ly-text-xs);
+  font-weight: 700;
+}
+
 .kb-side[data-state='closed'] .kb-side-top {
   flex-direction: column;
   padding-inline: var(--ly-space-2);

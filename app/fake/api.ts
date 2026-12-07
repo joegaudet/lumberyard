@@ -17,6 +17,10 @@ export function fakeApi(backend: FakeBackend): typeof ApiService {
       return backend.frameUrl(pageId)
     }
 
+    logoUrl(url: string): string {
+      return backend.logoUrl(url)
+    }
+
     transport(): ClientTransport {
       return backend.connect()
     }

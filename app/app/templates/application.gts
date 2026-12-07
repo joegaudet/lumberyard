@@ -13,10 +13,12 @@ import WorkspaceSidebar from 'kb/components/workspace-sidebar'
 import DemoNotice from 'kb/components/demo-notice'
 import type FlagsService from 'kb/services/flags'
 import type LayoutService from 'kb/services/layout'
+import type LiveryService from 'kb/services/livery'
 
 export default class ApplicationTemplate extends Component {
   @service declare flags: FlagsService
   @service declare layout: LayoutService
+  @service declare livery: LiveryService
   @service declare router: RouterService
 
   /** The data attributes of the shell in the workspace: narrow, and the open drawer. */
@@ -88,6 +90,10 @@ export default class ApplicationTemplate extends Component {
     <DemoNotice />
     {{#if this.flags.viewerV2}}
       <span hidden {{this.workspace}}></span>
+    {{/if}}
+    {{#if this.livery.css}}
+      {{! The team livery: CSS from the checked colours only (lib/livery.ts). }}
+      <style data-kb-livery>{{this.livery.css}}</style>
     {{/if}}
     <AppShell
       @name='kb'
