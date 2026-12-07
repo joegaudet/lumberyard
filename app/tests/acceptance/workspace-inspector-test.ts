@@ -2,12 +2,13 @@
 // Details in the AppShell Aside region, and the links between the threads and their passages.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { find, visit } from '@ember/test-helpers'
+import { currentURL, find, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
 import { clickInPage, selectInPage } from '../helpers/frame.ts'
 import { InspectorHarness, PageToolbarHarness, PageViewHarness } from '../harnesses/page.ts'
-import { BEN, CODEGEN } from '../../fake/fixtures.ts'
+import { WorkspaceSidebarHarness } from '../harnesses/app.ts'
+import { BEN, CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 
 const V2 = { 'kb.viewer-v2': true }
@@ -106,6 +107,32 @@ module('Acceptance | workspace inspector', function (hooks) {
       )
     })
 
+    test('a related page of the Details tab opens, with its own inspector', async function (assert) {
+      const { inspector } = await openPage()
+      await inspector.select('details')
+      await inspector.openRelated('One contract for the client and the server')
+      await new PageViewHarness(ember()).title.should.equal(
+        'One contract for the client and the server',
+      )
+      assert.strictEqual(currentURL(), `/ember-workbench/p/${ONE_CONTRACT}`)
+      await inspector.select('outline')
+      await inspector.outline.should.deep.equal(['Context', 'Decision'])
+    })
+
+    test('a link of the sidebar leaves the page, and the inspector goes away', async function (assert) {
+      await openPage()
+      await new WorkspaceSidebarHarness(ember()).go('Comments')
+      assert.strictEqual(currentURL(), '/ember-workbench/comments')
+      assert.strictEqual(find('[data-test-inspector]'), null)
+      assert.strictEqual(find('.kb-aside'), null)
+    })
+
+    test('a page id that the index does not have shows no empty side panel', async function (assert) {
+      await visit('/ember-workbench/p/millwork/prd/gone')
+      const aside = find('.kb-aside')
+      assert.true(aside === null || getComputedStyle(aside).display === 'none')
+    })
+
     test('a comment that is not sent stays when the reader changes the tab', async function () {
       const { view, inspector } = await openPage()
       await selectInPage('the same contract', { section: 'summary' })
@@ -124,6 +151,15 @@ module('Acceptance | workspace inspector', function (hooks) {
       const { inspector } = await openPage()
       await inspector.tabs.should.deep.equal(['Outline', 'Details'])
       await inspector.selected.should.equal('outline')
+    })
+
+    test('the toolbar button still closes and opens the inspector (FR-9)', async function () {
+      const { inspector } = await openPage()
+      const toolbar = new PageToolbarHarness(ember())
+      await toolbar.toggleInspector()
+      await inspector.isOpen.should.equal(false)
+      await toolbar.toggleInspector()
+      await inspector.isOpen.should.equal(true)
     })
   })
 })

@@ -80,20 +80,18 @@ export default class PageView extends Component<PageViewSignature> {
                   data-test-page-published
                 >Open the published page</a>
               {{/if}}
-              {{#if this.flags.comments}}
-                <Button
-                  @variant='ghost'
-                  @size='icon'
-                  aria-controls='kb-inspector'
-                  aria-expanded={{if this.layout.inspectorShown 'true' 'false'}}
-                  aria-label={{this.inspectorLabel}}
-                  title={{this.inspectorLabel}}
-                  data-test-inspector-toggle
-                  {{on 'click' this.layout.toggleInspector}}
-                >
-                  <Icon @icon={{PANEL_RIGHT}} @size={{16}} />
-                </Button>
-              {{/if}}
+              <Button
+                @variant='ghost'
+                @size='icon'
+                aria-controls='kb-inspector'
+                aria-expanded={{if this.layout.inspectorShown 'true' 'false'}}
+                aria-label={{this.inspectorLabel}}
+                title={{this.inspectorLabel}}
+                data-test-inspector-toggle
+                {{on 'click' this.layout.toggleInspector}}
+              >
+                <Icon @icon={{PANEL_RIGHT}} @size={{16}} />
+              </Button>
             </div>
           </header>
         {{else}}

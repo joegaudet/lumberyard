@@ -448,7 +448,8 @@
   background: var(--ly-paper);
 }
 
-[data-kb-workspace] .kb-aside[data-state='closed'] {
+[data-kb-workspace] .kb-aside[data-state='closed'],
+[data-kb-workspace] .kb-aside:not(:has(.kb-inspector)) {
   display: none;
 }
 
