@@ -124,12 +124,13 @@ export default class Palette extends Component {
       @variant='ghost'
       @size='sm'
       class='kb-palette-button'
-      aria-label='Search and commands'
       data-test-palette-open
       {{on 'click' this.open}}
     >
       <span class='wide-only'>Search</span>
       <Kbd>⌘K</Kbd>
+      {{! The name starts with the visible text, for speech input (WCAG 2.5.3). }}
+      <span class='kb-visually-hidden'>, pages and commands</span>
     </Button>
     <CommandPalette
       @palette={{this.palette}}

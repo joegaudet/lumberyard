@@ -15,6 +15,9 @@ import '@ember-lattice/theme/lattice.css'
 import './styles/app.css'
 import './styles/comments.css'
 import './styles/notes.css'
+// The workspace of the flag `kb.viewer-v2`: the livery tokens, then the styles on them.
+import './styles/livery.css'
+import './styles/workspace.css'
 
 export default class App extends Application {
   modulePrefix = config.modulePrefix

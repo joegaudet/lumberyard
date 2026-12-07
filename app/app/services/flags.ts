@@ -12,6 +12,8 @@ import type ApiService from './api.ts'
 export const flags = defineFlags({
   'kb.comments': { type: 'boolean' },
   'kb.editing': { type: 'boolean' },
+  // The workspace of the re-skin: the sidebar, the toolbar, the inspector and the livery.
+  'kb.viewer-v2': { type: 'boolean' },
 })
 
 declare module '@benchdog-ts/ember' {
@@ -49,6 +51,10 @@ export default class FlagsService extends Service {
 
   get editing(): boolean {
     return this.benchdog.enabled('kb.editing')
+  }
+
+  get viewerV2(): boolean {
+    return this.benchdog.enabled('kb.viewer-v2')
   }
 }
 

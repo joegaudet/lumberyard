@@ -31,7 +31,7 @@ import { docRoom, innerRoom, kbRoom, pageRoom } from 'kb/lib/records'
 import type { KbUser, Role, Team } from 'kb/services/session'
 import { ANA, PAGE_TEXT, PEOPLE, USERS, fixtureIndex, pageHtml } from './fixtures.ts'
 
-export type FlagKey = 'kb.comments' | 'kb.editing'
+export type FlagKey = 'kb.comments' | 'kb.editing' | 'kb.viewer-v2'
 
 /** A team of the GitHub App (an installed tenant). It has no pages and no records. */
 export interface FakeTeam {
@@ -50,7 +50,7 @@ export interface FakeBackendOptions {
   users?: KbUser[]
   /** The signed-in user of the app, or null. Default: Ana. */
   me?: KbUser | null
-  /** The flags of `GET /api/flags`. Default: both on. */
+  /** The flags of `GET /api/flags`. Default: the comments and the notes on, the workspace off. */
   flags?: Partial<Record<FlagKey, boolean>>
   /** The slug of the configured team (`KB_TENANT`). Default `ember-workbench`. */
   org?: string
@@ -179,7 +179,12 @@ export class FakeBackend {
     this.index = options.index ?? fixtureIndex()
     this.users = [...(options.users ?? USERS)]
     this.me = options.me === undefined ? ANA : options.me
-    this.flags = { 'kb.comments': true, 'kb.editing': true, ...options.flags }
+    this.flags = {
+      'kb.comments': true,
+      'kb.editing': true,
+      'kb.viewer-v2': false,
+      ...options.flags,
+    }
     this.org = options.org ?? DEFAULT_ORG
     this.editors = new Set(options.editors ?? this.users.map(user => user.login))
     this.members = new Set(options.members ?? [])
@@ -434,10 +439,7 @@ export class FakeBackend {
       return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
     }
     if (method === 'GET' && rest === '/flags') {
-      return json({
-        'kb.comments': this.flags['kb.comments'],
-        'kb.editing': this.flags['kb.editing'],
-      })
+      return json({ ...this.flags })
     }
     // The comments and the notes: for the people of the team.
     const read = (): Response | null =>

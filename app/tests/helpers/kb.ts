@@ -5,6 +5,7 @@ import type { FakeBackendOptions } from '../../fake/backend.ts'
 import { useFakeBackend } from '../../fake/api.ts'
 import { FakeClient } from '../../fake/client.ts'
 import type { KbUser } from 'kb/services/session'
+import { clearLayout } from './workspace.ts'
 
 export interface KbTest {
   /** The fake server of the test. */
@@ -20,6 +21,7 @@ export function setupKb(
   let backend: FakeBackend | undefined
   let clients: FakeClient[] = []
   hooks.beforeEach(function () {
+    clearLayout()
     backend = new FakeBackend(typeof options === 'function' ? options() : options)
     useFakeBackend(this.owner, backend)
   })
@@ -28,6 +30,7 @@ export function setupKb(
     clients = []
     await backend?.destroy()
     backend = undefined
+    clearLayout()
   })
   return {
     get backend() {
