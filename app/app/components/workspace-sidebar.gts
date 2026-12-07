@@ -45,8 +45,18 @@ export default class WorkspaceSidebar extends Component {
     return currentOrg()
   }
 
+  /** The full sidebar, not the icon rail. A drawer is always full. */
+  get expanded(): boolean {
+    return this.layout.narrow || this.layout.sidebarOpen
+  }
+
+  /** A link of the drawer closes it: the page that it opens is under the drawer. */
+  closeOnLink = (event: MouseEvent): void => {
+    if (event.target instanceof Element && event.target.closest('a')) this.layout.closeDrawer()
+  }
+
   get toggleLabel(): string {
-    return `${this.layout.sidebarOpen ? 'Close' : 'Open'} the sidebar (⌘B)`
+    return `${this.layout.sidebarShown ? 'Close' : 'Open'} the sidebar (⌘B)`
   }
 
   get themeIcon(): IconNode {
@@ -60,8 +70,9 @@ export default class WorkspaceSidebar extends Component {
   <template>
     <div
       class='kb-side'
-      data-state={{if this.layout.sidebarOpen 'open' 'closed'}}
+      data-state={{if this.expanded 'open' 'closed'}}
       data-test-workspace-sidebar
+      {{on 'click' this.closeOnLink}}
     >
       <div class='kb-side-top'>
         <LinkTo @route='org.index' @model={{this.org}} class='kb-side-brand' data-test-brand>
@@ -73,10 +84,11 @@ export default class WorkspaceSidebar extends Component {
           @size='icon'
           class='kb-side-toggle'
           aria-controls='kb-sidebar'
-          aria-expanded={{if this.layout.sidebarOpen 'true' 'false'}}
+          aria-expanded={{if this.layout.sidebarShown 'true' 'false'}}
           aria-label={{this.toggleLabel}}
           title={{this.toggleLabel}}
           data-test-sidebar-toggle
+          data-drawer-focus='sidebar'
           {{on 'click' this.layout.toggleSidebar}}
         >
           <Icon @icon={{PANEL_LEFT}} @size={{16}} />

@@ -556,3 +556,64 @@
   padding: 0;
   list-style: none;
 }
+
+/* ---------- less than 768px wide: the panes are drawers (NFR-3) ---------- */
+
+.kb-menu-bar {
+  display: none;
+}
+
+.kb-shell[data-narrow] .kb-menu-bar {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--ly-space-2);
+  border-bottom: 1px solid var(--ly-line);
+  background: var(--ly-paper);
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] .kb-reader {
+  height: calc(100dvh - 41px - var(--kb-demo-height, 0px));
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] > :is(.kb-sidebar, .kb-aside) {
+  position: fixed;
+  inset-block: 0;
+  z-index: 40;
+  max-width: 90%;
+  box-shadow: var(--ly-shadow-pop);
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] > .kb-sidebar {
+  inset-inline-start: 0;
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition:
+    transform var(--ly-duration) var(--ly-ease),
+    visibility var(--ly-duration);
+}
+
+[data-kb-workspace] .kb-shell[data-narrow][data-drawer='sidebar'] > .kb-sidebar {
+  visibility: visible;
+  transform: none;
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] .kb-side {
+  width: min(var(--ly-sidebar-width), 90vw);
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] > .kb-aside {
+  inset-inline-end: 0;
+}
+
+.kb-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: color-mix(in oklab, var(--ly-ink) 40%, transparent);
+}
+
+/* A narrow toolbar: the breadcrumb on its own line. */
+.kb-shell[data-narrow] .kb-toolbar-crumbs {
+  flex-basis: 100%;
+}

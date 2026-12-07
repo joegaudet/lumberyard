@@ -167,4 +167,41 @@ module('Unit | layout', function (hooks) {
       root.remove()
     }
   })
+
+  test('when narrow, the panes are drawers: one at a time, and not stored (FR-2, NFR-3)', function (assert) {
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    layout.narrow = true
+    assert.strictEqual(layout.drawer, null)
+    assert.false(layout.sidebarShown, 'a narrow app starts with no drawer')
+    layout.toggleSidebar()
+    assert.strictEqual(layout.drawer, 'sidebar')
+    assert.true(layout.sidebarShown)
+    layout.toggleInspector()
+    assert.strictEqual(layout.drawer, 'inspector', 'one drawer at a time')
+    assert.false(layout.sidebarShown)
+    layout.openComments()
+    assert.strictEqual(layout.drawer, 'inspector')
+    assert.strictEqual(localStorage.getItem(LAYOUT_KEYS.sidebar), null)
+    assert.strictEqual(localStorage.getItem(LAYOUT_KEYS.inspector), null)
+    assert.true(layout.sidebarOpen, 'the wide state stays as it was')
+  })
+
+  test('Esc closes the drawer', function (assert) {
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    const root = document.createElement('div')
+    document.body.append(root)
+    const stop = layout.start(root)
+    try {
+      layout.narrow = true
+      layout.toggleSidebar()
+      assert.true(key(root, { key: 'Escape' }).defaultPrevented)
+      assert.strictEqual(layout.drawer, null)
+      assert.false(key(root, { key: 'Escape' }).defaultPrevented, 'with no drawer, Esc is free')
+    } finally {
+      stop()
+      root.remove()
+    }
+  })
 })

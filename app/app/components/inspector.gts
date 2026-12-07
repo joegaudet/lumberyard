@@ -65,7 +65,9 @@ export default class Inspector extends Component<InspectorSignature> {
   <template>
     <div
       class='kb-inspector'
-      data-state={{if this.layout.inspectorOpen 'open' 'closed'}}
+      data-state={{if this.layout.inspectorShown 'open' 'closed'}}
+      data-drawer-focus='inspector'
+      tabindex='-1'
       data-test-inspector
     >
       <Tabs @value={{this.tab}} @onValueChange={{this.select}} as |t|>

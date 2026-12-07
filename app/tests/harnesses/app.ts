@@ -182,3 +182,32 @@ export class TeamListHarness extends ComponentHarness {
   }
 }
 host(TeamListHarness, testId('team-list'))
+
+/** The shell of the workspace (`templates/application.gts`): its drawers below 768px wide. */
+export class WorkspaceHarness extends ComponentHarness {
+  /** True when the shell is less than 768px wide: the panes are drawers. */
+  async isNarrow(): Promise<boolean> {
+    return (await this.self.attribute('data-narrow')) !== null
+  }
+
+  /** The open drawer: `sidebar`, `inspector`, or null. */
+  async drawer(): Promise<string | null> {
+    return this.self.attribute('data-drawer')
+  }
+
+  /** Opens the sidebar drawer with the menu button. */
+  async openMenu(): Promise<void> {
+    await this.elementBy(testId('menu')).click()
+  }
+
+  /** Pushes Esc on the menu button. */
+  async escape(): Promise<void> {
+    await this.elementBy(testId('menu')).press('Escape')
+  }
+
+  /** Clicks the backdrop of a drawer. */
+  async clickBackdrop(): Promise<void> {
+    await this.elementBy(testId('backdrop')).click()
+  }
+}
+host(WorkspaceHarness, testId('workspace'))

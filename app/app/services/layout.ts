@@ -4,6 +4,7 @@
 // Cmd+period (Ctrl+period). With the flag off, nothing calls `start`, so the app is as before.
 import Service from '@ember/service'
 import { tracked } from '@glimmer/tracking'
+import { waitForPromise } from '@ember/test-waiters'
 
 export const LAYOUT_KEYS = {
   sidebar: 'kb.sidebar',
@@ -15,6 +16,11 @@ export const LAYOUT_KEYS = {
 export const INSPECTOR_TABS = ['comments', 'outline', 'details'] as const
 export type InspectorTab = (typeof INSPECTOR_TABS)[number]
 export type Theme = 'light' | 'dark'
+/** A pane that shows as a drawer over the page, when the app is narrow. */
+export type Drawer = 'sidebar' | 'inspector'
+
+/** Less wide than this, the panes are drawers (NFR-3). */
+export const NARROW = 768
 
 const DARK = '(prefers-color-scheme: dark)'
 
@@ -52,8 +58,14 @@ export default class LayoutService extends Service {
 
   /** The element of the AppShell Aside region, where a page renders its inspector. */
   @tracked inspectorHost: HTMLElement | null = null
+  /** True when the app is less than 768px wide: the panes are drawers, and not stored. */
+  @tracked narrow = false
+  /** The open drawer of a narrow app. */
+  @tracked drawer: Drawer | null = null
 
   #root: HTMLElement | null = null
+  /** The element that had the focus before the drawer opened. */
+  #opener: HTMLElement | null = null
 
   /** The media query list of `query`. A test replaces it to give a system theme. */
   media(query: string): MediaQueryList {
@@ -64,12 +76,51 @@ export default class LayoutService extends Service {
     return this.choice ?? (this.systemDark ? 'dark' : 'light')
   }
 
+  /** True when the sidebar shows: open, or the open drawer of a narrow app. */
+  get sidebarShown(): boolean {
+    return this.narrow ? this.drawer === 'sidebar' : this.sidebarOpen
+  }
+
+  /** True when the inspector shows: open, or the open drawer of a narrow app. */
+  get inspectorShown(): boolean {
+    return this.narrow ? this.drawer === 'inspector' : this.inspectorOpen
+  }
+
+  setNarrow = (narrow: boolean): void => {
+    if (narrow === this.narrow) return
+    this.narrow = narrow
+    if (!narrow) this.drawer = null
+  }
+
+  closeDrawer = (): void => {
+    if (!this.drawer) return
+    this.drawer = null
+    this.#opener?.focus()
+    this.#opener = null
+  }
+
+  #toggleDrawer(drawer: Drawer): void {
+    if (this.drawer === drawer) return this.closeDrawer()
+    const active = this.#root?.ownerDocument.activeElement
+    if (!this.drawer) this.#opener = active instanceof HTMLElement ? active : null
+    this.drawer = drawer
+    // The focus goes into the drawer, after it renders.
+    const doc = this.#root?.ownerDocument
+    void waitForPromise(
+      Promise.resolve().then(() =>
+        doc?.querySelector<HTMLElement>(`[data-drawer-focus='${drawer}']`)?.focus(),
+      ),
+    )
+  }
+
   toggleSidebar = (): void => {
+    if (this.narrow) return this.#toggleDrawer('sidebar')
     this.sidebarOpen = !this.sidebarOpen
     write(LAYOUT_KEYS.sidebar, this.sidebarOpen ? 'open' : 'closed')
   }
 
   toggleInspector = (): void => {
+    if (this.narrow) return this.#toggleDrawer('inspector')
     this.inspectorOpen = !this.inspectorOpen
     write(LAYOUT_KEYS.inspector, this.inspectorOpen ? 'open' : 'closed')
   }
@@ -81,7 +132,7 @@ export default class LayoutService extends Service {
 
   /** Opens the inspector on the Comments tab: a click on a passage of a thread (FR-6). */
   openComments = (): void => {
-    if (!this.inspectorOpen) this.toggleInspector()
+    if (!this.inspectorShown) this.toggleInspector()
     this.selectTab('comments')
   }
 
@@ -92,6 +143,11 @@ export default class LayoutService extends Service {
   }
 
   onKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && this.drawer && !event.defaultPrevented) {
+      this.closeDrawer()
+      event.preventDefault()
+      return
+    }
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
     if (event.defaultPrevented || editable(event.target)) return
     if (event.key === 'b') this.toggleSidebar()

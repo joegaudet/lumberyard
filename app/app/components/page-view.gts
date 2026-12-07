@@ -36,7 +36,7 @@ export default class PageView extends Component<PageViewSignature> {
   @service declare layout: LayoutService
 
   get inspectorLabel(): string {
-    return `${this.layout.inspectorOpen ? 'Close' : 'Open'} the side panel (⌘.)`
+    return `${this.layout.inspectorShown ? 'Close' : 'Open'} the side panel (⌘.)`
   }
 
   get projectName(): string {
@@ -85,7 +85,7 @@ export default class PageView extends Component<PageViewSignature> {
                   @variant='ghost'
                   @size='icon'
                   aria-controls='kb-inspector'
-                  aria-expanded={{if this.layout.inspectorOpen 'true' 'false'}}
+                  aria-expanded={{if this.layout.inspectorShown 'true' 'false'}}
                   aria-label={{this.inspectorLabel}}
                   title={{this.inspectorLabel}}
                   data-test-inspector-toggle
