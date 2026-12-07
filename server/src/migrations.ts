@@ -267,4 +267,26 @@ alter table tenant_databases enable row level security;
 create policy tenant_isolation on tenant_databases using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
 revoke all on tenant_databases from lumberyard_app;
 `,
+  // 7: the livery of a team (PRD Re-skin and Team Livery, FR-10, FR-14, DEC-5). One row for each
+  // team, with the logo in the row. It is a setting of the tenant, so it stays in the shared
+  // database, with the row-level security of the other tenant tables.
+  `
+create table tenant_livery (
+  tenant_id text primary key default current_setting('app.tenant_id') references tenants (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 40 and btrim(name) <> ''),
+  mark text not null check (mark ~ '^[A-Za-z0-9]{1,3}$'),
+  accent text not null check (accent ~ '^#[0-9a-f]{6}$'),
+  accent_dark text not null check (accent_dark ~ '^#[0-9a-f]{6}$'),
+  paper text not null check (paper ~ '^#[0-9a-f]{6}$'),
+  logo bytea check (octet_length(logo) <= 262144),
+  logo_type text check (logo_type in ('image/png', 'image/svg+xml')),
+  logo_hash text check (logo_hash ~ '^[0-9a-f]{64}$'),
+  updated_by text not null default '',
+  updated_at timestamptz not null default now(),
+  check ((logo is null) = (logo_type is null) and (logo is null) = (logo_hash is null))
+);
+alter table tenant_livery enable row level security;
+create policy tenant_isolation on tenant_livery using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+grant select, insert, update, delete on tenant_livery to lumberyard_app;
+`,
 ]
