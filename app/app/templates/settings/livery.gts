@@ -3,11 +3,13 @@ import { service } from '@ember/service'
 import FeatureOff from 'kb/components/feature-off'
 import LiverySettings from 'kb/components/livery-settings'
 import type FlagsService from 'kb/services/flags'
+import type LiveryService from 'kb/services/livery'
 import type SessionService from 'kb/services/session'
 
 /** `/<org>/settings/livery`: the team livery (the `kb.team-livery` flag). Owners only (FR-12). */
 export default class SettingsLiveryTemplate extends Component {
   @service declare flags: FlagsService
+  @service declare livery: LiveryService
   @service declare session: SessionService
 
   <template>
@@ -19,7 +21,15 @@ export default class SettingsLiveryTemplate extends Component {
       </header>
       {{#if this.flags.teamLivery}}
         {{#if this.session.isOwner}}
-          <LiverySettings />
+          {{#if this.livery.livery}}
+            <LiverySettings @livery={{this.livery.livery}} />
+          {{else}}
+            <FeatureOff
+              @title='The livery did not load'
+              @text='Load the page again. The form shows when the livery of the team loads.'
+              data-test-feature='livery'
+            />
+          {{/if}}
         {{else}}
           <FeatureOff
             @title='Only owners'

@@ -11,10 +11,11 @@ import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
 import { waitForPromise } from '@ember/test-waiters'
+import { modifier } from 'ember-modifier'
 import { Button } from '@ember-joinery/ember'
 import { Form, pojoAdapter } from '@ember-formwright/ember'
 import type { ModelAdapter } from '@ember-formwright/ember'
-import { DEFAULT_LIVERY, appCss, checkDraft } from 'kb/lib/livery'
+import { LOGO_MAX, appCss, checkDraft } from 'kb/lib/livery'
 import type { Livery, LiveryDocument, LiveryDraft } from 'kb/lib/livery'
 import { orgApi } from 'kb/lib/org'
 import { ApiError } from 'kb/services/api'
@@ -26,14 +27,15 @@ const FIELDS = ['name', 'mark', 'accent', 'accentDark', 'paper'] as const
 type Field = (typeof FIELDS)[number]
 const isField = (value: unknown): value is Field => FIELDS.includes(value as Field)
 
-/** The livery when the app has none (no answer of the server). */
-const FALLBACK: Livery = {
-  ...DEFAULT_LIVERY,
-  mark: 'LY',
-  logoUrl: null,
-  source: 'default',
-  sourceRepo: null,
+/** The texts of the PRD for a refused logo, when the answer has no JSON detail (FR-14). */
+const LOGO_REFUSED: Record<number, string> = {
+  413: 'Use a file of 256 KB or less.',
+  415: 'Use a PNG or an SVG file.',
 }
+
+/** A promise of the next animation frame: the render of a change is in the DOM then. */
+const afterFrame = (): Promise<void> =>
+  new Promise(resolve => requestAnimationFrame(() => resolve()))
 
 /** The model of the form: the values that the owner writes, and the errors of the server. */
 class Draft implements LiveryDraft {
@@ -68,11 +70,18 @@ const adapter: ModelAdapter<Draft> = {
       : [],
 }
 
-export default class LiverySettings extends Component {
+export interface LiverySettingsSignature {
+  Args: {
+    /** The livery of the team when the screen opens. The screen needs one: no default values. */
+    livery: Livery
+  }
+}
+
+export default class LiverySettings extends Component<LiverySettingsSignature> {
   @service declare api: ApiService
   @service declare livery: LiveryService
 
-  @tracked draft = new Draft(this.saved)
+  @tracked draft = new Draft(this.args.livery)
   /** `Saved.` after a save. */
   @tracked status = ''
   /** An error of a save that is not on a field. */
@@ -82,7 +91,29 @@ export default class LiverySettings extends Component {
 
   /** The livery of the team now. */
   get saved(): Livery {
-    return this.livery.livery ?? FALLBACK
+    return this.livery.livery ?? this.args.livery
+  }
+
+  #root: HTMLElement | null = null
+
+  /** Keeps the root element, to move the focus in it. */
+  root = modifier((element: HTMLElement) => {
+    this.#root = element
+    return () => {
+      this.#root = null
+    }
+  })
+
+  /** Moves the focus to the first element of `selector`, after the render. */
+  #focus(selector: string): void {
+    void waitForPromise(
+      afterFrame().then(() => this.#root?.querySelector<HTMLElement>(selector)?.focus()),
+    )
+  }
+
+  /** A change of the form removes "Saved.". */
+  changed = (): void => {
+    this.status = ''
   }
 
   /** True while a check fails: Save is off. */
@@ -146,16 +177,23 @@ export default class LiverySettings extends Component {
     if (!errors.length)
       this.formError =
         error instanceof Error ? error.message : 'The livery did not save. Try again.'
+    if (Object.keys(server).length) this.#focus('[aria-invalid="true"]')
   }
 
   upload = (event: Event): void => {
     const input = event.target as HTMLInputElement
     const file = input.files?.[0]
+    // The same file can go again after a change.
+    input.value = ''
     if (file) void waitForPromise(this.#upload(file))
   }
 
   async #upload(file: File): Promise<void> {
     this.logoError = ''
+    if (file.size > LOGO_MAX) {
+      this.logoError = LOGO_REFUSED[413] ?? ''
+      return
+    }
     try {
       const answer = await this.api.json<LiveryDocument>(orgApi('/livery/logo'), {
         method: 'PUT',
@@ -164,8 +202,11 @@ export default class LiverySettings extends Component {
       })
       this.livery.use(answer.data.attributes)
     } catch (error) {
+      // An answer with no JSON (a proxy) has no detail: the PRD text of its status.
       this.logoError =
-        error instanceof ApiError ? error.message : 'The logo did not upload. Try again.'
+        error instanceof ApiError
+          ? ((error.body === null ? LOGO_REFUSED[error.status] : undefined) ?? error.message)
+          : 'The logo did not upload. Try again.'
     }
   }
 
@@ -180,15 +221,16 @@ export default class LiverySettings extends Component {
       const answer = await this.api.json<LiveryDocument>(orgApi('/livery'), { method: 'DELETE' })
       this.livery.use(answer.data.attributes)
       this.draft = new Draft(answer.data.attributes)
+      this.#focus('[data-test-livery-source]')
     } catch (error) {
       this.formError = error instanceof Error ? error.message : 'The livery did not change.'
     }
   }
 
   <template>
-    <div class='kb-livery' data-test-livery-settings>
+    <div class='kb-livery' data-test-livery-settings {{this.root}}>
       <div class='kb-livery-side'>
-        <p class='kb-livery-source' aria-live='polite' data-test-livery-source>
+        <p class='kb-livery-source' aria-live='polite' tabindex='-1' data-test-livery-source>
           Now from:
           <strong>{{this.source}}</strong>
         </p>
@@ -198,6 +240,7 @@ export default class LiverySettings extends Component {
           @adapter={{adapter}}
           @onSubmit={{this.submit}}
           @failedSubmit={{this.failed}}
+          @onChange={{this.changed}}
           class='kb-livery-form'
           as |f|
         >
@@ -221,7 +264,9 @@ export default class LiverySettings extends Component {
             @control={{ColourControl}}
           />
           {{#if this.formError}}
-            <p class='kb-livery-error' role='alert'>{{this.formError}}</p>
+            <p class='kb-livery-error' role='alert' data-test-livery-form-error>
+              {{this.formError}}
+            </p>
           {{/if}}
           <div class='kb-form-actions'>
             <f.Submit @disabled={{this.blocked}}>Save</f.Submit>
@@ -244,7 +289,7 @@ export default class LiverySettings extends Component {
           <div class='kb-livery-logo-row'>
             <span class='kb-livery-logo-box'>
               {{#if this.livery.logo}}
-                <img src={{this.livery.logo}} alt='' />
+                <img src={{this.livery.logo}} alt='Current logo' />
               {{else}}
                 <span aria-hidden='true'>{{this.draft.mark}}</span>
               {{/if}}

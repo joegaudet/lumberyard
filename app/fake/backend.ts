@@ -206,6 +206,11 @@ export class FakeBackend {
   livery: FakeLivery | null
   repoLivery: FakeRepoLivery | null
   owners: Set<string>
+  /**
+   * Answers that a test gives in place of the routes of the configured team, by
+   * `<METHOD> <path in the team>`, as `PUT /livery`. Each request makes a new answer.
+   */
+  readonly overrides = new Map<string, () => Response>()
   /** The hash of each logo, and the blob URL of each hash: an `img` loads a blob URL. */
   #logoHashes = new WeakMap<Uint8Array, string>()
   #logoUrls = new Map<string, string>()
@@ -479,6 +484,8 @@ export class FakeBackend {
     const home = org === this.org
     const team = this.teams.find(t => t.org === org)
     if (!home && (!team || (!team.public && role === null))) return error(404, 'Not found.')
+    const override = home ? this.overrides.get(`${method} ${rest}`) : undefined
+    if (override) return override()
     if (method === 'GET' && rest === '/index')
       return json(home ? this.index : { ...EMPTY_INDEX, name: team?.name ?? org })
     if (method === 'GET' && rest.startsWith('/pages/')) {

@@ -39,6 +39,10 @@ export const DEFAULT_LIVERY = {
 export const MIN_CONTRAST = 4.5
 /** The dark surface of the app, under the dark accent. */
 export const DARK_SURFACE = '#1f1f23'
+/** The lightest text on the paper (`--ly-muted`). The text and the ink are darker. */
+export const MUTED_TEXT = '#5b5b5b'
+/** The largest logo, in bytes (FR-14). */
+export const LOGO_MAX = 256 * 1024
 
 const HEX = /^#[0-9a-f]{6}$/
 
@@ -120,7 +124,7 @@ export function frameCss(livery: LiveryColours): string {
     .join('\n')
 }
 
-const LOGO = /^\/api(?:\/orgs\/[^/?#\\]+)?\/livery\/logo\/[0-9a-f]{64}$/
+const LOGO = /^\/api(?:\/orgs\/[A-Za-z0-9._-]+)?\/livery\/logo\/[0-9a-f]{64}$/
 
 /** The URL of a logo when it is a logo path of the server, else null. */
 export function logoSrc(url: unknown): string | null {
@@ -154,5 +158,8 @@ export function checkDraft(draft: LiveryDraft): Partial<Record<keyof LiveryDraft
     issues.accent = `${shown(contrast(accent, '#ffffff'))} on white is too low: use a darker accent.`
   if (accentDark && contrast(accentDark, DARK_SURFACE) < MIN_CONTRAST)
     issues.accentDark = `${shown(contrast(accentDark, DARK_SURFACE))} on ${DARK_SURFACE} is too low: use a lighter dark accent.`
+  const paper = colour(draft.paper)
+  if (paper && contrast(MUTED_TEXT, paper) < MIN_CONTRAST)
+    issues.paper = `${shown(contrast(MUTED_TEXT, paper))} with the muted text ${MUTED_TEXT} is too low: use a lighter paper.`
   return issues
 }

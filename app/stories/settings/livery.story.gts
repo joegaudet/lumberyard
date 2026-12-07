@@ -2,6 +2,8 @@
 // them: the form, the contrast check, the logo upload, "Use the repo livery" and the preview.
 import type Owner from '@ember/owner'
 import type { StorySetup } from '@jig-ts/ember'
+import Component from '@glimmer/component'
+import { service } from '@ember/service'
 import LiverySettings from 'kb/components/livery-settings'
 import type LiveryService from 'kb/services/livery'
 import { ACME_LIVERY } from '../../fake/fixtures.ts'
@@ -32,4 +34,15 @@ export const story = {
   ],
 }
 
-export const template = <template><LiverySettings /></template>
+/** The settings with the livery that the setup loaded. */
+class Settings extends Component {
+  @service declare livery: LiveryService
+
+  <template>
+    {{#if this.livery.livery}}
+      <LiverySettings @livery={{this.livery.livery}} />
+    {{/if}}
+  </template>
+}
+
+export const template = <template><Settings /></template>

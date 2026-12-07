@@ -14,6 +14,7 @@ import DemoNotice from 'kb/components/demo-notice'
 import type FlagsService from 'kb/services/flags'
 import type LayoutService from 'kb/services/layout'
 import type LiveryService from 'kb/services/livery'
+import { restyle } from 'kb/lib/highlights'
 
 export default class ApplicationTemplate extends Component {
   @service declare flags: FlagsService
@@ -83,6 +84,15 @@ export default class ApplicationTemplate extends Component {
       })
   })
 
+  /**
+   * Writes the highlight sheets of the pages again when the livery CSS or the theme changes. A
+   * modifier runs after the render, so the new tokens are in the styles of the app then.
+   */
+  restyleHighlights = modifier((_element: HTMLElement, changes: [string, string]) => {
+    // Each change is read, so the modifier runs again when one of them changes.
+    if (changes.every(change => typeof change === 'string')) restyle()
+  })
+
   /** With the flag `kb.viewer-v2`: the livery marks on `<html>`, and the shortcuts. */
   workspace = modifier(() => this.layout.start(document.documentElement))
 
@@ -90,6 +100,9 @@ export default class ApplicationTemplate extends Component {
     <DemoNotice />
     {{#if this.flags.viewerV2}}
       <span hidden {{this.workspace}}></span>
+    {{/if}}
+    {{#if this.flags.viewerV2}}
+      <span hidden {{this.restyleHighlights this.livery.css this.layout.theme}}></span>
     {{/if}}
     {{#if this.livery.css}}
       {{! The team livery: CSS from the checked colours only (lib/livery.ts). }}

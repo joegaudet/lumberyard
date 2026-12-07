@@ -50,6 +50,12 @@ export class LiverySettingsHarness extends ComponentHarness {
     await this.elementBy(testId('livery-logo')).upload(file)
   }
 
+  /** An error of a save that is not on a field, or ''. */
+  async formError(): Promise<string> {
+    const error = this.elementBy(testId('livery-form-error'))
+    return (await error.count()) ? clean(await error.text()) : ''
+  }
+
   /** The message of the server for a logo that it refused, or ''. */
   async logoError(): Promise<string> {
     return clean(await this.elementBy(testId('livery-logo-error')).text())

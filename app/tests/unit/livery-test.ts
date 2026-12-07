@@ -107,4 +107,20 @@ module('Unit | livery', function () {
     )
     assert.true(css.includes(':root[data-kb-workspace] .kb-livery-preview{--ly-highlight:'))
   })
+
+  test('a paper with too little contrast for the muted text fails, and says to use a lighter paper (FR-13)', function (assert) {
+    assert.deepEqual(checkDraft({ ...ACME_LIVERY, paper: '#cccccc' }), {
+      paper: '4.2:1 with the muted text #5b5b5b is too low: use a lighter paper.',
+    })
+  })
+
+  test('the team part of a logo path has letters, digits, dots, hyphens and underscores only', function (assert) {
+    const hash = 'b'.repeat(64)
+    assert.strictEqual(
+      logoSrc(`/api/orgs/acme_labs.v-2/livery/logo/${hash}`),
+      `/api/orgs/acme_labs.v-2/livery/logo/${hash}`,
+    )
+    for (const org of ['ac%20me', 'ac me', 'a"b', "a'b", 'a(b)'])
+      assert.strictEqual(logoSrc(`/api/orgs/${org}/livery/logo/${hash}`), null, org)
+  })
 })

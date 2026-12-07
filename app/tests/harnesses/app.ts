@@ -98,6 +98,11 @@ export class WorkspaceSidebarHarness extends AppHeaderHarness {
     return (await logo.count()) ? logo.attribute('alt') : null
   }
 
+  /** True when the brand link has exactly the accessible name `name`. */
+  async hasBrandLink(name: string): Promise<boolean> {
+    return (await this.elementBy(role('link', { name, exact: true })).count()) > 0
+  }
+
   /** Presses a key on the brand link, the first control of the sidebar. */
   async pressOnFirst(key: string): Promise<void> {
     await this.elementBy(testId('brand')).press(key)

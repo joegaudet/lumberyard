@@ -81,9 +81,14 @@ export default class PageFrame extends Component<PageFrameSignature> {
     }
     const onLoad = () => {
       this.loaded = true
-      // The team livery goes into the page in the frame only: the page file does not change.
-      this.livery.applyTo(iframe.contentDocument)
       this.args.onDocument?.(iframe.contentDocument)
+      // The team livery goes into the page in the frame only: the page file does not change.
+      try {
+        this.livery.applyTo(iframe.contentDocument)
+      } catch (error) {
+        // The livery only changes colours: the page works without it.
+        console.error('The team livery did not go into the page.', error)
+      }
     }
     window.addEventListener('message', onMessage)
     iframe.addEventListener('load', onLoad)

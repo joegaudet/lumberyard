@@ -22,6 +22,21 @@ const ON = { 'kb.viewer-v2': true, 'kb.team-livery': true }
 const REPO = { repo: 'acme/handbook', name: 'Acme Labs', accent: '#2f5bd3', accentDark: '#8fb0ff' }
 const URL = '/ember-workbench/settings/livery'
 
+/** The label of the field that has the focus, or ''. */
+const focusedLabel = () =>
+  ((document.activeElement as HTMLInputElement | null)?.labels?.[0]?.textContent ?? '').trim()
+
+const answer =
+  (status: number, body: unknown = null) =>
+  () =>
+    // No body: no JSON content type, as the answer of a proxy.
+    body === null
+      ? new Response(null, { status })
+      : new Response(JSON.stringify(body), {
+          status,
+          headers: { 'content-type': 'application/vnd.api+json' },
+        })
+
 /** A file of `size` bytes that starts with `head`. */
 const file = (head: Uint8Array, size: number, name: string, type: string) => {
   const bytes = new Uint8Array(Math.max(size, head.length))
@@ -69,6 +84,17 @@ module('Acceptance | livery settings', function (hooks) {
       await form.canSave.should.equal(true)
     })
 
+    test('a paper with too little contrast for the text marks the field and turns Save off (FR-13)', async function () {
+      await visit(URL)
+      const form = new LiverySettingsHarness(ember())
+      await form.fill('Paper', '#cccccc')
+      await form.invalid('Paper').should.equal('true')
+      await form.errors.should.deep.equal([
+        '4.2:1 with the muted text #5b5b5b is too low: use a lighter paper.',
+      ])
+      await form.canSave.should.equal(false)
+    })
+
     test('a save writes the team livery, and the owner sees it at once (FR-12, FR-18)', async function (assert) {
       await visit(URL)
       const form = new LiverySettingsHarness(ember())
@@ -80,6 +106,26 @@ module('Acceptance | livery settings', function (hooks) {
       assert.strictEqual(kb.backend.livery?.accent, '#1d4ed8')
       assert.strictEqual(computed('html', '--ly-accent'), '#1d4ed8')
       await form.canUseRepo.should.equal(true)
+      await form.fill('Accent', '#1e40af')
+      // A change removes "Saved.".
+      await form.status.should.equal('')
+    })
+
+    test('a save that the server refuses with 403, or with a 422 that names no field, shows the message', async function () {
+      await visit(URL)
+      const form = new LiverySettingsHarness(ember())
+      kb.backend.owners.delete('ana')
+      await form.save()
+      await form.formError.should.equal('Only an owner can change the livery.')
+      kb.backend.owners.add('ana')
+      kb.backend.overrides.set(
+        'PUT /livery',
+        answer(422, {
+          errors: [{ status: '422', title: 'Not valid', detail: 'The attributes are an object.' }],
+        }),
+      )
+      await form.save()
+      await form.formError.should.equal('The attributes are an object.')
     })
 
     test('the preview shows the draft, and keeps the saved colour for a colour that fails', async function (assert) {
@@ -93,7 +139,7 @@ module('Acceptance | livery settings', function (hooks) {
       assert.strictEqual(computed('.kb-livery-preview', '--ly-accent'), '#2f5bd3')
     })
 
-    test('an error of the server shows on its field, and goes away when the field changes', async function () {
+    test('an error of the server shows on its field, and goes away when the field changes', async function (assert) {
       await visit(URL)
       const form = new LiverySettingsHarness(ember())
       await form.fill('Team name', 'Acme​Labs')
@@ -102,6 +148,7 @@ module('Acceptance | livery settings', function (hooks) {
       await form.errors.should.deep.equal([
         'Remove the control, zero-width and direction characters from the name.',
       ])
+      assert.strictEqual(focusedLabel(), 'Team name', 'the focus goes to the field')
       await form.fill('Team name', 'Acme Labs')
       await form.invalid('Team name').should.equal(null)
     })
@@ -109,18 +156,27 @@ module('Acceptance | livery settings', function (hooks) {
     test('a PNG logo shows in the sidebar in place of the mark (FR-14)', async function (assert) {
       await visit(URL)
       const form = new LiverySettingsHarness(ember())
-      await form.upload(file(PNG_LOGO, 40 * 1024, 'logo.png', 'image/png'))
-      await new WorkspaceSidebarHarness(ember()).brandLogo.should.equal('Acme Labs')
+      const logo = file(PNG_LOGO, 40 * 1024, 'logo.png', 'image/png')
+      await form.upload(logo)
+      await new WorkspaceSidebarHarness(ember()).brandLogo.should.equal('')
       await form.logoError.should.equal('')
       await form.source.should.equal('Now from: this team')
-      assert.true(kb.backend.requests.includes('PUT /api/orgs/ember-workbench/livery/logo'))
+      await form.upload(logo)
+      const puts = kb.backend.requests.filter(
+        r => r === 'PUT /api/orgs/ember-workbench/livery/logo',
+      )
+      assert.strictEqual(puts.length, 2, 'the same file can go again')
     })
 
-    test('the screen shows the message of the server for a logo that it refuses (FR-14)', async function () {
+    test('the screen shows the message of the server for a logo that it refuses (FR-14)', async function (assert) {
       await visit(URL)
       const form = new LiverySettingsHarness(ember())
       await form.upload(file(PNG_LOGO, 300 * 1024, 'big.png', 'image/png'))
       await form.logoError.should.equal('Use a file of 256 KB or less.')
+      assert.false(
+        kb.backend.requests.includes('PUT /api/orgs/ember-workbench/livery/logo'),
+        'a large file does not go to the server',
+      )
       // The bytes of a JPEG in a file with the name and the type of a PNG.
       await form.upload(file(new Uint8Array([0xff, 0xd8, 0xff]), 1024, 'logo.png', 'image/png'))
       await form.logoError.should.equal('Use a PNG or an SVG file.')
@@ -130,6 +186,10 @@ module('Acceptance | livery settings', function (hooks) {
       await form.upload(file(svg, 0, 'logo.svg', 'image/svg+xml'))
       await form.logoError.should.equal('The SVG has a script element. Remove it and upload again.')
       await new WorkspaceSidebarHarness(ember()).brandLogo.should.equal(null)
+      // A 415 with no JSON body, as a proxy can send it.
+      kb.backend.overrides.set('PUT /livery/logo', answer(415))
+      await form.upload(file(PNG_LOGO, 1024, 'logo.png', 'image/png'))
+      await form.logoError.should.equal('Use a PNG or an SVG file.')
     })
 
     test('axe finds no violation with a contrast error, in the light and the dark theme (NFR-4)', async function (assert) {
@@ -156,6 +216,10 @@ module('Acceptance | livery settings', function (hooks) {
       assert.true(kb.backend.requests.includes('DELETE /api/orgs/ember-workbench/livery'))
       assert.strictEqual(kb.backend.livery, null)
       await form.canUseRepo.should.equal(false)
+      assert.true(
+        document.activeElement?.hasAttribute('data-test-livery-source'),
+        'the focus goes to the source line',
+      )
     })
   })
 
@@ -168,6 +232,17 @@ module('Acceptance | livery settings', function (hooks) {
       await form.useRepo()
       await form.source.should.equal('Now from: the Lumberyard default')
       await form.value('Team name').should.equal('Lumberyard')
+    })
+  })
+
+  module('an owner when the livery does not load', function (hooks) {
+    const kb = setupKb(hooks, { flags: ON, owners: ['ana'], livery: ACME_LIVERY })
+
+    test('the screen says so, and has no form that could save the Lumberyard values', async function () {
+      kb.backend.overrides.set('GET /livery', answer(500))
+      await visit(URL)
+      await new FeatureOffHarness(ember()).title.should.equal('The livery did not load')
+      await new LiverySettingsHarness(ember()).should.be.absent()
     })
   })
 
