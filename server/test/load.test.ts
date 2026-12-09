@@ -15,7 +15,8 @@ import { FIXTURES } from './world.ts'
 
 const PAGE = 'millwork/prd/2026-11-20-codegen'
 // The deploy has the GitHub App, so it has the index of each installed tenant. The seeded tenants
-// have no install, so no request goes to GitHub.
+// have no install, so no request goes to GitHub. A deploy with no GitHub App has the pages of the
+// seed too.
 const ENV = {
   GITHUB_APP_ID: '12345',
   GITHUB_APP_PRIVATE_KEY: APP_KEY.pem.replace(/\n/g, '\\n'),
@@ -76,6 +77,30 @@ describe('the seed of the load test', () => {
       kept.map(r => r['id']),
       [CONFIGURED_TENANT],
     )
+  })
+})
+
+describe('a deploy with no GitHub App', () => {
+  it('serves the pages of a seeded tenant from the database', async t => {
+    const { kb, errors } = await testKb(db, {}, { fetch: noGitHub })
+    t.after(() => kb.close())
+    assert.equal(kb.indexer, null)
+    const made = await seed(db, {
+      prefix: 'load',
+      tenants: 1,
+      people: 1,
+      files: await fixtureRepo(FIXTURES),
+    })
+    const cookie = sessionCookie(SECRET, made.tenants[0]!.people[0]!.id)
+    const index = await kb.app.request('http://kb.test/api/orgs/load-01/index', {
+      headers: { cookie },
+    })
+    assert.equal(index.status, 200)
+    const pages = ((await index.json()) as { pages: { id: string }[] }).pages.map(p => p.id)
+    assert.deepEqual(pages, made.pages)
+    assert.ok(pages.includes(PAGE), pages.join(', '))
+    assert.deepEqual(errors, [])
+    assert.equal(await removeSeed(db, 'load'), 1)
   })
 })
 

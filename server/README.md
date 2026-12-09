@@ -243,7 +243,8 @@ The seed makes test tenants with no install, and people with no GitHub id. Their
 the table only, so no request goes to GitHub. Each tenant has the repo `millwork` with the pages
 of the fixture (`test/fixtures`). The slug of a tenant is `<prefix>-01`, `<prefix>-02`…, and the
 id of a person starts with `seed:`. A person signs in with a session cookie that the tool signs
-with `KB_SECRET`. The dev sign-in is not necessary.
+with `KB_SECRET`. The dev sign-in is not necessary. The pages of a seeded tenant come from the
+database, so the seed also works on a deploy with no GitHub App.
 
 1. Make the tenants. `DATABASE_URL` is the database of the deploy:
 
