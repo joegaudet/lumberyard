@@ -23,6 +23,7 @@ import { Publisher } from './publish.ts'
 import { Reanchor } from './reanchor.ts'
 import { Repos } from './repos.ts'
 import { SqlDocPersistence } from './stores.ts'
+import type { TeamDatabases } from './team-databases.ts'
 import { SLUG, TenantStore } from './tenants.ts'
 import type { Tenant } from './tenants.ts'
 import type { KbUser } from './types.ts'
@@ -79,6 +80,8 @@ export interface TenantHubOptions {
   roleOf?: (tenant: Tenant, user: KbUser) => Promise<Role | null>
   /** The GitHub of an installed tenant, for its publish. Default: none. */
   githubFor?: (tenant: Tenant) => Promise<GitHub | null>
+  /** The team databases (ADR-0008). Default: each tenant on the shared database. */
+  databases?: TeamDatabases
   onError: (error: unknown) => void
 }
 
@@ -137,8 +140,9 @@ export class TenantHub {
   async #make(tenant: Tenant): Promise<TenantContext> {
     const { onError } = this.#o
     const configured = tenant.id === CONFIGURED_TENANT ? this.#o.configured : null
-    const db = tenantDb(this.#o.db, tenant.id)
-    const repos = new Repos(db)
+    const route = (await this.#o.databases?.route(tenant.id)) ?? { db: this.#o.db, readOnly: false }
+    const db = tenantDb(route.db, tenant.id, { readOnly: route.readOnly })
+    const repos = new Repos(db, tenantDb(this.#o.db, tenant.id))
     let index: IndexSource
     if (configured) {
       index = configured.index

@@ -12,6 +12,7 @@
     "start": "vite",
     "build": "vite build",
     "build:jig": "JIG_BUILD=1 vite build",
+    "build:demo": "LUMBERYARD_DEMO=1 vite build",
     "codegen": "millwork-codegen",
     "typecheck": "ember-tsc --noEmit",
     "lint": "eslint .",

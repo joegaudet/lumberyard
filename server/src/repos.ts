@@ -126,15 +126,18 @@ const toEvent = (r: EventRow): CommentEvent => ({
 
 export class Repos {
   readonly db: Db
+  /** The database of the users: the shared one, also for a tenant on a team database. */
+  readonly usersDb: Db
 
-  constructor(db: Db) {
+  constructor(db: Db, usersDb: Db = db) {
     this.db = db
+    this.usersDb = usersDb
   }
 
   // ---- users ----
 
   async upsertUser(user: KbUser): Promise<KbUser> {
-    const { rows } = await this.db.query<UserRow>(
+    const { rows } = await this.usersDb.query<UserRow>(
       `insert into users (id, login, name, avatar_url) values ($1, $2, $3, $4)
        on conflict (id) do update set login = excluded.login, name = excluded.name,
          avatar_url = excluded.avatar_url, updated_at = now()
@@ -146,21 +149,21 @@ export class Repos {
 
   /** Adds a user that is not there yet. A user that is there keeps the name of the sign-in. */
   async ensureUser(user: KbUser): Promise<void> {
-    await this.db.query(
+    await this.usersDb.query(
       `insert into users (id, login, name, avatar_url) values ($1, $2, $3, $4) on conflict (id) do nothing`,
       [user.id, user.login, user.name, user.avatarUrl],
     )
   }
 
   async user(id: string): Promise<KbUser | null> {
-    const { rows } = await this.db.query<UserRow>('select * from users where id = $1', [id])
+    const { rows } = await this.usersDb.query<UserRow>('select * from users where id = $1', [id])
     return rows[0] ? toUser(rows[0]) : null
   }
 
   async users(ids: Iterable<string>): Promise<KbUser[]> {
     const list = [...new Set(ids)]
     if (list.length === 0) return []
-    const { rows } = await this.db.query<UserRow>(
+    const { rows } = await this.usersDb.query<UserRow>(
       'select * from users where id = any($1::text[]) order by id',
       [list],
     )
@@ -169,7 +172,7 @@ export class Repos {
 
   /** The user with this GitHub login (any case), the newest sign-in first. */
   async userByLogin(login: string): Promise<KbUser | null> {
-    const { rows } = await this.db.query<UserRow>(
+    const { rows } = await this.usersDb.query<UserRow>(
       'select * from users where lower(login) = lower($1) order by updated_at desc limit 1',
       [login],
     )

@@ -1,0 +1,102 @@
+// The demo of the site (`/lumberyard/demo/`): the app on the in-page fake server, with no sign-in
+// and no network. demo/main.ts gives the demo as `window.lumberyardDemo`. The person switch sets
+// the user of the fake server, and the page of the demo starts the app again on the same server.
+import { module, test } from 'qunit'
+import { setupApplicationTest } from 'ember-qunit'
+import { setupApplicationContext, setupContext, teardownContext, visit } from '@ember/test-helpers'
+import type { TestContext } from '@ember/test-helpers'
+import type Owner from '@ember/owner'
+import { ember } from '@harnessed-ts/ember'
+import type DemoService from 'kb/services/demo'
+import { selectInPage } from '../helpers/frame.ts'
+import { AppHeaderHarness, InboxPopoverHarness } from '../harnesses/app.ts'
+import { DemoNoticeHarness } from '../harnesses/demo.ts'
+import { PublishPanelHarness } from '../harnesses/notes.ts'
+import { PageViewHarness } from '../harnesses/page.ts'
+import { FakeBackend } from '../../fake/backend.ts'
+import { useFakeBackend } from '../../fake/api.ts'
+import { demoOptions, siteDemo } from '../../fake/demo.ts'
+import { ANA, CODEGEN } from '../../fake/fixtures.ts'
+
+const PR_PAGE = 'pull-request.html'
+
+module('Acceptance | the demo of the site', function (hooks) {
+  setupApplicationTest(hooks)
+  let backend: FakeBackend | undefined
+  hooks.afterEach(async () => {
+    await backend?.destroy()
+    backend = undefined
+  })
+
+  /** The app of the demo on `server`. `restart` gets each call of the person switch. */
+  function startDemo(owner: Owner, server: FakeBackend, restart: () => void = () => {}): void {
+    useFakeBackend(owner, server)
+    ;(owner.lookup('service:demo') as DemoService).demo = siteDemo(server, restart)
+  }
+
+  /** A new app on the same fake server, as the page of the demo does after a switch. */
+  async function startAgain(context: TestContext, server: FakeBackend): Promise<void> {
+    await teardownContext(context)
+    await setupContext(context)
+    await setupApplicationContext(context)
+    startDemo(context.owner, server)
+  }
+
+  test('a comment of Ana comes to the inbox of Ben, after the switch to Ben', async function () {
+    const server = (backend = new FakeBackend(demoOptions('ana', PR_PAGE)))
+    let switched!: () => void
+    const restarted = new Promise<void>(resolve => (switched = resolve))
+    startDemo(this.owner, server, () => switched())
+    await visit(`/ember-workbench/p/${CODEGEN}`)
+
+    const notice = new DemoNoticeHarness(ember())
+    await notice.title.should.equal('This is a demo.')
+    await notice.description.should.equal(
+      'Your comments and notes stay in this browser. A reload starts the demo again.',
+    )
+    await notice.people.should.deep.equal(['Ana Lima', 'Ben Okafor', 'Cal Reyes'])
+    await notice.person.should.equal('ana')
+
+    // Ana comments on the codegen PRD. Ben owns the page.
+    const view = new PageViewHarness(ember())
+    await view.isReady.should.equal(true)
+    await selectInPage('the same contract', { section: 'summary' })
+    await view.addComment()
+    await view.margin.comment('Which contract is it?')
+    await view.margin.thread(0).comments.should.deep.equal(['Which contract is it?'])
+
+    await notice.switchTo('Ben Okafor')
+    await restarted
+    await startAgain(this, server)
+    await visit(`/ember-workbench/p/${CODEGEN}`)
+
+    await new DemoNoticeHarness(ember()).person.should.equal('ben')
+    const header = new AppHeaderHarness(ember())
+    await header.inboxButton.unread.should.equal('1')
+    await header.openInbox()
+    await new InboxPopoverHarness(ember()).inbox.notifications.should.deep.equal([
+      'Ana Lima commented on Codegen from one contract',
+    ])
+  })
+
+  test('a publish ends by itself, and its link goes to a page of the demo', async function () {
+    const server = (backend = new FakeBackend(demoOptions('ana', PR_PAGE)))
+    startDemo(this.owner, server)
+    const id = server.seedDocument({ title: 'Release checklist', owner: ANA })
+    await visit(`/ember-workbench/notes/${id}`)
+
+    const panel = new PublishPanelHarness(ember())
+    await panel.publish()
+    await panel.state.should.equal('open')
+    await panel.prUrl.should.equal(PR_PAGE)
+  })
+
+  test('the app shows no demo notice', async function () {
+    backend = new FakeBackend()
+    useFakeBackend(this.owner, backend)
+    await visit(`/ember-workbench/p/${CODEGEN}`)
+
+    await new PageViewHarness(ember()).isReady.should.equal(true)
+    await new DemoNoticeHarness(ember()).should.be.absent()
+  })
+})

@@ -245,4 +245,26 @@ alter table tenants add column index_lease timestamptz;
 create table bus_messages (id bigserial primary key, body text not null, created_at timestamptz not null default now());
 revoke all on bus_messages from lumberyard_app;
 `,
+  // 5: the storage modes (ADR-0008). The record setting of each tenant: claude (the plan of
+  // today, so each tenant stays in M-2) or postgres. KB_RECORD of an own deploy wins over it.
+  `
+alter table tenants add column record text not null default 'claude' check (record in ('postgres', 'claude'));
+`,
+  // 6: team databases (ADR-0008). The link of a tenant to the Postgres of its team, with the URL
+  // sealed by KB_DATABASE_KEY. The app role cannot read it.
+  `
+create table tenant_databases (
+  tenant_id text primary key references tenants (id) on delete cascade,
+  provider text not null check (provider in ('url', 'neon', 'supabase')),
+  project text not null default '',
+  url_sealed text not null,
+  state text not null check (state in ('copying', 'linked', 'unlinking', 'failed')),
+  error text not null default '',
+  linked_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table tenant_databases enable row level security;
+create policy tenant_isolation on tenant_databases using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
+revoke all on tenant_databases from lumberyard_app;
+`,
 ]

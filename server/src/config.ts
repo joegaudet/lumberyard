@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseApiTokens } from './api-tokens.ts'
+import { isRecord } from './record.ts'
+import type { RecordSetting } from './record.ts'
 import type { ApiToken } from './api-tokens.ts'
 import { RESERVED_SLUGS, SLUG } from './tenants.ts'
 
@@ -51,6 +53,16 @@ export interface Config {
   workbenchRepo: string
   workbenchDir: string
   flags: string | null
+  /**
+   * `KB_RECORD`: the record setting of each tenant of an own deploy (ADR-0008). Null: each tenant
+   * has its own setting, which an owner changes.
+   */
+  record: RecordSetting | null
+  /**
+   * `KB_DATABASE_KEY`: the key that seals the URL of each team database (ADR-0008). Null: an owner
+   * cannot link a team database.
+   */
+  databaseKey: string | null
   /** The built app (`app/dist`). */
   appDist: string
   /** Seconds between two loads of the index. 0: only at the start and on SIGHUP. */
@@ -92,6 +104,13 @@ function tenantSlug(value: string | undefined): string {
   return given
 }
 
+function recordSetting(value: string | undefined): RecordSetting | null {
+  const given = text(value)?.toLowerCase() ?? null
+  if (given === null) return null
+  if (!isRecord(given)) throw new Error('KB_RECORD must be postgres or claude.')
+  return given
+}
+
 function origin(value: string | undefined): string | null {
   const given = text(value)
   if (given === null) return null
@@ -120,6 +139,13 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     warn('KB_SECRET is not set: the server made one. Each restart signs out each user.')
   }
   if (secret.length < 32) throw new Error('KB_SECRET must have at least 32 characters.')
+  // A production server on PGlite in memory loses each comment at a restart (the Docker image).
+  if (production && text(env['DATABASE_URL']) === null && text(env['KB_DATA_DIR']) === null)
+    throw new Error('Set DATABASE_URL when NODE_ENV=production: the Postgres URL of the data.')
+
+  const databaseKey = text(env['KB_DATABASE_KEY'])
+  if (databaseKey !== null && databaseKey.length < 32)
+    throw new Error('KB_DATABASE_KEY must have at least 32 characters.')
 
   const loadSecret = text(env['KB_LOAD_SECRET'])
   if (loadSecret !== null && loadSecret.length < 32)
@@ -191,6 +217,8 @@ export function readConfig(env: Env, warn: (message: string) => void = () => {})
     workbenchRepo,
     workbenchDir,
     flags: text(env['KB_FLAGS']),
+    record: recordSetting(env['KB_RECORD']),
+    databaseKey,
     appDist: text(env['KB_APP_DIST']) ?? DEFAULT_APP_DIST,
     indexReloadSeconds: whole(
       'KB_INDEX_RELOAD_SECONDS',

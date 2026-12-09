@@ -34,3 +34,14 @@ jobs:
       - run: pnpm test:ember
       # The guide: each page renders and passes axe, and each sample of a page runs.
       - run: pnpm test:guide
+
+  docker:
+    name: the Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Builds the image, starts it on Postgres with 1 CPU and 512 MB, and checks an upgrade.
+      - run: node e2e/docker.mjs

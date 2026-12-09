@@ -138,12 +138,15 @@ const SCOPE = `select set_config('role', '${APP_ROLE}', true), set_config('app.t
  * The database as one tenant sees it (ADR-0001). Each query runs in a transaction that takes the
  * role `lumberyard_app` and sets `app.tenant_id`, so row-level security gives only the rows of
  * the tenant, and a new row gets the tenant. `transaction` sets them once for all its queries.
- * The plain Db is the system: it is the owner of the tables and skips the policies.
+ * The plain Db is the system: it is the owner of the tables and skips the policies. `readOnly`
+ * refuses each write.
  */
-export function tenantDb(db: Db, tenantId: string): Db {
+export function tenantDb(db: Db, tenantId: string, options: { readOnly?: boolean } = {}): Db {
   if (!tenantId) throw new Error('A tenant database needs a tenant id.')
   const scoped = <T>(work: (tx: Db) => Promise<T>) =>
     db.transaction(async tx => {
+      // While the rows of a tenant move to or from a team database (ADR-0008), it can only read.
+      if (options.readOnly) await tx.query('set transaction read only')
       await tx.query(SCOPE, [tenantId])
       const inner: Db = {
         query: (sql, params) => tx.query(sql, params),

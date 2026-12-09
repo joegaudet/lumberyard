@@ -32,6 +32,9 @@ import type { Publisher } from './publish.ts'
 import { Repos } from './repos.ts'
 import { serveApp } from './static.ts'
 import { SqlNotificationStore } from './stores.ts'
+import { isRecord, recordOf } from './record.ts'
+import { LinkError, TeamDatabases } from './team-databases.ts'
+import type { RecordSetting } from './record.ts'
 import { CONFIGURED_TENANT, TenantHub, splitRoom } from './tenant-hub.ts'
 import type { TenantContext } from './tenant-hub.ts'
 import { TenantStore } from './tenants.ts'
@@ -63,6 +66,8 @@ export interface KbOptions {
    * server gives it the reads of a webhook and the work of a publish. Default: none.
    */
   waitUntil?: (work: Promise<unknown>) => void
+  /** Opens the pool of a team database (ADR-0008). Tests give PGlite. Default: Postgres. */
+  connectTeamDatabase?: (url: string, max: number) => Db
 }
 
 /** A message of the bus of Lumberyard. `from` is the instance that sent it. */
@@ -72,7 +77,11 @@ const LOAD_FIXTURES = fileURLToPath(new URL('../test/fixtures', import.meta.url)
 /** The shortest time between two loads of a configured index that did not load. */
 const INDEX_RETRY_MS = 30_000
 
-type BusNote = { from: string; kind: 'index'; tenant: string } | { from: string; kind: 'reload' }
+type BusNote =
+  | { from: string; kind: 'index'; tenant: string }
+  | { from: string; kind: 'reload' }
+  // A setting of a tenant changed (its record setting): forget the cached tenant.
+  | { from: string; kind: 'tenant'; slug: string }
 
 export interface Listening {
   port: number
@@ -121,7 +130,7 @@ const sameSecret = (given: string, wanted: string) => {
 /** The JSON:API answer of an error. */
 const fail = (
   c: Context,
-  status: 400 | 401 | 403 | 404 | 409 | 500 | 502 | 503,
+  status: 400 | 401 | 403 | 404 | 409 | 422 | 500 | 502 | 503,
   title: string,
   detail?: string,
 ) => c.json({ errors: [apiError(status, title, detail)] }, status, { 'content-type': JSON_API })
@@ -187,7 +196,14 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     },
   })
   const indexer = githubApp ? pages : null
+  const databases = new TeamDatabases({
+    db,
+    key: config.databaseKey,
+    connect: options.connectTeamDatabase,
+    onError,
+  })
   const hub = new TenantHub({
+    databases,
     roleOf: (tenant, user) => memberships.role(tenant, user),
     indexFor: async tenant => {
       const source = new IndexSource({
@@ -215,12 +231,18 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   const home = await hub.configured()
 
   /** The tenants of a user, with the role in each, for `/api/me`. */
-  async function tenantsOf(
-    user: KbUser,
-  ): Promise<
-    { org: string; name: string; role: string | null; kind: string; publicComments: boolean }[]
+  async function tenantsOf(user: KbUser): Promise<
+    {
+      org: string
+      name: string
+      role: string | null
+      kind: string
+      publicComments: boolean
+      record: RecordSetting
+    }[]
   > {
     const configured = access.grant(user)
+    const homeTenant = (await store.byId(home.tenant.id)) ?? home.tenant
     const list = [
       {
         org: config.tenant,
@@ -228,6 +250,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
         role: configured.role as string | null,
         kind: 'configured',
         publicComments: configured.publicComments,
+        record: recordOf(homeTenant, config),
       },
     ]
     for (const m of await store.memberships(user.id)) {
@@ -238,6 +261,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
         role: m.role,
         kind: 'installed',
         publicComments: false,
+        record: recordOf(m.tenant, config),
       })
     }
     return list
@@ -326,14 +350,15 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   /** Deletes the data of a tenant that is uninstalled for PURGE_DAYS, the old deliveries, and the old large messages of the bus. */
   async function purge(): Promise<void> {
     const before = new Date(Date.now() - PURGE_DAYS * 86_400_000)
+    await databases.purge(before)
     const gone = await store.purge(before)
     await store.purgeDeliveries(before)
     await PgBus.purge(db)
     if (gone.length > 0) log(`Deleted the data of ${gone.length} uninstalled tenant(s).`)
   }
 
-  // The notes of the other instances: a tenant with a new index, or a reload of the configured
-  // index.
+  // The notes of the other instances: a tenant with a new index, a reload of the configured
+  // index, or a tenant with a new setting.
   const unsubscribe = bus?.subscribe(message => {
     const note = message as Partial<BusNote>
     if (note.from === instance) return
@@ -342,7 +367,9 @@ export async function createKb(options: KbOptions): Promise<Kb> {
         ? reindex(note.tenant)
         : note.kind === 'reload'
           ? reload()
-          : null
+          : note.kind === 'tenant' && typeof note.slug === 'string'
+            ? Promise.resolve(hub.forget(note.slug))
+            : null
     if (work) background(work.catch(onError))
   })
 
@@ -681,6 +708,101 @@ export async function createKb(options: KbOptions): Promise<Kb> {
       return c.json(flagsFor(flagSet, found.user, isEditor(found.user, found.grant)))
     })
 
+    // The record setting of the tenant (ADR-0008, PRD Storage and Hosting Modes FR-2). Owners only.
+    api.patch('/storage', async c => {
+      const found = await who(c)
+      if (found instanceof Response) return found
+      if (found.grant.role !== 'owner')
+        return fail(c, 403, 'Forbidden', 'Only an owner can change the storage.')
+      if (config.record !== null)
+        return fail(c, 409, 'Conflict', 'KB_RECORD sets the record setting of this deploy.')
+      const body: unknown = await c.req.json().catch(() => null)
+      const record = isObject(body) ? body['record'] : null
+      if (!isRecord(record)) return fail(c, 422, 'Not valid', 'record is postgres or claude.')
+      const tenant = found.t.tenant
+      await store.setRecord(tenant.id, record)
+      hub.forget(tenant.slug)
+      tell({ from: instance, kind: 'tenant', slug: tenant.slug })
+      log(`The record setting of ${tenant.slug} is ${record}, by ${found.user?.login ?? 'nobody'}.`)
+      return c.json({ org: tenant.slug, record })
+    })
+
+    /** The tenant of an owner, or the answer: 404 for no tenant, 403 for another role. */
+    async function owner(c: Context) {
+      const found = await who(c)
+      if (found instanceof Response) return found
+      if (found.grant.role !== 'owner')
+        return fail(c, 403, 'Forbidden', 'Only an owner can change the storage.')
+      return found
+    }
+
+    /** Tells each instance to make the context of the tenant again. */
+    const changed = (slug: string) => {
+      hub.forget(slug)
+      tell({ from: instance, kind: 'tenant', slug })
+    }
+
+    // The storage of the tenant: its record setting and its team database (ADR-0008).
+    api.get('/storage', async c => {
+      const found = await owner(c)
+      if (found instanceof Response) return found
+      const tenant = found.t.tenant
+      c.header('cache-control', 'no-store')
+      return c.json({
+        org: tenant.slug,
+        record: recordOf(tenant, config),
+        database: await databases.info(tenant.id),
+      })
+    })
+
+    // Links a team database by URL, or moves back to the hosted database (FR-10, FR-11). The
+    // move of the rows continues after the answer; GET /storage gives its state.
+    api.put('/storage/database', async c => {
+      const found = await owner(c)
+      if (found instanceof Response) return found
+      const tenant = found.t.tenant
+      const body: unknown = await c.req.json().catch(() => null)
+      const provider = isObject(body) ? body['provider'] : null
+      const url = isObject(body) ? body['url'] : null
+      if (provider === 'neon' || provider === 'supabase')
+        return fail(c, 422, 'Not valid', 'The Neon and Supabase logins come later. Give a URL.')
+      if (provider !== 'url' && provider !== 'hosted')
+        return fail(c, 422, 'Not valid', 'provider is url or hosted.')
+      if (!databases.enabled)
+        return fail(c, 503, 'Not available', 'Set KB_DATABASE_KEY to link a team database.')
+      const run = async (work: () => Promise<void>) => {
+        changed(tenant.slug)
+        try {
+          await work()
+        } finally {
+          changed(tenant.slug)
+        }
+      }
+      try {
+        if (provider === 'hosted') {
+          background(run(() => databases.unlink(tenant.id)).catch(onError))
+        } else {
+          if (typeof url !== 'string') return fail(c, 422, 'Not valid', 'url is a postgres URL.')
+          await databases.check(url)
+          const moved = run(() => databases.link(tenant, url))
+          background(moved.catch(onError))
+        }
+      } catch (error) {
+        if (error instanceof LinkError) return fail(c, error.status, 'Cannot link', error.message)
+        throw error
+      }
+      log(
+        `The database of ${tenant.slug} moves to ${provider}, by ${found.user?.login ?? 'nobody'}.`,
+      )
+      return c.json(
+        {
+          org: tenant.slug,
+          database: { provider, state: provider === 'hosted' ? 'unlinking' : 'copying' },
+        },
+        202,
+      )
+    })
+
     return api
   }
 
@@ -696,6 +818,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   every(config.indexReloadSeconds, reload)
   every(config.prCheckSeconds, checkPulls)
   every(config.purgeSeconds, purge)
+  every(60, () => databases.closeIdle())
   if (config.purgeSeconds > 0) await purge()
   // The index can have changed while the server was stopped.
   await home.reanchor.run()
@@ -752,6 +875,7 @@ export async function createKb(options: KbOptions): Promise<Kb> {
         })
       }
       for (const context of await hub.loaded()) await context.publisher.settled()
+      await databases.close()
     },
   }
 }

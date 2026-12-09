@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "workbench": {
     "name": "Ember Workbench",
     "url": "https://ember-workbench.dev/"
@@ -17,6 +17,7 @@
     { "slug": "real-enums", "name": "Real Enums", "url": "https://ember-workbench.dev/real-enums/" },
     { "slug": "millwork", "name": "Millwork", "url": "https://ember-workbench.dev/millwork/" },
     { "slug": "dovetail", "name": "Dovetail", "url": "https://ember-workbench.dev/dovetail/" },
+    { "slug": "veneer", "name": "Veneer", "url": "https://ember-workbench.dev/veneer/" },
     { "slug": "ember-marquetry", "name": "Marquetry", "url": "https://ember-workbench.dev/ember-marquetry/" },
     { "slug": "meridian", "name": "Meridian", "url": "https://ember-workbench.dev/meridian/" },
     { "slug": "spline", "name": "Spline", "url": "https://ember-workbench.dev/spline/" },

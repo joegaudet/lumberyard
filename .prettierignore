@@ -14,6 +14,7 @@ docs/*
 app/dist/
 app/dist-test/
 app/dist-jig/
+app/dist-demo/
 app/tmp/
 server/data/
 docs-app/dist/
@@ -23,6 +24,7 @@ docs/site/guide/
 docs/site/stories/
 docs/site/joinery/
 docs/site/docs/
+docs/site/demo/
 docs/site/404.html
 # The Workbench footer kit: a copy, locked by scripts/workbench-footer/lock.json, and the
 # files that it writes from workbench-footer.json (node scripts/workbench-footer/footer.mjs).

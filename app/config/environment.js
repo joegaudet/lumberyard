@@ -24,6 +24,13 @@ module.exports = function (environment) {
     },
   }
 
+  // The demo of the site (vite-demo.mjs) is static files at /lumberyard/demo/: the routes go in
+  // the hash, so a reload of a deep link loads the demo, not the 404 page of the site.
+  if (process.env.LUMBERYARD_DEMO) {
+    ENV.rootURL = '/lumberyard/demo/'
+    ENV.locationType = 'hash'
+  }
+
   if (environment === 'test') {
     ENV.locationType = 'none'
     ENV.APP.LOG_ACTIVE_GENERATION = false

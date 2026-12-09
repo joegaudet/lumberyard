@@ -5,6 +5,7 @@
     ["Guide", "guide/"],
     ["Docs", "docs/"],
     ["Stories", "stories/"],
+    ["Demo", "demo/"],
     ["GitHub", "https://github.com/joegaudet/lumberyard"],
     ["llms.txt", "llms.txt"]
   ],
