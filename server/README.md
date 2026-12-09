@@ -267,6 +267,9 @@ database, so the seed also works on a deploy with no GitHub App.
    KB_SECRET=… pnpm load run --origin https://lumberyard.ember-workbench.dev --every 10 --for 600
    ```
 
+   Behind a proxy, set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1` (Node 22.21 or later): the
+   WebSockets and the requests of the tool go through the proxy.
+
    Each client joins the room of a page in its tenant, writes a thread, then writes one comment
    each 10 seconds for 10 minutes. The time of a write is the time from the `write` to its `ack`.
    After each write, a `ping` gives the time of the network. The tool prints the times at the

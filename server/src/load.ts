@@ -11,6 +11,7 @@
 // writes one comment each `everyMs`. The time of a write is the time from the `write` to its
 // `ack`.
 import { randomUUID } from 'node:crypto'
+import type { Agent } from 'node:http'
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { WebSocket } from 'ws'
@@ -178,6 +179,8 @@ export interface LoadOptions {
   rampMs?: number
   /** The longest wait for an answer of the server. Default 10 seconds. */
   timeoutMs?: number
+  /** The agent of the WebSockets, for example one that goes through a proxy. */
+  agent?: Agent
   log?: (line: string) => void
 }
 
@@ -221,9 +224,9 @@ class Connection {
   #welcome: ((answer: Answer) => void) | null = null
   closed = false
 
-  constructor(url: string, origin: string, timeoutMs: number) {
+  constructor(url: string, origin: string, timeoutMs: number, agent?: Agent) {
     this.#timeoutMs = timeoutMs
-    this.#ws = new WebSocket(url, { headers: { origin } })
+    this.#ws = new WebSocket(url, { headers: { origin }, ...(agent ? { agent } : {}) })
     this.#ws.on('message', data => {
       const answer = JSON.parse(String(data)) as Answer
       if (answer.type === 'welcome') this.#welcome?.(answer)
@@ -322,7 +325,7 @@ export async function runLoad(options: LoadOptions): Promise<LoadResult> {
     const response = await fetch(`${origin}/api/token`, { headers: { cookie: client.cookie } })
     if (!response.ok) throw new Error(`the token: HTTP ${response.status}`)
     const { token } = (await response.json()) as { token: string }
-    const connection = new Connection(wsUrl, origin, timeoutMs)
+    const connection = new Connection(wsUrl, origin, timeoutMs, options.agent)
     try {
       await connection.open()
       const welcome = await connection.hello(token)
