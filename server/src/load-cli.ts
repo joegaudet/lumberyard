@@ -11,6 +11,7 @@
 // deploy seeds its own database. `run` and `sessions` need KB_SECRET: the secret of the deploy,
 // which signs the session cookies.
 import { writeFile } from 'node:fs/promises'
+import { Agent, type AgentOptions } from 'node:https'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { openDb } from './db.ts'
@@ -28,6 +29,15 @@ import {
 /** The page of each room of the load test and of the smoke test. */
 export const LOAD_PAGE = 'millwork/prd/2026-11-20-codegen'
 const FIXTURES = fileURLToPath(new URL('../test/fixtures', import.meta.url))
+
+/**
+ * Behind a proxy (HTTPS_PROXY), the WebSockets of the clients go through it too. The agent of
+ * Node 22.21 and later reads the proxy of the environment (`proxyEnv`). For the `fetch` calls,
+ * also set NODE_USE_ENV_PROXY=1.
+ */
+const proxied = (origin: string) =>
+  origin.startsWith('https:') && Boolean(process.env['HTTPS_PROXY'] ?? process.env['https_proxy'])
+const proxyAgent = () => new Agent({ proxyEnv: process.env } as AgentOptions)
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -139,6 +149,7 @@ async function main(command: string | undefined): Promise<number> {
         everyMs: Number(values.every) * 1000,
         forMs,
         rampMs: Number(values.ramp) * 1000,
+        ...(proxied(values.origin) ? { agent: proxyAgent() } : {}),
         log: line => console.log(line),
       })
       const p95 = percentile(result.times, 95)

@@ -216,7 +216,11 @@ async function notes(ana, bo) {
 }
 
 ;(async () => {
-  const browser = await chromium.launch()
+  // Behind a proxy, the requests of the tool (context.request) go through it too, not only the pages.
+  const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy
+  const browser = await chromium.launch(
+    proxy ? { proxy: { server: proxy, bypass: process.env.NO_PROXY ?? process.env.no_proxy } } : {},
+  )
   try {
     const ana = await person(browser, 'ana')
     const bo = await person(browser, 'bo')

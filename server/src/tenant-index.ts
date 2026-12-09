@@ -36,7 +36,11 @@ export interface BuiltRepo {
 export interface TenantIndexerOptions {
   db: Db
   store: TenantStore
-  app: GitHubApp
+  /**
+   * The GitHub App, which reads the repos. With no app, the indexer reads no repo: it serves the
+   * pages that the database has, as the pages of the seed of the load test (src/load.ts).
+   */
+  app: GitHubApp | null
   /** After a refresh of a tenant: the server loads its index again. */
   onIndexed?: (tenant: Tenant) => Promise<void>
   log?: (message: string) => void
@@ -196,6 +200,7 @@ export class TenantIndexer {
    * instance had the lease for. It does not wait for the reads.
    */
   catchUp(): Promise<void> {
+    if (!this.#o.app) return Promise.resolve()
     this.#catchingUp = (async () => {
       const { rows } = await this.#o.db.query<{ tenant_id: string; ids: (string | number)[] }>(
         `select tenant_id, array_agg(repo_id) as ids from tenant_repos
@@ -212,6 +217,7 @@ export class TenantIndexer {
 
   async #run(tenantId: string, want: { all: boolean; ids: Set<number> }): Promise<void> {
     const { store, log } = this.#o
+    if (!this.#o.app) return
     const tenant = await store.byId(tenantId)
     if (!tenant || tenant.kind !== 'installed' || tenant.state !== 'active') return
     if (tenant.installationId === null) return
@@ -261,6 +267,7 @@ export class TenantIndexer {
     row: RepoRow | undefined,
   ): Promise<boolean> {
     const { app, onError } = this.#o
+    if (!app) return false
     const ref: RepoRef = { repo: repo.repo, project: repo.project }
     // The time of the start: a want after it needs one more read.
     const started = await this.#now()
@@ -400,12 +407,14 @@ export class TenantIndexer {
       this.#files.set(key, cached)
       return cached
     }
+    const app = this.#o.app
+    if (!app) return null
     // The install can change: the tenant row has the install of today.
     const now = await this.#o.store.byId(tenant.id)
     if (!now?.installationId) return null
     let bytes: Uint8Array | null
     try {
-      bytes = await this.#o.app.contents(now.installationId, mount.repo, path, mount.commit)
+      bytes = await app.contents(now.installationId, mount.repo, path, mount.commit)
     } catch (error) {
       // The route answers 404, and the next request asks GitHub again.
       if (!(error instanceof GitHubError && error.status < 500)) this.#o.onError(error)
