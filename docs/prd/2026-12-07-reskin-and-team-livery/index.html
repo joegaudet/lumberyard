@@ -423,7 +423,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <div><dt>Status</dt><dd data-meta="status" data-status="in-review"><span class="tag">In review</span></dd></div>
     <div><dt>Owner</dt><dd data-meta="owner">Joe Gaudet</dd></div>
     <div><dt>Created</dt><dd data-meta="created"><time>2026-12-07</time></dd></div>
-    <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-07</time></dd></div>
+    <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-11</time></dd></div>
     <div><dt>One-pager</dt><dd data-meta="one-pager">None</dd></div>
     <div><dt>Related</dt><dd data-meta="related"><a href="../2026-12-06-lumberyard-for-teams/index.html">Lumberyard for Many Teams</a>, <a href="../2026-12-07-lumberyard-viewer-redesign/index.html">Lumberyard Viewer Redesign (superseded)</a>, <a href="../2026-12-07-team-livery/index.html">Team Livery (superseded)</a></dd></div>
   </dl>
@@ -1293,6 +1293,7 @@ Content-Type: image/svg+xml
   </article><article class="future" id="FW-2" data-kind="stretch" data-depends="WI-2">
     <h3><span class="future-id">FW-2</span>The theme goes into the frame</h3>
     <p>The app sends its theme to the page, so the page and the chrome change together.</p>
+    <p>Done: the owner chose it on 2026-12-09 (<a href="#DEC-7">DEC-7</a>). <code>PageFrame</code> sends the theme of the workspace when the page is ready and at each change. With the flag <code>kb.viewer-v2</code> off, the page stays light.</p>
   </article>
   <article class="future" id="FW-3" data-kind="spike" data-timebox="1d" data-reqs="NFR-5">
     <h3><span class="future-id">FW-3</span>Which SVG parser does the allowlist use?</h3>
@@ -1306,7 +1307,7 @@ Content-Type: image/svg+xml
 
 <section id="alternatives">
   <h2>Alternatives considered</h2>
-  <p>Three product decisions and three technical decisions.</p>
+  <p>Four product decisions and three technical decisions.</p>
   <h3>Product decisions</h3>
   <article class="decision" id="DEC-1" data-kind="product" data-reqs="FR-2 FR-5 FR-6">
     <h3><span class="decision-id">DEC-1</span>Which layout does the viewer use?</h3>
@@ -1346,6 +1347,17 @@ Content-Type: image/svg+xml
       </tbody>
     </table></div>
     <p class="revisit"><b>Revisit if:</b> Readers find the difference from the published copy confusing.</p>
+  </article><article class="decision" id="DEC-7" data-kind="product" data-reqs="FR-7">
+    <h3><span class="decision-id">DEC-7</span>Does the page in the frame take the theme of the workspace?</h3>
+    <p>The workspace has a light and a dark theme (<a href="#FR-7">FR-7</a>). Before this decision, the app sent <code>theme: light</code> to each page in the frame.</p>
+    <div class="table-wrap"><table class="options">
+      <thead><tr><th>Option</th><th>Cost</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr class="chosen"><td>The page takes the theme of the workspace, and each change of it</td><td>One more message in PageFrame</td><td>Chosen by the owner on 2026-12-09. The page and the chrome change together. <a href="#FW-2">FW-2</a></td></tr>
+        <tr class="do-nothing"><td>Do nothing: the page stays light</td><td>No cost</td><td>A light page in a dark workspace.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="revisit"><b>Revisit if:</b> Readers want a light page in a dark workspace.</p>
   </article>
   <h3>Technical decisions</h3>
   <article class="decision" id="DEC-4" data-kind="technical" data-reqs="FR-2">
@@ -1399,7 +1411,7 @@ Content-Type: image/svg+xml
 <section id="open-questions">
   <h2>Open questions</h2>
   <ul>
-    <li>Does the app send its theme to the page in the frame (FW-2)? Joe Gaudet answers before WI-1.</li><li>Does the Comments tab show the threads of the page only, or also a link to all open threads of the team? Joe Gaudet answers before WI-5.</li>
+<li>Does the Comments tab show the threads of the page only, or also a link to all open threads of the team? Joe Gaudet answers before WI-5.</li>
     <li>Does an ADR record DEC-5 and DEC-6? Joe Gaudet answers before WI-10.</li>
   </ul>
 </section>
@@ -1422,7 +1434,8 @@ Content-Type: image/svg+xml
   <div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody><tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>First version: the Viewer Redesign PRD (Option B) and the Team Livery PRD in one plan.</td></tr>
-      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-10 depends on WI-9: the logo is stored in the tenant_livery table.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>FR-13: the paper must give 4.5:1 under the muted text (the review of WI-11 and WI-12 found that a dark paper broke NFR-1). FR-16: the brand logo has an empty alt text, so a screen reader reads the team name one time.</td></tr></tbody>
+      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-10 depends on WI-9: the logo is stored in the tenant_livery table.</td></tr><tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>FR-13: the paper must give 4.5:1 under the muted text (the review of WI-11 and WI-12 found that a dark paper broke NFR-1). FR-16: the brand logo has an empty alt text, so a screen reader reads the team name one time.</td></tr>
+      <tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>DEC-7: the page in the frame takes the theme of the workspace (the decision of the owner of 2026-12-09). FW-2 is done, and its open question is closed.</td></tr></tbody>
   </table></div>
 </section>
 
