@@ -4,10 +4,12 @@ import Component from '@glimmer/component'
 import { service } from '@ember/service'
 import { modifier } from 'ember-modifier'
 import { Alert, ToggleGroup } from '@ember-joinery/ember'
+import type { DovetailService } from '@dovetail-ts/ember'
 import type DemoService from 'kb/services/demo'
 
 export default class DemoNotice extends Component {
   @service declare demo: DemoService
+  @service declare dovetail: DovetailService
 
   // The page of a page is as high as the window under the bars: it subtracts the notice too.
   measure = modifier((element: HTMLElement) => {
@@ -22,9 +24,26 @@ export default class DemoNotice extends Component {
     }
   })
 
-  switchTo = (login: string) => {
+  switchTo = async (login: string) => {
     // A press on the current person gives '': the person stays.
-    if (login) this.demo.demo?.switchTo(login)
+    if (!login) return
+    // The app starts again on a new local database, so a write that is still in the queue is
+    // lost. And the server keeps the write of the old person only while that person is signed in.
+    await this.#sent()
+    this.demo.demo?.switchTo(login)
+  }
+
+  /** Resolves when the queue of the app has no writes. */
+  #sent(): Promise<void> {
+    const sync = this.dovetail.sync as DovetailService['sync'] | undefined
+    if (!sync || sync.state.queued === 0) return Promise.resolve()
+    return new Promise(resolve => {
+      const stop = sync.onChange(state => {
+        if (state.queued > 0) return
+        stop()
+        resolve()
+      })
+    })
   }
 
   <template>

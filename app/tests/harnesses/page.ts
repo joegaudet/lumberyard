@@ -47,7 +47,11 @@ export class PageViewHarness extends ComponentHarness {
     return (await notice.count()) ? (await notice.text()).trim() : ''
   }
 
-  /** The page inside the frame. */
+  /**
+   * The page inside the frame. Wait for `isReady` before you use it: the harness enters the
+   * document that the frame has at that time. Before the page loads, that is the empty first
+   * document of the frame, and the page never comes into it.
+   */
   get frame(): FramePageHarness {
     return this.childHarness(FramePageHarness, { frame: testId('page-frame') })
   }
