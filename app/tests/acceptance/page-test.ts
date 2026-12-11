@@ -1,11 +1,14 @@
 // A page in the frame: the embed messages of Skillsaw between the app and the page.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { currentURL, visit } from '@ember/test-helpers'
+import { currentURL, settled, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
+import { clearLayout } from '../helpers/workspace.ts'
 import { MissingPageHarness, PageViewHarness } from '../harnesses/page.ts'
 import { CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
+import { LAYOUT_KEYS } from 'kb/services/layout'
+import type LayoutService from 'kb/services/layout'
 
 module('Acceptance | page', function (hooks) {
   setupApplicationTest(hooks)
@@ -56,5 +59,35 @@ module('Acceptance | page', function (hooks) {
     await new MissingPageHarness(ember()).text.should.contain(
       'The index has no page millwork/prd/nope',
     )
+  })
+
+  module('in the workspace (kb.viewer-v2)', function (hooks) {
+    hooks.beforeEach(clearLayout)
+    hooks.afterEach(clearLayout)
+    setupKb(hooks, { flags: { 'kb.viewer-v2': true } })
+
+    test('the page in the frame gets the dark theme that the reader chose', async function () {
+      localStorage.setItem(LAYOUT_KEYS.theme, 'dark')
+      await visit(`/ember-workbench/p/${CODEGEN}`)
+      const view = new PageViewHarness(ember())
+      await view.isReady.should.equal(true)
+      await view.frame.theme.should.equal('dark')
+    })
+
+    test('the page in the frame follows a change of the theme', async function (assert) {
+      localStorage.setItem(LAYOUT_KEYS.theme, 'light')
+      await visit(`/ember-workbench/p/${CODEGEN}`)
+      const view = new PageViewHarness(ember())
+      await view.isReady.should.equal(true)
+      await view.frame.theme.should.equal('light')
+      const layout = this.owner.lookup('service:layout') as LayoutService
+      layout.toggleTheme()
+      await settled()
+      assert.strictEqual(layout.theme, 'dark')
+      await view.frame.theme.should.equal('dark')
+      layout.toggleTheme()
+      await settled()
+      await view.frame.theme.should.equal('light')
+    })
   })
 })

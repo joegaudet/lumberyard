@@ -11,7 +11,10 @@ import { Alert } from '@ember-joinery/ember'
 import { pageIdAt } from 'kb/lib/kb-index'
 import type { IndexPage } from 'kb/lib/kb-index'
 import type ApiService from 'kb/services/api'
+import type FlagsService from 'kb/services/flags'
 import type KbService from 'kb/services/kb'
+import type LayoutService from 'kb/services/layout'
+import type { Theme } from 'kb/services/layout'
 import type LiveryService from 'kb/services/livery'
 
 /** A message of the page to the app. */
@@ -55,7 +58,9 @@ export interface PageFrameSignature {
 
 export default class PageFrame extends Component<PageFrameSignature> {
   @service declare api: ApiService
+  @service declare flags: FlagsService
   @service declare kb: KbService
+  @service declare layout: LayoutService
   @service declare livery: LiveryService
   @service declare router: RouterService
 
@@ -67,6 +72,13 @@ export default class PageFrame extends Component<PageFrameSignature> {
   #frame: HTMLIFrameElement | null = null
   /** The section of the last `go`. */
   #went: string | undefined
+  /** The theme of the last `theme` message. */
+  #sentTheme: Theme | undefined
+
+  /** The theme of the page: the theme of the workspace, or light with the old layout. */
+  get theme(): Theme {
+    return this.flags.viewerV2 ? this.layout.theme : 'light'
+  }
 
   get src(): string {
     return this.api.frameUrl(this.args.page.id)
@@ -99,6 +111,13 @@ export default class PageFrame extends Component<PageFrameSignature> {
     }
   })
 
+  /** Sends `theme` when the theme of the workspace changes, once the page is ready. */
+  sendTheme = modifier((_element: HTMLIFrameElement, [theme]: [Theme]) => {
+    if (!this.ready || theme === this.#sentTheme) return
+    this.#sentTheme = theme
+    this.#tell({ theme })
+  })
+
   /** Sends `go` when the section changes, once the page is ready. */
   goTo = modifier((_element: HTMLIFrameElement, [section]: [string | null | undefined]) => {
     if (!this.ready) return
@@ -119,8 +138,9 @@ export default class PageFrame extends Component<PageFrameSignature> {
   #receive(message: PageMessage, frame: Window): void {
     switch (message.type) {
       case 'ready':
-        // The app is light: the page follows it. Then the section of the URL, if any.
-        this.#tell({ theme: 'light' })
+        // The page takes the theme of the app. Then the section of the URL, if any.
+        this.#sentTheme = this.theme
+        this.#tell({ theme: this.#sentTheme })
         this.ready = true
         break
       case 'nav':
@@ -213,6 +233,7 @@ export default class PageFrame extends Component<PageFrameSignature> {
         allow='clipboard-write'
         data-test-page-frame
         {{this.frame}}
+        {{this.sendTheme this.theme}}
         {{this.goTo @section}}
       ></iframe>
       {{yield}}
