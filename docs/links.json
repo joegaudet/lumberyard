@@ -370,6 +370,296 @@
       ],
       "title": "The lumberyard skill and the scheduled task"
     },
+    "prd/2026-12-07-lumberyard-viewer-redesign#WI-1": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-1",
+        "FR-7",
+        "NFR-1"
+      ],
+      "title": "Livery tokens, LayoutService and the flag"
+    },
+    "prd/2026-12-07-lumberyard-viewer-redesign#WI-2": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1",
+        "DEC-2"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-2",
+        "FR-7",
+        "NFR-2"
+      ],
+      "title": "Workspace sidebar in place of the bar"
+    },
+    "prd/2026-12-07-lumberyard-viewer-redesign#WI-3": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-2"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-3",
+        "FR-4",
+        "FR-8"
+      ],
+      "title": "Page tree in the sidebar, with sticky headers"
+    },
+    "prd/2026-12-07-lumberyard-viewer-redesign#WI-4": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-5"
+      ],
+      "title": "Page toolbar"
+    },
+    "prd/2026-12-07-lumberyard-viewer-redesign#WI-5": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-4"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-6",
+        "FR-9"
+      ],
+      "title": "Inspector with Comments, Outline and Details"
+    },
+    "prd/2026-12-07-lumberyard-viewer-redesign#WI-6": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-3",
+        "WI-5"
+      ],
+      "issue": null,
+      "reqs": [
+        "NFR-3"
+      ],
+      "title": "Drawers below 768px and the demo fixtures"
+    },
+    "prd/2026-12-07-lumberyard-viewer-redesign#WI-7": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-6"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-1"
+      ],
+      "title": "Remove the old layout and the flag"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-1": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-1",
+        "FR-7",
+        "NFR-1"
+      ],
+      "title": "Livery tokens, LayoutService and the flag"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-10": {
+      "adrs": [],
+      "decisions": [
+        "DEC-5",
+        "DEC-6"
+      ],
+      "depends": [
+        "WI-9"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-14",
+        "NFR-5",
+        "NFR-6"
+      ],
+      "title": "Logo check, upload and serve"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-11": {
+      "adrs": [],
+      "decisions": [
+        "DEC-3"
+      ],
+      "depends": [
+        "WI-8",
+        "WI-2"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-16",
+        "FR-17",
+        "FR-18"
+      ],
+      "title": "Apply the livery to the workspace and the pages"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-12": {
+      "adrs": [],
+      "decisions": [
+        "DEC-5"
+      ],
+      "depends": [
+        "WI-9",
+        "WI-10",
+        "WI-11"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-12",
+        "FR-13",
+        "FR-14",
+        "NFR-4"
+      ],
+      "title": "Team livery settings screen"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-13": {
+      "adrs": [],
+      "decisions": [
+        "DEC-2"
+      ],
+      "depends": [
+        "WI-12"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10"
+      ],
+      "title": "Guide page and the flag removal"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-2": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1",
+        "DEC-4"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-2",
+        "FR-7",
+        "NFR-2"
+      ],
+      "title": "Workspace sidebar in place of the bar"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-3": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-2"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-3",
+        "FR-4",
+        "FR-8"
+      ],
+      "title": "Page tree in the sidebar, with sticky headers"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-4": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-5"
+      ],
+      "title": "Page toolbar"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-5": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-4"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-6",
+        "FR-9"
+      ],
+      "title": "Inspector with Comments, Outline and Details"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-6": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-3",
+        "WI-5"
+      ],
+      "issue": null,
+      "reqs": [
+        "NFR-3"
+      ],
+      "title": "Drawers below 768px and the demo fixtures"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-7": {
+      "adrs": [],
+      "decisions": [],
+      "depends": [
+        "WI-6"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-1"
+      ],
+      "title": "Remove the old layout and the flag"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-8": {
+      "adrs": [],
+      "decisions": [
+        "DEC-2"
+      ],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-11",
+        "FR-15"
+      ],
+      "title": "Read the repo livery and resolve the effective livery"
+    },
+    "prd/2026-12-07-reskin-and-team-livery#WI-9": {
+      "adrs": [],
+      "decisions": [
+        "DEC-2"
+      ],
+      "depends": [
+        "WI-8"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-10",
+        "FR-12",
+        "FR-13"
+      ],
+      "title": "tenant_livery table, save and delete"
+    },
     "prd/2026-12-07-storage-and-hosting-modes#WI-1": {
       "adrs": [],
       "decisions": [
@@ -561,6 +851,99 @@
         "FR-9"
       ],
       "title": "Lumberyard marketing site: modes and Docker"
+    },
+    "prd/2026-12-07-team-livery#WI-1": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-2",
+        "FR-6"
+      ],
+      "title": "Read the repo livery and resolve the effective livery"
+    },
+    "prd/2026-12-07-team-livery#WI-2": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-1",
+        "FR-3",
+        "FR-4"
+      ],
+      "title": "tenant_livery table, save and delete"
+    },
+    "prd/2026-12-07-team-livery#WI-3": {
+      "adrs": [],
+      "decisions": [
+        "DEC-3",
+        "DEC-4"
+      ],
+      "depends": [],
+      "issue": null,
+      "reqs": [
+        "FR-5",
+        "NFR-2",
+        "NFR-3"
+      ],
+      "title": "Logo check, upload and serve"
+    },
+    "prd/2026-12-07-team-livery#WI-4": {
+      "adrs": [],
+      "decisions": [
+        "DEC-2"
+      ],
+      "depends": [
+        "WI-1"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-7",
+        "FR-8",
+        "FR-9"
+      ],
+      "title": "Apply the livery to the workspace and the pages"
+    },
+    "prd/2026-12-07-team-livery#WI-5": {
+      "adrs": [],
+      "decisions": [
+        "DEC-3"
+      ],
+      "depends": [
+        "WI-2",
+        "WI-3",
+        "WI-4"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-3",
+        "FR-4",
+        "FR-5",
+        "NFR-1"
+      ],
+      "title": "Team livery settings screen"
+    },
+    "prd/2026-12-07-team-livery#WI-6": {
+      "adrs": [],
+      "decisions": [
+        "DEC-1"
+      ],
+      "depends": [
+        "WI-5"
+      ],
+      "issue": null,
+      "reqs": [
+        "FR-1"
+      ],
+      "title": "Guide page and the flag removal"
     }
   },
   "pages": {
@@ -627,11 +1010,32 @@
       "title": "Lumberyard for Many Teams",
       "tracker": null
     },
+    "prd/2026-12-07-lumberyard-viewer-redesign": {
+      "kind": "prd",
+      "onePager": null,
+      "path": "docs/prd/2026-12-07-lumberyard-viewer-redesign/index.html",
+      "title": "Lumberyard Viewer Redesign",
+      "tracker": null
+    },
+    "prd/2026-12-07-reskin-and-team-livery": {
+      "kind": "prd",
+      "onePager": null,
+      "path": "docs/prd/2026-12-07-reskin-and-team-livery/index.html",
+      "title": "Lumberyard Re-skin and Team Livery",
+      "tracker": null
+    },
     "prd/2026-12-07-storage-and-hosting-modes": {
       "kind": "prd",
       "onePager": null,
       "path": "docs/prd/2026-12-07-storage-and-hosting-modes/index.html",
       "title": "Storage and Hosting Modes",
+      "tracker": null
+    },
+    "prd/2026-12-07-team-livery": {
+      "kind": "prd",
+      "onePager": null,
+      "path": "docs/prd/2026-12-07-team-livery/index.html",
+      "title": "Team Livery",
       "tracker": null
     }
   },

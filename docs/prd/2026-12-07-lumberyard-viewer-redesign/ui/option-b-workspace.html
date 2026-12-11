@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- skillsaw:design -->
+<meta name="skillsaw:design" content="Joinery (zinc) + Lumberyard">
+<title>Option B: Three-pane workspace</title>
+<style>
+/* The styles of Lumberyard, the knowledge base app. The app is a tool: the Joinery tokens (zinc), the dark
+   Workbench bar (BRAND.md, section 2) and the Workbench orange for the active parts. */
+
+:root {
+  --kb-accent: #fb923c;
+  --kb-accent-strong: #c2410c;
+  --kb-bar: #0b0b14;
+  --kb-highlight: rgb(251 146 60 / 0.3);
+  --kb-highlight-active: rgb(251 146 60 / 0.6);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+
+.kb-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.kb-muted {
+  color: var(--muted-foreground);
+  font-size: 0.875em;
+}
+
+.kb-error {
+  color: var(--destructive);
+  font-size: 0.875rem;
+}
+
+/* ---------- the bar ---------- */
+
+.kb-bar {
+  background: var(--kb-bar) !important;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  color-scheme: dark;
+}
+
+.kb-nav {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 56px;
+  padding-inline: 1rem;
+  color: #cbd5e1;
+}
+
+.kb-nav a,
+.kb-nav a:visited {
+  color: #cbd5e1;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.kb-nav a:hover,
+.kb-nav a.active {
+  color: #f8fafc;
+}
+
+.kb-nav .kb-brand,
+.kb-nav .kb-brand:visited {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #f8fafc;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.kb-nav .kb-team {
+  gap: 0.375rem;
+  max-width: 14rem;
+  font-weight: 600;
+}
+
+.kb-nav .kb-team span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-nav .kb-team:hover,
+.kb-nav .kb-team[aria-expanded='true'] {
+  background: rgb(255 255 255 / 0.12);
+  color: #f8fafc;
+}
+
+.kb-team-list {
+  min-width: 16rem;
+}
+
+.kb-team-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  white-space: nowrap;
+}
+
+.kb-links {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kb-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+.kb-nav button,
+.kb-nav [data-slot='button'] {
+  color: #f8fafc;
+}
+
+.kb-sync {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.kb-sign-in {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.kb-dead-letters {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
+@media (max-width: 720px) {
+  .wide-only,
+  .kb-sync [role='status']:last-child {
+    display: none;
+  }
+
+  .kb-nav {
+    gap: 0.75rem;
+  }
+
+  .kb-nav a {
+    font-size: 14px;
+  }
+}
+
+.kb-popover {
+  display: grid;
+  gap: 0.5rem;
+  width: min(20rem, 90vw);
+}
+
+.kb-inbox {
+  width: min(26rem, 94vw);
+  max-height: 70vh;
+  overflow: auto;
+}
+
+/* ---------- pages ---------- */
+
+.kb-main {
+  min-height: 0;
+}
+
+.kb-page {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.kb-page--wide {
+  max-width: 90rem;
+}
+
+.kb-page-head h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+}
+
+.kb-page-head {
+  margin-bottom: 1.25rem;
+}
+
+/* ---------- the tree ---------- */
+
+.kb-tree {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.kb-tree-project-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.kb-tree-group-title {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+}
+
+.kb-tree-pages,
+.kb-tree-children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kb-tree-children {
+  margin-inline-start: 1rem;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 0.5rem;
+}
+
+.kb-tree-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.375rem;
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+}
+
+.kb-tree-link:hover,
+.kb-tree-link:focus-visible {
+  background: var(--accent);
+}
+
+/* ---------- search ---------- */
+
+.kb-search input {
+  width: 100%;
+}
+
+.kb-search-results {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.kb-search-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.kb-search-link:hover {
+  background: var(--accent);
+}
+
+.kb-search-title mark {
+  background: var(--kb-highlight);
+  color: inherit;
+}
+
+/* ---------- a page: the frame and the margin ---------- */
+
+.kb-reader {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 57px);
+  height: calc(100dvh - 57px);
+}
+
+.kb-reader-head {
+  padding: 0.75rem 1rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.kb-reader-head h1 {
+  margin: 0.125rem 0 0.375rem;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+.kb-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+}
+
+.kb-crumbs a {
+  color: inherit;
+}
+
+.kb-reader-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.kb-reader-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  flex: 1;
+  min-height: 0;
+}
+
+.kb-reader-body:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kb-frame-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.kb-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+
+.kb-frame-notice {
+  margin: 0.5rem;
+}
+
+@media (max-width: 900px) {
+  .kb-reader {
+    height: auto;
+  }
+
+  .kb-reader-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kb-frame {
+    height: 75vh;
+  }
+}
+
+/* ---------- the open comments ---------- */
+
+.kb-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.kb-filter {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.kb-filter--grow {
+  flex: 1 1 16rem;
+}
+
+.kb-filter-count {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+}
+
+.kb-grid-box {
+  height: min(70vh, 40rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+</style>
+<!-- /skillsaw:design -->
+</head>
+<body>
+<!-- skillsaw:content -->
+<link rel="stylesheet" href="tokens.css">
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--text); font-family: var(--font-sans); font-size: var(--text-md); line-height: var(--leading-body); }
+  * { box-sizing: border-box; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :where(a, button, [tabindex]):focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
+  .ob-skip { position: absolute; left: var(--space-2); top: -100px; z-index: 10; padding: var(--space-2) var(--space-3); background: var(--surface); color: var(--ink); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
+  .ob-skip:focus { top: var(--space-2); }
+  .ob-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .ob { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--rail-width); height: 100vh; transition: grid-template-columns var(--duration) var(--ease); }
+  .ob[data-sidebar="closed"] { grid-template-columns: 56px minmax(0, 1fr) var(--rail-width); }
+  .ob[data-pane="closed"] { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 0; }
+  .ob[data-sidebar="closed"][data-pane="closed"] { grid-template-columns: 56px minmax(0, 1fr) 0; }
+
+  /* ---------- left sidebar ---------- */
+  .ob-side { display: flex; flex-direction: column; min-height: 0; border-inline-end: 1px solid var(--line); background: var(--paper); }
+  .ob-side-top { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-3) var(--space-2); }
+  .ob-team { flex: 1; display: flex; align-items: center; gap: var(--space-2); min-height: 32px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); font-weight: 600; color: var(--ink); text-align: start; }
+  .ob-team:hover, .ob-item:hover, .ob-icon:hover, .ob-page:hover { background: var(--accent-soft); }
+  .ob-mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-sm); background: var(--accent); color: var(--surface); font-size: var(--text-xs); font-weight: 700; flex: none; }
+  .ob-icon { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-md); color: var(--muted); flex: none; }
+  .ob-icon svg, .ob-item svg { width: 16px; height: 16px; }
+  .ob-search { display: flex; align-items: center; gap: var(--space-2); margin: 0 var(--space-3) var(--space-2); min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--muted); font-size: var(--text-sm); }
+  .ob-search kbd, .ob-kbd { margin-inline-start: auto; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--muted); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 0 var(--space-1); }
+  .ob-nav { list-style: none; margin: 0; padding: 0 var(--space-3) var(--space-2); border-bottom: 1px solid var(--line); }
+  .ob-item { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-md); color: var(--text); text-decoration: none; font-size: var(--text-sm); }
+  .ob-item[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+  .ob-badge { margin-inline-start: auto; min-width: 20px; padding: 0 var(--space-1); border-radius: var(--radius-pill); background: var(--accent); color: var(--surface); font-size: var(--text-xs); font-weight: 600; text-align: center; }
+
+  .ob-tree { flex: 1; overflow-y: auto; padding: 0 var(--space-3) var(--space-4); }
+  .ob-project { margin: 0; }
+  .ob-project-name { position: sticky; top: 0; z-index: 2; margin: 0; background: var(--paper); }
+  .ob-project-name button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 32px; padding: var(--space-2) var(--space-2) var(--space-1); font-size: var(--text-sm); font-weight: 700; color: var(--ink); text-align: start; }
+  .ob-project-name .ob-count { margin-inline-start: auto; font-weight: 400; font-size: var(--text-xs); color: var(--muted); }
+  .ob-chev { transition: transform var(--duration) var(--ease); width: 12px; height: 12px; color: var(--muted); }
+  [aria-expanded="false"] > .ob-chev { transform: rotate(-90deg); }
+  .ob-group-title { position: sticky; top: 36px; z-index: 1; margin: 0; padding: var(--space-2) var(--space-2) var(--space-1) var(--space-5); background: var(--paper); font-size: var(--text-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .ob-pages { list-style: none; margin: 0; padding: 0 0 0 var(--space-4); }
+  .ob-pages .ob-pages { padding-inline-start: var(--space-4); border-inline-start: 1px solid var(--line-strong); margin-inline-start: var(--space-3); }
+  .ob-page { display: flex; align-items: baseline; gap: var(--space-2); min-height: 28px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); color: var(--text); text-decoration: none; font-size: var(--text-sm); line-height: var(--leading-tight); }
+  .ob-page[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+  .ob-kind { flex: none; font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; color: var(--muted); }
+  .ob-project[data-open="false"] .ob-group { display: none; }
+
+  .ob-side-foot { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line); font-size: var(--text-sm); }
+  .ob-avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-pill); background: var(--info-bg); color: var(--info); font-size: var(--text-xs); font-weight: 700; flex: none; }
+  .ob-avatar--ben { background: var(--ok-bg); color: var(--ok); }
+  .ob-who { flex: 1; color: var(--ink); }
+  .ob-who small { display: block; color: var(--muted); font-size: var(--text-xs); }
+
+  /* collapsed: an icon rail */
+  .ob[data-sidebar="closed"] .ob-side :is(.ob-team span:not(.ob-mark), .ob-search, .ob-item span, .ob-badge, .ob-tree, .ob-who, .ob-theme) { display: none; }
+  .ob[data-sidebar="closed"] .ob-side-top { flex-direction: column; padding: var(--space-3) var(--space-2); }
+  .ob[data-sidebar="closed"] .ob-team { flex: none; padding: var(--space-1); }
+  .ob[data-sidebar="closed"] .ob-nav { padding: var(--space-2); }
+  .ob[data-sidebar="closed"] .ob-item { justify-content: center; padding: 0; }
+  .ob[data-sidebar="closed"] .ob-side-foot { justify-content: center; margin-top: auto; padding-inline: var(--space-2); }
+
+  /* ---------- document ---------- */
+  .ob-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
+  .ob-toolbar { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-4); border-bottom: 1px solid var(--line); font-size: var(--text-sm); }
+  .ob-crumbs { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; color: var(--muted); min-width: 0; }
+  .ob-crumbs li + li::before { content: "/"; margin-inline-end: var(--space-2); color: var(--line-strong); }
+  .ob-crumbs a { color: inherit; text-decoration: none; }
+  .ob-crumbs a:hover { color: var(--ink); text-decoration: underline; }
+  .ob-crumbs [aria-current] { color: var(--ink); font-weight: 600; }
+  .ob-tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 var(--space-2); border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 600; background: var(--paper); color: var(--muted); border: 1px solid var(--line-strong); }
+  .ob-tag--draft { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+  .ob-tools { display: flex; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
+  .ob-link { color: var(--accent-ink); font-weight: 600; text-decoration: none; padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); }
+  .ob-link:hover { background: var(--accent-soft); }
+
+  .ob-doc { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { .ob-doc { scroll-behavior: auto; } }
+  .ob-article { max-width: var(--measure); margin: 0 auto; padding: var(--space-7) var(--space-6) var(--space-8); }
+  .ob-eyebrow { margin: 0 0 var(--space-2); font-size: var(--text-xs); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .ob-article h1 { margin: 0 0 var(--space-3); font-size: var(--text-2xl); line-height: var(--leading-tight); letter-spacing: -0.02em; color: var(--ink); }
+  .ob-lead { margin: 0 0 var(--space-5); font-size: var(--text-lg); line-height: 1.5; color: var(--text); }
+  .ob-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4) var(--space-5); margin: 0 0 var(--space-6); padding: var(--space-5) 0; border-block: 1px solid var(--line); }
+  .ob-meta dt { margin-bottom: var(--space-1); font-size: var(--text-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .ob-meta dd { margin: 0; color: var(--ink); font-size: var(--text-sm); }
+  .ob-meta a, .ob-article a { color: var(--accent-ink); }
+  .ob-article h2 { margin: var(--space-6) 0 var(--space-3); font-size: var(--text-xl); line-height: var(--leading-tight); color: var(--ink); scroll-margin-top: var(--space-4); }
+  .ob-article p { margin: 0 0 var(--space-4); }
+  .ob-article ul { margin: 0 0 var(--space-4); padding-inline-start: var(--space-5); }
+  mark.ob-hl { background: var(--highlight); color: inherit; border-radius: 2px; padding: 0 1px; cursor: pointer; transition: background var(--duration) var(--ease); }
+  mark.ob-hl[data-active] { background: var(--highlight-active); box-shadow: 0 2px 0 var(--accent); }
+  .ob-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); margin-bottom: var(--space-4); }
+  .ob-table th, .ob-table td { text-align: start; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); }
+  .ob-table th { color: var(--muted); font-weight: 600; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .06em; }
+
+  /* ---------- inspector ---------- */
+  .ob-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-inline-start: 1px solid var(--line); background: var(--paper); }
+  .ob[data-pane="closed"] .ob-pane { visibility: hidden; border: 0; }
+  .ob-tabs { display: flex; gap: var(--space-1); padding: var(--space-2) var(--space-3) 0; border-bottom: 1px solid var(--line); min-width: var(--rail-width); }
+  .ob-tab { min-height: 36px; padding: 0 var(--space-3); border-bottom: 2px solid transparent; font-size: var(--text-sm); font-weight: 600; color: var(--muted); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+  .ob-tab:hover { color: var(--ink); }
+  .ob-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  .ob-tab .ob-count { font-weight: 400; color: var(--muted); }
+  .ob-panel { flex: 1; overflow-y: auto; padding: var(--space-4); min-width: var(--rail-width); }
+  .ob-panel[hidden] { display: none; }
+
+  .ob-thread { margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-subtle); cursor: pointer; transition: border-color var(--duration) var(--ease); }
+  .ob-thread:hover { border-color: var(--line-strong); }
+  .ob-thread[data-active] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-subtle); }
+  .ob-quote { margin: 0 0 var(--space-3); padding-inline-start: var(--space-2); border-inline-start: 3px solid var(--accent-line); color: var(--muted); font-size: var(--text-sm); font-style: italic; }
+  .ob-msg { display: grid; grid-template-columns: 28px 1fr; gap: var(--space-1) var(--space-2); margin-bottom: var(--space-3); font-size: var(--text-sm); }
+  .ob-msg .ob-avatar { grid-row: span 2; }
+  .ob-msg b { color: var(--ink); }
+  .ob-msg time { color: var(--muted); font-size: var(--text-xs); margin-inline-start: var(--space-1); }
+  .ob-msg p { margin: 0; grid-column: 2; }
+  .ob-reply { display: flex; gap: var(--space-2); }
+  .ob-reply input { flex: 1; min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); }
+  .ob-reply input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+  .ob-btn { min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-md); font-size: var(--text-sm); font-weight: 600; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); }
+  .ob-btn--primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+  .ob-thread-foot { display: flex; justify-content: space-between; align-items: center; font-size: var(--text-xs); color: var(--muted); }
+
+  .ob-outline { list-style: none; margin: 0; padding: 0; border-inline-start: 1px solid var(--line-strong); }
+  .ob-outline a { display: block; min-height: 28px; padding: var(--space-1) var(--space-3); margin-inline-start: -1px; border-inline-start: 2px solid transparent; color: var(--text); text-decoration: none; font-size: var(--text-sm); }
+  .ob-outline a:hover { color: var(--ink); background: var(--accent-soft); }
+  .ob-outline a[aria-current="location"] { border-inline-start-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .ob-details { margin: 0; display: grid; gap: var(--space-3); font-size: var(--text-sm); }
+  .ob-details dt { font-size: var(--text-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .ob-details dd { margin: 0; color: var(--ink); }
+  .ob-details a { color: var(--accent-ink); }
+  .ob-panel h2 { margin: 0 0 var(--space-3); font-size: var(--text-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+</style>
+
+<a class="ob-skip" href="#ob-doc">Go to the page</a>
+<div class="ob" id="ob" data-sidebar="open" data-pane="open">
+  <nav class="ob-side" id="ob-side" aria-label="Team">
+    <div class="ob-side-top">
+      <button class="ob-team" type="button" aria-haspopup="menu" aria-label="Team: Ember Workbench. Change the team">
+        <span class="ob-mark" aria-hidden="true">EW</span><span>Ember Workbench</span>
+        <span aria-hidden="true">▾</span>
+      </button>
+      <button class="ob-icon" type="button" id="ob-side-toggle" aria-controls="ob-side" aria-expanded="true" aria-label="Close the sidebar (⌘B)" title="Close the sidebar (⌘B)">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg>
+      </button>
+    </div>
+    <button class="ob-search" type="button">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+      Search pages<kbd>⌘K</kbd>
+    </button>
+    <ul class="ob-nav">
+      <li><a class="ob-item" href="#" aria-current="page"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z"/></svg><span>Pages</span></a></li>
+      <li><a class="ob-item" href="#" aria-label="Comments, 3 open"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3h12v8H7l-3 3v-3H2z"/></svg><span>Comments</span><span class="ob-badge" aria-hidden="true">3</span></a></li>
+      <li><a class="ob-item" href="#"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 2h10v12H3zM5.5 5h5M5.5 8h5M5.5 11h3"/></svg><span>Notes</span></a></li>
+      <li><a class="ob-item" href="#" aria-label="Inbox, 2 unread"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 9h3l1 2h4l1-2h3M2 9l2-6h8l2 6v4H2z"/></svg><span>Inbox</span><span class="ob-badge" aria-hidden="true">2</span></a></li>
+    </ul>
+    <div class="ob-tree" aria-label="Pages of the team" role="group">
+      <section class="ob-project" data-open="true">
+        <h2 class="ob-project-name"><button type="button" aria-expanded="true"><svg class="ob-chev" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 4.5h6L6 8z"/></svg>Millwork<span class="ob-count">4 pages</span></button></h2>
+        <div class="ob-group">
+          <h3 class="ob-group-title">Codegen</h3>
+          <ul class="ob-pages">
+            <li><a class="ob-page" href="#" aria-current="page"><span class="ob-kind">PRD</span>Codegen from one contract</a>
+              <ul class="ob-pages"><li><a class="ob-page" href="#"><span class="ob-kind">ADR</span>Use one contract for the codegen</a></li></ul>
+            </li>
+          </ul>
+        </div>
+        <div class="ob-group">
+          <h3 class="ob-group-title">Release</h3>
+          <ul class="ob-pages">
+            <li><a class="ob-page" href="#"><span class="ob-kind">PRD</span>Trusted publishing for each package</a></li>
+            <li><a class="ob-page" href="#"><span class="ob-kind">ADR</span>Publish from CI with OIDC</a></li>
+          </ul>
+        </div>
+      </section>
+      <section class="ob-project" data-open="true">
+        <h2 class="ob-project-name"><button type="button" aria-expanded="true"><svg class="ob-chev" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 4.5h6L6 8z"/></svg>Dovetail<span class="ob-count">3 pages</span></button></h2>
+        <div class="ob-group">
+          <h3 class="ob-group-title">Sync</h3>
+          <ul class="ob-pages">
+            <li><a class="ob-page" href="#"><span class="ob-kind">PRD</span>Offline writes that always arrive</a>
+              <ul class="ob-pages"><li><a class="ob-page" href="#"><span class="ob-kind">ADR</span>Queue writes in IndexedDB</a></li></ul>
+            </li>
+            <li><a class="ob-page" href="#"><span class="ob-kind">NOTE</span>Conflict cases from the field</a></li>
+          </ul>
+        </div>
+      </section>
+      <section class="ob-project" data-open="true">
+        <h2 class="ob-project-name"><button type="button" aria-expanded="true"><svg class="ob-chev" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 4.5h6L6 8z"/></svg>Benchdog<span class="ob-count">3 pages</span></button></h2>
+        <div class="ob-group">
+          <h3 class="ob-group-title">Observe</h3>
+          <ul class="ob-pages">
+            <li><a class="ob-page" href="#"><span class="ob-kind">PRD</span>Traces with links to the code</a></li>
+            <li><a class="ob-page" href="#"><span class="ob-kind">ADR</span>Keep spans in Postgres</a></li>
+            <li><a class="ob-page" href="#"><span class="ob-kind">PRD</span>Replay inspector</a></li>
+          </ul>
+        </div>
+      </section>
+      <section class="ob-project" data-open="true">
+        <h2 class="ob-project-name"><button type="button" aria-expanded="true"><svg class="ob-chev" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 4.5h6L6 8z"/></svg>Lumberyard<span class="ob-count">2 pages</span></button></h2>
+        <div class="ob-group">
+          <h3 class="ob-group-title">Teams</h3>
+          <ul class="ob-pages">
+            <li><a class="ob-page" href="#"><span class="ob-kind">PRD</span>Lumberyard for many teams</a></li>
+            <li><a class="ob-page" href="#"><span class="ob-kind">ADR</span>Tenants share one database</a></li>
+          </ul>
+        </div>
+      </section>
+    </div>
+    <div class="ob-side-foot">
+      <span class="ob-avatar" aria-hidden="true">AR</span>
+      <span class="ob-who">Ana Ruiz<small>Online · Saved</small></span>
+      <button class="ob-icon ob-theme" type="button" id="ob-theme" aria-label="Use the dark theme" title="Change the theme">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3 4.5 4.5 0 0 0 13 9.5z"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <main class="ob-main" aria-label="Page">
+    <div class="ob-toolbar">
+      <ol class="ob-crumbs" aria-label="Breadcrumb">
+        <li><a href="#">Millwork</a></li>
+        <li><a href="#">Codegen</a></li>
+        <li><span aria-current="page">Codegen from one contract</span></li>
+      </ol>
+      <span class="ob-tag">PRD</span>
+      <span class="ob-tag ob-tag--draft">Draft</span>
+      <div class="ob-tools">
+        <a class="ob-link" href="#">Open the published page ↗</a>
+        <button class="ob-icon" type="button" id="ob-pane-toggle" aria-controls="ob-pane" aria-expanded="true" aria-label="Close the side panel (⌘.)" title="Close the side panel (⌘.)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="ob-doc" id="ob-doc" tabindex="-1">
+      <article class="ob-article">
+        <p class="ob-eyebrow">Product requirements</p>
+        <h1>Codegen from one contract</h1>
+        <p class="ob-lead">Millwork makes the models, the serializers and the API client from one OpenAPI contract, so the three never drift.</p>
+        <dl class="ob-meta">
+          <div><dt>Status</dt><dd><span class="ob-tag ob-tag--draft">Draft</span></dd></div>
+          <div><dt>Owner</dt><dd>Bo Lund</dd></div>
+          <div><dt>Created</dt><dd>2026-11-20</dd></div>
+          <div><dt>Updated</dt><dd>2026-11-22</dd></div>
+          <div><dt>One-pager</dt><dd>None</dd></div>
+          <div style="grid-column: span 3"><dt>Related</dt><dd><a href="#">ADR-0001 Use one contract for the codegen</a></dd></div>
+        </dl>
+        <h2 id="summary">Summary</h2>
+        <p>Today each app writes its models, its serializers and its API client by hand. <mark class="ob-hl" data-thread="t1">The three drift: a field that the API adds does not get to the model for weeks.</mark> This PRD makes one contract the source of the three. It has six requirements. The part with the most risk is the change of the serializers.</p>
+        <h2 id="problem">Problem and context</h2>
+        <p>Three teams keep 41 models by hand. In the last quarter, 9 bugs came from a field that one layer had and another did not.</p>
+        <p><mark class="ob-hl" data-thread="t2">A contract test runs only in CI, so a developer finds the drift after the push, not before.</mark> The fix takes a second pull request each time.</p>
+        <table class="ob-table">
+          <thead><tr><th scope="col">Layer</th><th scope="col">Written by</th><th scope="col">Drift bugs (Q3)</th></tr></thead>
+          <tbody><tr><td>Models</td><td>Hand</td><td>4</td></tr><tr><td>Serializers</td><td>Hand</td><td>3</td></tr><tr><td>API client</td><td>Hand</td><td>2</td></tr></tbody>
+        </table>
+        <h2 id="goals">Goals and non-goals</h2>
+        <ul><li>Zero drift bugs between the contract and the three layers.</li><li>A new field gets to all three layers in one pull request.</li></ul>
+        <h2 id="requirements">Requirements</h2>
+        <p>FR-1 to FR-6 and NFR-1. Each has acceptance criteria in Gherkin.</p>
+      </article>
+    </div>
+  </main>
+
+  <aside class="ob-pane" id="ob-pane" aria-label="Side panel">
+    <div class="ob-tabs" role="tablist" aria-label="Side panel">
+      <button class="ob-tab" role="tab" id="tab-comments" aria-controls="panel-comments" aria-selected="true" tabindex="0">Comments <span class="ob-count">2</span></button>
+      <button class="ob-tab" role="tab" id="tab-outline" aria-controls="panel-outline" aria-selected="false" tabindex="-1">Outline</button>
+      <button class="ob-tab" role="tab" id="tab-details" aria-controls="panel-details" aria-selected="false" tabindex="-1">Details</button>
+    </div>
+    <div class="ob-panel" role="tabpanel" id="panel-comments" aria-labelledby="tab-comments" tabindex="0">
+      <article class="ob-thread" data-thread="t1" tabindex="0" aria-label="Thread by Ana Ruiz">
+        <p class="ob-quote">The three drift: a field that the API adds…</p>
+        <div class="ob-msg"><span class="ob-avatar" aria-hidden="true">AR</span><span><b>Ana Ruiz</b><time datetime="2026-11-21">2 d</time></span><p>Can we give the real number of weeks? The support log says 3 weeks on average.</p></div>
+        <div class="ob-msg"><span class="ob-avatar ob-avatar--ben" aria-hidden="true">BO</span><span><b>Ben Okafor</b><time datetime="2026-11-22">1 d</time></span><p>Yes. I will add it with the source.</p></div>
+        <div class="ob-reply"><label class="ob-hidden" for="r1">Reply to Ana Ruiz</label><input id="r1" placeholder="Reply"><button class="ob-btn" type="button">Resolve</button></div>
+      </article>
+      <article class="ob-thread" data-thread="t2" tabindex="0" aria-label="Thread by Ben Okafor">
+        <p class="ob-quote">A contract test runs only in CI…</p>
+        <div class="ob-msg"><span class="ob-avatar ob-avatar--ben" aria-hidden="true">BO</span><span><b>Ben Okafor</b><time datetime="2026-11-22">1 d</time></span><p>A pre-commit hook can run the contract test in 2 s. Do we put it in scope?</p></div>
+        <div class="ob-thread-foot"><span>1 message · Open</span><button class="ob-btn ob-btn--primary" type="button">Reply</button></div>
+      </article>
+    </div>
+    <div class="ob-panel" role="tabpanel" id="panel-outline" aria-labelledby="tab-outline" tabindex="0" hidden>
+      <h2>On this page</h2>
+      <ul class="ob-outline">
+        <li><a href="#summary" aria-current="location">Summary</a></li>
+        <li><a href="#problem">Problem and context</a></li>
+        <li><a href="#goals">Goals and non-goals</a></li>
+        <li><a href="#requirements">Requirements</a></li>
+      </ul>
+    </div>
+    <div class="ob-panel" role="tabpanel" id="panel-details" aria-labelledby="tab-details" tabindex="0" hidden>
+      <h2>Details</h2>
+      <dl class="ob-details">
+        <div><dt>Owner</dt><dd>Bo Lund</dd></div>
+        <div><dt>Created</dt><dd>2026-11-20</dd></div>
+        <div><dt>Updated</dt><dd>2026-11-22</dd></div>
+        <div><dt>Related</dt><dd><a href="#">ADR-0001 Use one contract for the codegen</a></dd></div>
+        <div><dt>Source</dt><dd><code>docs/prd/2026-11-20-codegen/index.html</code></dd></div>
+      </dl>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const shell = document.getElementById('ob');
+  const sideBtn = document.getElementById('ob-side-toggle');
+  const paneBtn = document.getElementById('ob-pane-toggle');
+  const themeBtn = document.getElementById('ob-theme');
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+
+  const setSide = open => {
+    shell.dataset.sidebar = open ? 'open' : 'closed';
+    sideBtn.setAttribute('aria-expanded', open);
+    sideBtn.setAttribute('aria-label', open ? 'Close the sidebar (⌘B)' : 'Open the sidebar (⌘B)');
+  };
+  const setPane = open => {
+    shell.dataset.pane = open ? 'open' : 'closed';
+    paneBtn.setAttribute('aria-expanded', open);
+    paneBtn.setAttribute('aria-label', open ? 'Close the side panel (⌘.)' : 'Open the side panel (⌘.)');
+  };
+  const setTheme = dark => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    themeBtn.setAttribute('aria-label', dark ? 'Use the light theme' : 'Use the dark theme');
+  };
+  const select = (tab, focus) => {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (focus) tab.focus();
+  };
+  const activate = id => {
+    document.querySelectorAll('[data-thread]').forEach(el => el.toggleAttribute('data-active', el.dataset.thread === id));
+  };
+
+  sideBtn.onclick = () => setSide(shell.dataset.sidebar !== 'open');
+  paneBtn.onclick = () => setPane(shell.dataset.pane !== 'open');
+  themeBtn.onclick = () => setTheme(document.documentElement.dataset.theme !== 'dark');
+  document.querySelectorAll('.ob-project-name button').forEach(btn => btn.onclick = () => {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', open);
+    btn.closest('.ob-project').dataset.open = open;
+  });
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => select(tab);
+    tab.onkeydown = e => {
+      const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (n === undefined) return;
+      e.preventDefault();
+      select(tabs[(n + tabs.length) % tabs.length], true);
+    };
+  });
+  document.querySelectorAll('mark.ob-hl, .ob-thread').forEach(el => el.addEventListener('click', e => {
+    if (e.target.closest('input, button')) return;
+    activate(el.dataset.thread);
+    if (el.matches('mark')) { select(tabs[0]); setPane(true); document.querySelector(`.ob-thread[data-thread="${el.dataset.thread}"]`).scrollIntoView({ block: 'nearest' }); }
+  }));
+  document.querySelectorAll('.ob-thread').forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === el) activate(el.dataset.thread); }));
+  document.addEventListener('keydown', e => {
+    if (!(e.metaKey || e.ctrlKey)) return;
+    if (e.key === 'b') { e.preventDefault(); setSide(shell.dataset.sidebar !== 'open'); }
+    if (e.key === '.') { e.preventDefault(); setPane(shell.dataset.pane !== 'open'); }
+  });
+
+  // Hash states for the PRD iframes: #sidebar=closed&pane=closed&tab=outline&theme=dark
+  const state = new URLSearchParams(location.hash.slice(1));
+  if (state.get('sidebar') === 'closed') setSide(false);
+  if (state.get('pane') === 'closed') setPane(false);
+  if (state.get('theme') === 'dark') setTheme(true);
+  const tab = tabs.find(t => t.id === `tab-${state.get('tab')}`);
+  if (tab) select(tab);
+  if (state.get('thread')) activate(state.get('thread'));
+})();
+</script>
+
+<!-- /skillsaw:content -->
+</body>
+</html>
