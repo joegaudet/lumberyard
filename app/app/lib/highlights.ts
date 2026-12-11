@@ -51,14 +51,32 @@ export function canHighlight(doc: Document): boolean {
   return Boolean(win && 'highlights' in win.CSS && typeof win.Highlight === 'function')
 }
 
-const styled = new WeakSet<Document>()
+/** The highlight sheet of each page document. */
+const sheets = new WeakMap<Document, CSSStyleSheet>()
+/** The documents with a sheet, as weak references: `restyle` writes their sheets again. */
+const styled = new Set<WeakRef<Document>>()
 
 function addStyle(doc: Document, win: FrameWindow): void {
-  if (styled.has(doc)) return
+  if (sheets.has(doc)) return
   const sheet = new win.CSSStyleSheet()
   sheet.replaceSync(style())
   doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet]
-  styled.add(doc)
+  sheets.set(doc, sheet)
+  styled.add(new WeakRef(doc))
+}
+
+/**
+ * Writes each highlight sheet again with the colours of the app now: after a change of the
+ * livery or of the theme. A sheet of a page that went away is dropped.
+ */
+export function restyle(): void {
+  const css = style()
+  for (const ref of styled) {
+    const doc = ref.deref()
+    const sheet = doc?.defaultView ? sheets.get(doc) : undefined
+    if (sheet) sheet.replaceSync(css)
+    else styled.delete(ref)
+  }
 }
 
 /** Paints each layer of ranges in the document. An empty layer is removed. */

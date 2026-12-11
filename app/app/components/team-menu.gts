@@ -4,9 +4,11 @@
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
 import { fn } from '@ember/helper'
+import type RouterService from '@ember/routing/router-service'
 import { Button, DropdownMenu } from '@ember-joinery/ember'
 import { currentOrg } from 'kb/lib/org'
 import type ApiService from 'kb/services/api'
+import type FlagsService from 'kb/services/flags'
 import type KbService from 'kb/services/kb'
 import type SessionService from 'kb/services/session'
 
@@ -14,6 +16,8 @@ const ROLE: Record<string, string> = { owner: 'Owner', editor: 'Editor', member:
 
 export default class TeamMenu extends Component {
   @service declare api: ApiService
+  @service declare flags: FlagsService
+  @service declare router: RouterService
   @service declare kb: KbService
   @service declare session: SessionService
 
@@ -32,6 +36,15 @@ export default class TeamMenu extends Component {
 
   open = (org: string): void => {
     if (org !== this.org) this.api.reload(`/${encodeURIComponent(org)}`)
+  }
+
+  /** The settings of the team livery: for owners, with the flag `kb.team-livery`. */
+  get canChangeLivery(): boolean {
+    return this.flags.teamLivery && this.session.isOwner
+  }
+
+  openLivery = (): void => {
+    this.router.transitionTo('settings.livery', this.org)
   }
 
   install = (): void => {
@@ -57,6 +70,10 @@ export default class TeamMenu extends Component {
             <span class='kb-muted' data-test-team-role>{{this.roleOf team.role}}</span>
           </m.Item>
         {{/each}}
+        {{#if this.canChangeLivery}}
+          <m.Separator />
+          <m.Item @onSelect={{this.openLivery}} data-test-team-livery>Team livery</m.Item>
+        {{/if}}
         {{#if this.session.installUrl}}
           <m.Separator />
           <m.Item @onSelect={{this.install}} data-test-team-install>Add a team…</m.Item>

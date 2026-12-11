@@ -143,6 +143,11 @@ export default class SessionService extends Service {
     return this.signedIn && (this.role !== null || this.team?.publicComments === true)
   }
 
+  /** An owner of the current team: the settings of the team are for owners (livery FR-12). */
+  get isOwner(): boolean {
+    return this.signedIn && this.role === 'owner'
+  }
+
   /** Can write comments on the pages of the current team: each role. */
   get canComment(): boolean {
     return this.signedIn && this.role !== null

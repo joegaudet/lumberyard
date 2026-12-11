@@ -314,6 +314,25 @@ describe('PUT and DELETE /livery (FR-10, FR-12, FR-13)', () => {
     assert.equal((await effective()).source, 'repo')
   })
 
+  it('refuses a paper with too little contrast for the muted text with 422 and the ratio (FR-13)', async () => {
+    await store.setMembership(acme.id, CY.id, 'owner')
+    const response = await put(CY, { ...ACME_LIVERY, paper: '#cccccc' })
+    assert.equal(response.status, 422)
+    const { errors } = (await response.json()) as {
+      errors: { source: { pointer: string }; detail: string }[]
+    }
+    assert.deepEqual(
+      errors.map(e => [e.source.pointer, e.detail]),
+      [
+        [
+          '/data/attributes/paper',
+          'The paper has 4.2:1 with the muted text #5b5b5b. Use 4.5:1 or more.',
+        ],
+      ],
+    )
+    assert.equal((await effective()).source, 'repo')
+  })
+
   it('refuses each bad field with 422 and a pointer to it', async () => {
     await store.setMembership(acme.id, CY.id, 'owner')
     const pointers = async (attributes: unknown) => {

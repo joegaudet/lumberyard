@@ -98,6 +98,11 @@ export class WorkspaceSidebarHarness extends AppHeaderHarness {
     return (await logo.count()) ? logo.attribute('alt') : null
   }
 
+  /** True when the brand link has exactly the accessible name `name`. */
+  async hasBrandLink(name: string): Promise<boolean> {
+    return (await this.elementBy(role('link', { name, exact: true })).count()) > 0
+  }
+
   /** Presses a key on the brand link, the first control of the sidebar. */
   async pressOnFirst(key: string): Promise<void> {
     await this.elementBy(testId('brand')).press(key)
@@ -198,6 +203,15 @@ export class TeamListHarness extends ComponentHarness {
   /** Chooses the team whose name starts with `name`. */
   async choose(name: string): Promise<void> {
     await this.elementBy(role('menuitem', { name: new RegExp(`^${name}`) })).click()
+  }
+
+  /** True when the menu has the settings of the team livery (owners only). */
+  async canChangeLivery(): Promise<boolean> {
+    return (await this.elementBy(testId('team-livery')).count()) > 0
+  }
+
+  async openLivery(): Promise<void> {
+    await this.elementBy(testId('team-livery')).click()
   }
 
   async canAddTeam(): Promise<boolean> {

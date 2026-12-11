@@ -22,17 +22,22 @@ export default class LiveryService extends Service {
 
   /** The style sheet of each page document in the frame. */
   #sheets = new WeakMap<Document, CSSStyleSheet>()
-  /** The page documents that have the livery: a change of the livery goes to them too. */
-  #docs = new Set<Document>()
+  /**
+   * The page documents that have the livery: a change of the livery goes to them too. The
+   * references are weak, so an old page of the frame can go.
+   */
+  #docs = new Set<WeakRef<Document>>()
+  /** The number of the last change of the livery: an older answer of `load` does not apply. */
+  #seq = 0
 
   /** True when the app shows the team livery. */
   get on(): boolean {
     return this.flags.teamLivery
   }
 
-  /** The CSS of the workspace tokens, or ''. */
+  /** The CSS of the workspace tokens, or ''. The default livery keeps the re-skin tokens. */
   get css(): string {
-    return this.on && this.livery ? appCss(this.livery) : ''
+    return this.team ? appCss(this.team) : ''
   }
 
   /** The livery of the team for the brand of the sidebar; null for the Lumberyard default. */
@@ -49,8 +54,11 @@ export default class LiveryService extends Service {
   /** Reads the effective livery of the team. With no answer, the app keeps the livery it has. */
   async load(): Promise<void> {
     if (!this.on) return
+    const seq = ++this.#seq
     try {
-      this.use((await this.api.json<LiveryDocument>(orgApi('/livery'))).data.attributes)
+      const answer = await this.api.json<LiveryDocument>(orgApi('/livery'))
+      // A newer load or a save came after this request: its livery stays.
+      if (seq === this.#seq) this.use(answer.data.attributes)
     } catch {
       // The workspace keeps its colours: the livery is not necessary to read the pages.
     }
@@ -58,19 +66,27 @@ export default class LiveryService extends Service {
 
   /** Shows a livery in the app and in the pages of the frame: an answer of the server. */
   use(livery: Livery): void {
+    this.#seq++
     this.livery = livery
-    for (const doc of this.#docs) {
-      if (doc.defaultView) this.applyTo(doc)
-      else this.#docs.delete(doc)
+    for (const ref of this.#docs) {
+      const doc = ref.deref()
+      if (doc?.defaultView) this.#write(doc)
+      else this.#docs.delete(ref)
     }
   }
 
   /** Writes the livery into the document of a page in the frame (FR-17). */
   applyTo(doc: Document | null): void {
-    const win = doc?.defaultView as FrameWindow | null | undefined
-    if (!doc || !win || !this.on) return
-    this.#docs.add(doc)
-    const css = this.livery ? frameCss(this.livery) : ''
+    // A browser with no adopted style sheets shows the page in its own colours.
+    if (!doc?.defaultView || !this.on || !('adoptedStyleSheets' in doc)) return
+    this.#docs.add(new WeakRef(doc))
+    this.#write(doc)
+  }
+
+  /** Writes the CSS of the livery into the sheet of a page document. The default adds none. */
+  #write(doc: Document): void {
+    const win = doc.defaultView as FrameWindow
+    const css = this.team ? frameCss(this.team) : ''
     let sheet = this.#sheets.get(doc)
     if (!sheet) {
       if (!css) return

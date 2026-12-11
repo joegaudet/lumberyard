@@ -27,12 +27,21 @@ import { CONTEXT, MAX_EXACT, isLost, pageText } from 'kb/lib/anchor'
 import type { Anchor } from 'kb/lib/anchor'
 import type { KbIndex } from 'kb/lib/kb-index'
 import { DEFAULT_ORG, setOrg } from 'kb/lib/org'
-import { DEFAULT_LIVERY } from 'kb/lib/livery'
+import { DEFAULT_LIVERY, checkDraft } from 'kb/lib/livery'
 import { docRoom, innerRoom, kbRoom, pageRoom } from 'kb/lib/records'
 import type { KbUser, Role, Team } from 'kb/services/session'
 import { ANA, PAGE_TEXT, PEOPLE, USERS, fixtureIndex, pageHtml } from './fixtures.ts'
 
 export type FlagKey = 'kb.comments' | 'kb.editing' | 'kb.viewer-v2' | 'kb.team-livery'
+
+/** The livery block of a repo of the configured team (`.skillsaw/config.json`). */
+export interface FakeRepoLivery {
+  /** The repo, as `owner/name`. */
+  repo: string
+  name: string
+  accent: string
+  accentDark: string
+}
 
 /** The team livery of the configured team (a row of `tenant_livery`). */
 export interface FakeLivery {
@@ -84,6 +93,10 @@ export interface FakeBackendOptions {
   name?: string
   /** The team livery of the configured team. Default: none (the default livery). */
   livery?: FakeLivery | null
+  /** The repo livery of the configured team. Default: none. */
+  repoLivery?: FakeRepoLivery | null
+  /** The logins that are owners of the configured team. Default: none. */
+  owners?: string[]
   /** The pull request URL of a publish. Default: a GitHub URL. */
   prUrl?: string
   /** When set, a publish ends as `open` after this time in ms. Default: `finishPublish` ends it. */
@@ -191,6 +204,13 @@ export class FakeBackend {
   readonly publishAfter: number | null
   /** The team livery of the configured team, or null. A test can change it. */
   livery: FakeLivery | null
+  repoLivery: FakeRepoLivery | null
+  owners: Set<string>
+  /**
+   * Answers that a test gives in place of the routes of the configured team, by
+   * `<METHOD> <path in the team>`, as `PUT /livery`. Each request makes a new answer.
+   */
+  readonly overrides = new Map<string, () => Response>()
   /** The hash of each logo, and the blob URL of each hash: an `img` loads a blob URL. */
   #logoHashes = new WeakMap<Uint8Array, string>()
   #logoUrls = new Map<string, string>()
@@ -228,6 +248,8 @@ export class FakeBackend {
     this.prUrl = options.prUrl ?? 'https://github.com/joegaudet/example/pull/7'
     this.publishAfter = options.publishAfter ?? null
     this.livery = options.livery ?? null
+    this.repoLivery = options.repoLivery ?? null
+    this.owners = new Set(options.owners ?? [])
     this.name = options.name ?? `kb-fake-${Date.now()}-${++runs}`
     for (const [id, text] of Object.entries(PAGE_TEXT)) this.#texts.set(id, text)
     this.live = inPageServer<KbUser>({
@@ -351,7 +373,7 @@ export class FakeBackend {
       } catch {
         return error(404, 'Not found.')
       }
-      return this.#teamFetch(org, scoped[2], method, url, me)
+      return this.#teamFetch(org, scoped[2], method, url, me, init)
     }
     if (method === 'GET' && path === '/api/me') {
       if (!me) return error(401, 'Sign in.')
@@ -414,6 +436,7 @@ export class FakeBackend {
   roleIn(org: string, user: KbUser | null): Role | null {
     if (!user) return null
     if (org === this.org) {
+      if (this.owners.has(user.login)) return 'owner'
       if (this.editors.has(user.login)) return 'editor'
       return this.members.has(user.login) ? 'member' : null
     }
@@ -455,11 +478,14 @@ export class FakeBackend {
     method: string,
     url: URL,
     me: KbUser | null,
+    init: RequestInit = {},
   ): Promise<Response> {
     const role = this.roleIn(org, me)
     const home = org === this.org
     const team = this.teams.find(t => t.org === org)
     if (!home && (!team || (!team.public && role === null))) return error(404, 'Not found.')
+    const override = home ? this.overrides.get(`${method} ${rest}`) : undefined
+    if (override) return override()
     if (method === 'GET' && rest === '/index')
       return json(home ? this.index : { ...EMPTY_INDEX, name: team?.name ?? org })
     if (method === 'GET' && rest.startsWith('/pages/')) {
@@ -471,6 +497,17 @@ export class FakeBackend {
       return json({ ...this.flags })
     }
     if (method === 'GET' && rest === '/livery') return json({ data: this.liveryResource(org) })
+    if (rest === '/livery' || rest === '/livery/logo') {
+      // The writes of the livery: owners only (FR-12).
+      if (!me) return error(401, 'Sign in.')
+      if (role !== 'owner' || !home) return error(403, 'Only an owner can change the livery.')
+      if (method === 'PUT' && rest === '/livery') return this.#saveLivery(org, init)
+      if (method === 'DELETE' && rest === '/livery') {
+        this.livery = null
+        return json({ data: this.liveryResource(org) })
+      }
+      if (method === 'PUT') return this.#saveLogo(org, init)
+    }
     // The comments and the notes: for the people of the team.
     const read = (): Response | null =>
       !me ? error(401, 'Sign in.') : role === null ? error(403, 'Only the team reads them.') : null
@@ -506,6 +543,7 @@ export class FakeBackend {
   /** The effective livery of a team (`GET /api/orgs/<org>/livery`): the team livery, or the default. */
   liveryResource(org: string): Resource {
     const team = org === this.org ? this.livery : null
+    const repo = org === this.org ? this.repoLivery : null
     const logoUrl = team?.logo
       ? `/api/orgs/${encodeURIComponent(org)}/livery/logo/${this.#logoHash(team.logo, team.logoType)}`
       : null
@@ -520,8 +558,82 @@ export class FakeBackend {
           source: 'team',
           sourceRepo: null,
         }
-      : { ...DEFAULT_LIVERY, mark: markOf(org), logoUrl, source: 'default', sourceRepo: null }
+      : repo
+        ? {
+            name: repo.name,
+            mark: markOf(repo.name),
+            accent: repo.accent,
+            accentDark: repo.accentDark,
+            paper: DEFAULT_LIVERY.paper,
+            logoUrl,
+            source: 'repo',
+            sourceRepo: repo.repo,
+          }
+        : { ...DEFAULT_LIVERY, mark: markOf(org), logoUrl, source: 'default', sourceRepo: null }
     return { type: 'livery', id: org, attributes }
+  }
+
+  /** `PUT /livery`: the checks of the server (FR-13), then the team livery. A logo stays. */
+  #saveLivery(org: string, init: RequestInit): Response {
+    const body = JSON.parse(typeof init.body === 'string' ? init.body : '{}') as {
+      data?: { attributes?: Record<string, unknown> }
+    }
+    const at = body.data?.attributes ?? {}
+    const text = (key: string) => (typeof at[key] === 'string' ? at[key] : '')
+    const draft = {
+      name: text('name'),
+      mark: text('mark'),
+      accent: text('accent'),
+      accentDark: text('accentDark'),
+      paper: text('paper'),
+    }
+    const issues: Record<string, string> = checkDraft(draft)
+    // As the server: no control, zero-width or direction character in the name.
+    if (/[\p{Cc}\p{Cf}]/u.test(draft.name))
+      issues['name'] = 'Remove the control, zero-width and direction characters from the name.'
+    const errors = Object.entries(issues).map(([field, detail]) => ({
+      status: '422',
+      title: 'Not valid',
+      detail,
+      source: { pointer: `/data/attributes/${field}` },
+    }))
+    if (errors.length) return json({ errors }, 422)
+    this.livery = {
+      ...draft,
+      name: draft.name.trim(),
+      accent: draft.accent.toLowerCase(),
+      accentDark: draft.accentDark.toLowerCase(),
+      paper: draft.paper.toLowerCase(),
+      logo: this.livery?.logo ?? null,
+      ...(this.livery?.logoType ? { logoType: this.livery.logoType } : {}),
+    }
+    return json({ data: this.liveryResource(org) })
+  }
+
+  /** `PUT /livery/logo`: a PNG or an SVG of 256 KB or less, with no script (FR-14, NFR-5). */
+  async #saveLogo(org: string, init: RequestInit): Promise<Response> {
+    const bytes = new Uint8Array(await new Response(init.body ?? null).arrayBuffer())
+    const type = new Headers(init.headers).get('content-type') ?? ''
+    if (bytes.length > 256 * 1024) return error(413, 'Use a file of 256 KB or less.')
+    const png = [0x89, 0x50, 0x4e, 0x47].every((byte, i) => bytes[i] === byte)
+    const svg = new TextDecoder().decode(bytes)
+    if (!(type === 'image/png' && png) && !(type === 'image/svg+xml' && svg.includes('<svg')))
+      return error(415, 'Use a PNG or an SVG file.')
+    if (type === 'image/svg+xml' && /<script/i.test(svg))
+      return error(422, 'The SVG has a script element. Remove it and upload again.')
+    // A team with no team livery gets one from the effective livery.
+    const now = attrs(this.liveryResource(org))
+    const text = (key: string) => String(now[key] ?? '')
+    this.livery = {
+      name: text('name'),
+      mark: text('mark'),
+      accent: text('accent'),
+      accentDark: text('accentDark'),
+      paper: text('paper'),
+      logo: bytes,
+      logoType: type,
+    }
+    return json({ data: this.liveryResource(org) })
   }
 
   /** A blob URL for the server URL of a logo, so that an `img` shows it. Else the URL itself. */

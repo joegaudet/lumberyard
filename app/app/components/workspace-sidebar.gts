@@ -91,7 +91,7 @@ export default class WorkspaceSidebar extends Component {
             {{#if this.livery.logo}}
               <img
                 src={{this.livery.logo}}
-                alt={{this.livery.team.name}}
+                alt=''
                 width='24'
                 height='24'
                 class='kb-side-logo'
