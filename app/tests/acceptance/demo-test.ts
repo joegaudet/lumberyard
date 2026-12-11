@@ -79,6 +79,43 @@ module('Acceptance | the demo of the site', function (hooks) {
     ])
   })
 
+  test('a switch waits until the server has the comment of Ana', async function (assert) {
+    const server = (backend = new FakeBackend(demoOptions('ana', PR_PAGE)))
+    let switches = 0
+    let switched!: () => void
+    const restarted = new Promise<void>(resolve => (switched = resolve))
+    startDemo(this.owner, server, () => {
+      switches++
+      switched()
+    })
+    await visit(`/ember-workbench/p/${CODEGEN}`)
+    const view = new PageViewHarness(ember())
+    await view.isReady.should.equal(true)
+
+    server.network.set(false)
+    await selectInPage('the same contract', { section: 'summary' })
+    await view.addComment()
+    await view.margin.comment('Which contract is it?')
+    await view.margin.thread(0).comments.should.deep.equal(['Which contract is it?'])
+
+    const notice = new DemoNoticeHarness(ember())
+    await notice.switchTo('Ben Okafor')
+    await new Promise(resolve => setTimeout(resolve, 100))
+    assert.strictEqual(switches, 0, 'the app does not start again before the comment is sent')
+    assert.strictEqual(server.me?.login, 'ana', 'the server user is still Ana')
+
+    server.network.set(true)
+    await restarted
+    assert.strictEqual(switches, 1)
+    assert.strictEqual(server.me?.login, 'ben')
+    const comments = server.all('comment')
+    assert.deepEqual(
+      comments.map(c => c.attributes?.['body']),
+      ['Which contract is it?'],
+      'the server has the comment of Ana',
+    )
+  })
+
   test('a publish ends by itself, and its link goes to a page of the demo', async function () {
     const server = (backend = new FakeBackend(demoOptions('ana', PR_PAGE)))
     startDemo(this.owner, server)
