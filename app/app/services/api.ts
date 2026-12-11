@@ -71,6 +71,11 @@ export default class ApiService extends Service {
     return orgApi(`/pages/${pagePath(pageId)}?kb=1`)
   }
 
+  /** The `src` of a logo of the server. The fake server gives a blob URL. */
+  logoUrl(url: string): string {
+    return url
+  }
+
   /**
    * The HTML of a page, as the server sends it (the URL of the frame). The anchors of the threads
    * are made and found in its text, not in the page that the scripts of the page changed.

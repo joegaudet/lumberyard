@@ -81,6 +81,23 @@ export class WorkspaceSidebarHarness extends AppHeaderHarness {
     return (await this.elementBy(testId('sync')).count()) > 0
   }
 
+  /** The name at the top of the sidebar: the team of the livery, or `Lumberyard`. */
+  async brandName(): Promise<string> {
+    return clean(await this.elementBy(testId('brand-name')).text())
+  }
+
+  /** The mark of the team at the top of the sidebar, or ''. */
+  async brandMark(): Promise<string> {
+    const mark = this.elementBy(testId('brand-mark'))
+    return (await mark.count()) ? clean(await mark.text()) : ''
+  }
+
+  /** The alt text of the logo of the team at the top of the sidebar, or null for no logo. */
+  async brandLogo(): Promise<string | null> {
+    const logo = this.elementBy(testId('brand-logo'))
+    return (await logo.count()) ? logo.attribute('alt') : null
+  }
+
   /** Presses a key on the brand link, the first control of the sidebar. */
   async pressOnFirst(key: string): Promise<void> {
     await this.elementBy(testId('brand')).press(key)

@@ -14,6 +14,8 @@ export const flags = defineFlags({
   'kb.editing': { type: 'boolean' },
   // The workspace of the re-skin: the sidebar, the toolbar, the inspector and the livery.
   'kb.viewer-v2': { type: 'boolean' },
+  // The team livery in the workspace and in the pages of the frame. It needs `kb.viewer-v2`.
+  'kb.team-livery': { type: 'boolean' },
 })
 
 declare module '@benchdog-ts/ember' {
@@ -55,6 +57,11 @@ export default class FlagsService extends Service {
 
   get viewerV2(): boolean {
     return this.benchdog.enabled('kb.viewer-v2')
+  }
+
+  /** The team livery: the flag `kb.team-livery`, with the workspace of `kb.viewer-v2`. */
+  get teamLivery(): boolean {
+    return this.viewerV2 && this.benchdog.enabled('kb.team-livery')
   }
 }
 

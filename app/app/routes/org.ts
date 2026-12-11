@@ -4,6 +4,7 @@ import type Transition from '@ember/routing/transition'
 import type ApiService from 'kb/services/api'
 import type FlagsService from 'kb/services/flags'
 import type KbService from 'kb/services/kb'
+import type LiveryService from 'kb/services/livery'
 import { setOrg } from 'kb/lib/org'
 
 export interface OrgModel {
@@ -11,7 +12,7 @@ export interface OrgModel {
 }
 
 /**
- * `/<org>`: a team. It loads the index and the flags of the team. One load of the app shows one
+ * `/<org>`: a team. It loads the index, the flags and the livery of the team. One load of the app shows one
  * team (the store, the rooms and the index are of that team): a change of team loads the app
  * again, at the new team.
  */
@@ -19,6 +20,7 @@ export default class OrgRoute extends Route {
   @service declare api: ApiService
   @service declare kb: KbService
   @service declare flags: FlagsService
+  @service declare livery: LiveryService
 
   #org: string | null = null
 
@@ -30,8 +32,8 @@ export default class OrgRoute extends Route {
     }
     this.#org = params.org
     setOrg(params.org)
-    await this.kb.load()
-    await this.flags.load()
+    // The livery needs the flags. It loads while the index loads, so it adds no wait (NFR-6).
+    await Promise.all([this.kb.load(), this.flags.load().then(() => this.livery.load())])
     return { org: params.org }
   }
 }
