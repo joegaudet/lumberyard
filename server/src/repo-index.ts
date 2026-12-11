@@ -8,6 +8,8 @@ import { parse } from 'parse5'
 import type { DefaultTreeAdapterTypes } from 'parse5'
 import type { IndexPage, IndexProject, IndexSection } from './index-source.ts'
 import { attr, findElement, findElements, textContent } from './page-text.ts'
+import { checkLogo } from './logo-check.ts'
+import type { LogoType } from './logo-check.ts'
 
 type Node = DefaultTreeAdapterTypes.Node
 type Element = DefaultTreeAdapterTypes.Element
@@ -70,6 +72,13 @@ export interface RepoLivery {
   accent?: string
   accentDark?: string
   logo?: string
+  /**
+   * The SHA-256 of the logo file, when the file passed `checkLogo` (FR-11, NFR-5). Null when the
+   * file is not in the repo or the check refused it. A row from before this value has none.
+   */
+  logoHash?: string | null
+  /** The type of the logo file that passed the check. */
+  logoType?: LogoType
 }
 
 const COLOUR = /^#[0-9a-f]{6}$/i
@@ -170,6 +179,8 @@ export function keepOf(config: RepoConfig): (path: string) => boolean {
   const tree = new Set(
     [TREE_FILE, LINKS_FILE, 'index.html'].map(name => posix.join(config.tree, name)),
   )
+  // The logo of the livery: the index checks it and keeps it (FR-11).
+  if (config.livery?.logo) tree.add(config.livery.logo)
   const dirs = new Set(Object.values(config.docs))
   return path => {
     if (tree.has(path)) return true
@@ -584,6 +595,8 @@ export interface RepoIndex {
   links: Record<string, unknown> | null
   /** The livery of the config (FR-11). It is not in the project, which the app gets. */
   livery: RepoLivery | null
+  /** The bytes of the logo of the livery, when the file passed `checkLogo`. */
+  liveryLogo: Uint8Array | null
 }
 
 const githubUrl = (repo: string, path: string) =>
@@ -608,8 +621,28 @@ export function emptyProject(ref: RepoRef, problem: string, config?: RepoConfig)
     pages: [],
     sources: new Map(),
     links: null,
-    livery: config?.livery ?? null,
+    // The logo file was not read: the livery has no logo.
+    livery: config?.livery ? liveryLogoOf(config.livery, null).livery : null,
+    liveryLogo: null,
   }
+}
+
+const LOGO_TYPES: Record<string, LogoType> = { '.png': 'image/png', '.svg': 'image/svg+xml' }
+
+/**
+ * The livery with the hash and the type of its logo file, when the file is there and passes
+ * `checkLogo` (DEC-6). Else the livery has a null hash: the team shows its mark.
+ */
+function liveryLogoOf(
+  livery: RepoLivery,
+  bytes: Uint8Array | null,
+): { livery: RepoLivery; logo: Uint8Array | null } {
+  if (!livery.logo) return { livery, logo: null }
+  const type = LOGO_TYPES[posix.extname(livery.logo).toLowerCase()]
+  const checked = bytes && type ? checkLogo(bytes, type) : null
+  if (!bytes || !checked?.ok) return { livery: { ...livery, logoHash: null }, logo: null }
+  const logoHash = createHash('sha256').update(bytes).digest('hex')
+  return { livery: { ...livery, logoHash, logoType: checked.type }, logo: bytes }
 }
 
 /** The problem of a repo with no tree.json. */
@@ -631,7 +664,18 @@ export function repoIndex(
   }
   const treePath = posix.join(config.tree, TREE_FILE)
   const treeText = decode(treePath)
-  if (treeText === null) return emptyProject(ref, noTree(treePath), config)
+  const logo = config.livery
+    ? liveryLogoOf(
+        config.livery,
+        config.livery.logo ? (files.get(config.livery.logo) ?? null) : null,
+      )
+    : null
+  const withLogo = (index: RepoIndex): RepoIndex => ({
+    ...index,
+    livery: logo?.livery ?? null,
+    liveryLogo: logo?.logo ?? null,
+  })
+  if (treeText === null) return withLogo(emptyProject(ref, noTree(treePath), config))
   const tree = treeOf(treeText, treePath)
   const links = linksOf(decode(posix.join(config.tree, LINKS_FILE)))
   const pagesUrl = config.pagesUrl
@@ -699,7 +743,8 @@ export function repoIndex(
     pages,
     sources,
     links,
-    livery: config.livery,
+    livery: logo?.livery ?? null,
+    liveryLogo: logo?.logo ?? null,
   }
 }
 

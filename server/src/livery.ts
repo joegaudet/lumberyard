@@ -92,9 +92,8 @@ export class LiveryResolver {
         ? repo.accentDark
         : DEFAULT_LIVERY.accentDark,
       paper: DEFAULT_LIVERY.paper,
-      // shortcut: the logo of a repo is a path in the repo, and the server does not serve it
-      // yet. Serve it through LogoCheck when the teams ask for it.
-      logoHash: null,
+      // The index checked the logo file and keeps it in `tenant_repos.livery_logo`.
+      logoHash: repo.logoHash ?? null,
       source: 'repo',
       sourceRepo: first.repo,
     }
@@ -202,13 +201,28 @@ export class LiveryStore implements LiveryReader {
     )
   }
 
-  /** The logo of the team with this hash, or null. */
+  /**
+   * The logo with this hash: the logo of the team livery, or the logo of a repo livery that the
+   * index checked (FR-11). Null when the team has neither.
+   */
   async logo(tenantId: string, hash: string): Promise<{ bytes: Uint8Array; type: string } | null> {
-    const { rows } = await tenantDb(this.#db, tenantId).query<{
-      logo: Uint8Array
-      logo_type: string
-    }>('select logo, logo_type from tenant_livery where logo_hash = $1', [hash])
-    const row = rows[0]
+    const db = tenantDb(this.#db, tenantId)
+    const team = await db.query<{ logo: Uint8Array; logo_type: string }>(
+      'select logo, logo_type from tenant_livery where logo_hash = $1',
+      [hash],
+    )
+    const repo = team.rows[0]
+      ? []
+      : (
+          await db.query<{ logo: Uint8Array; logo_type: string }>(
+            `select livery_logo as logo, built->'livery'->>'logoType' as logo_type
+             from tenant_repos
+             where livery_logo is not null and built->'livery'->>'logoHash' = $1
+             order by repo limit 1`,
+            [hash],
+          )
+        ).rows
+    const row = team.rows[0] ?? repo[0]
     // pg gives a Buffer and PGlite a Uint8Array: the answer is a Uint8Array for both.
     return row ? { bytes: new Uint8Array(row.logo), type: row.logo_type } : null
   }
