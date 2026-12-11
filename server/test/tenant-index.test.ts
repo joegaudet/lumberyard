@@ -2,7 +2,7 @@
 // and Globex. Each has a repo `billing-api`, so their page ids are the same: each tenant must
 // see its own pages only. The fake GitHub has the repos, their commits and their tarballs.
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import type { Kb } from '../src/app.ts'
 import { createKb } from '../src/app.ts'
@@ -496,6 +496,80 @@ describe('the index of an installed tenant', () => {
         },
       },
     })
+  })
+
+  it('serves the logo of a repo livery by its hash, with the CSP of a team logo (FR-11, NFR-5)', async () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M0 0h32v32H0z"/></svg>'
+    gh.push('Acme-Labs/billing-api', {
+      '.skillsaw/config.json': JSON.stringify({
+        livery: { name: 'Acme Labs', accent: '#8a5a2b', logo: 'brand/logo.svg' },
+      }),
+      'brand/logo.svg': svg,
+    })
+    await installBoth()
+    const response = await get('/api/orgs/acme-labs/livery', ANA)
+    const { attributes } = (
+      (await response.json()) as { data: { attributes: Record<string, unknown> } }
+    ).data
+    const hash = createHash('sha256').update(svg).digest('hex')
+    assert.equal(attributes['logoUrl'], `/api/orgs/acme-labs/livery/logo/${hash}`)
+    const logo = await get(`/api/orgs/acme-labs/livery/logo/${hash}`, ANA)
+    assert.equal(logo.status, 200)
+    assert.equal(logo.headers.get('content-type'), 'image/svg+xml')
+    assert.equal(
+      logo.headers.get('content-security-policy'),
+      "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    )
+    assert.equal(logo.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(await logo.text(), svg)
+    const stranger = await get(`/api/orgs/acme-labs/livery/logo/${hash}`, null)
+    assert.equal(stranger.status, 404, 'a private team hides its logo')
+  })
+
+  it('gives no logo for a repo logo that the check refuses, or that is not in the repo', async () => {
+    gh.push('Acme-Labs/billing-api', {
+      '.skillsaw/config.json': JSON.stringify({ livery: { accent: '#8a5a2b', logo: 'logo.svg' } }),
+      'logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+    })
+    gh.push('Acme-Labs/widgets', {
+      '.skillsaw/config.json': JSON.stringify({ livery: { accent: '#2f5bd3', logo: 'gone.png' } }),
+    })
+    await installBoth()
+    const response = await get('/api/orgs/acme-labs/livery', ANA)
+    const { attributes } = (
+      (await response.json()) as { data: { attributes: Record<string, unknown> } }
+    ).data
+    assert.equal(attributes['sourceRepo'], 'Acme-Labs/billing-api')
+    assert.equal(attributes['logoUrl'], null)
+    const { rows } = await db.query<{ n: number }>(
+      'select count(*)::int as n from tenant_repos where livery_logo is not null',
+    )
+    assert.equal(rows[0]?.n, 0)
+  })
+
+  it('reads once more a repo that was read before the check of its logo, at the same commit', async () => {
+    gh.push('Acme-Labs/billing-api', {
+      '.skillsaw/config.json': JSON.stringify({ livery: { accent: '#8a5a2b', logo: 'logo.svg' } }),
+      'logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h4v4H0z"/></svg>',
+    })
+    await installBoth()
+    await db.query(
+      `update tenant_repos set built = built #- '{livery,logoHash}' #- '{livery,logoType}', livery_logo = null`,
+    )
+    const read = tarballs()
+    assert.equal(await push(ACME, ACME_BILLING), 'indexing')
+    await kb.indexer?.idle()
+    assert.equal(tarballs(), read + 1, 'the old row has no checked logo')
+    const { rows } = await db.query<{ hash: string | null; bytes: number | null }>(
+      `select built->'livery'->>'logoHash' as hash, octet_length(livery_logo) as bytes
+       from tenant_repos where repo = 'Acme-Labs/billing-api'`,
+    )
+    assert.match(rows[0]?.hash ?? '', /^[0-9a-f]{64}$/)
+    assert.ok((rows[0]?.bytes ?? 0) > 0)
+    await push(ACME, ACME_BILLING)
+    await kb.indexer?.idle()
+    assert.equal(tarballs(), read + 1, 'the row has a checked logo now')
   })
 
   it('reads once more a repo that was read before the livery, at the same commit', async () => {
