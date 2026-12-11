@@ -5,9 +5,8 @@ import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
 import { currentURL, settled, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
-import { checkA11y } from '@jig-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
-import { computed } from '../helpers/workspace.ts'
+import { audit, computed } from '../helpers/workspace.ts'
 import {
   FeatureOffHarness,
   TeamListHarness,
@@ -42,14 +41,6 @@ const file = (head: Uint8Array, size: number, name: string, type: string) => {
   const bytes = new Uint8Array(Math.max(size, head.length))
   bytes.set(head)
   return new File([bytes], name, { type })
-}
-
-async function audit(): Promise<string[]> {
-  const app = document.querySelector('#ember-testing') as HTMLElement
-  await new Promise(resolve => setTimeout(resolve, 300))
-  return (await checkA11y(app))
-    .filter(v => v.id !== 'landmark-no-duplicate-main')
-    .flatMap(v => v.targets.map(target => `${v.id}: ${target}`))
 }
 
 module('Acceptance | livery settings', function (hooks) {
