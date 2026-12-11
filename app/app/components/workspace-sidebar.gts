@@ -4,6 +4,7 @@
 // and Cmd+B (Ctrl+B) make it an icon rail; `LayoutService` keeps the state. With the flag
 // `kb.team-livery`, the brand is the logo or the mark of the team, and its name.
 import Component from '@glimmer/component'
+import type Owner from '@ember/owner'
 import { service } from '@ember/service'
 import { on } from '@ember/modifier'
 import { LinkTo } from '@ember/routing'
@@ -12,12 +13,15 @@ import { Button, Icon } from '@ember-joinery/ember'
 import type { IconNode } from '@ember-joinery/ember/components/icon'
 import { ConnectionBadge, DeadLetters, SyncStatus } from '@dovetail-ts/ember'
 import type { DovetailService } from '@dovetail-ts/ember'
+import type CommentsService from 'kb/services/comments'
+import type FlagsService from 'kb/services/flags'
 import type LayoutService from 'kb/services/layout'
 import type LiveryService from 'kb/services/livery'
 import { SHORTCUT } from 'kb/services/layout'
 import type SessionService from 'kb/services/session'
 import { COMMENTS, MOON, NOTES, PAGES, PANEL_LEFT, SUN } from 'kb/lib/icons'
 import { currentOrg } from 'kb/lib/org'
+import { kbRoom } from 'kb/lib/records'
 import config from 'kb/config/environment'
 import Palette from './palette.gts'
 import InboxMenu from './inbox-menu.gts'
@@ -31,11 +35,27 @@ import type RouterService from '@ember/routing/router-service'
 const LOGO = `${config.rootURL}logo.svg`
 
 export default class WorkspaceSidebar extends Component {
+  @service declare comments: CommentsService
   @service declare dovetail: DovetailService
+  @service declare flags: FlagsService
   @service declare layout: LayoutService
   @service declare livery: LiveryService
   @service declare router: RouterService
   @service declare session: SessionService
+
+  constructor(owner: Owner, args: object) {
+    super(owner, args)
+    // The count of the Comments link: the open threads, live through the `kb` room.
+    if (this.session.canRead && this.flags.comments) {
+      this.dovetail.subscribe(this, kbRoom())
+      void this.comments.loadOpen()
+    }
+  }
+
+  /** The count of the open threads, or 0 when the reader cannot read the comments. */
+  get openThreads(): number {
+    return this.session.canRead && this.flags.comments ? this.comments.openCount : 0
+  }
 
   /** The id of the page of the `page` route, for the tree. */
   get activeId(): string | null {
@@ -145,6 +165,11 @@ export default class WorkspaceSidebar extends Component {
             >
               <Icon @icon={{COMMENTS}} @size={{16}} />
               <span class='kb-side-label'>Comments</span>
+              {{#if this.openThreads}}
+                <span class='kb-side-count' data-test-comments-count>{{this.openThreads}}<span
+                    class='kb-visually-hidden'
+                  > open</span></span>
+              {{/if}}
             </LinkTo>
           </li>
         </Flag>

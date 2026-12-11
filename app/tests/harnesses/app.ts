@@ -42,6 +42,12 @@ host(AppHeaderHarness, testId('app-header'))
  * has each part of the bar, so it has the API of `AppHeaderHarness`, and the parts of a pane.
  */
 export class WorkspaceSidebarHarness extends AppHeaderHarness {
+  /** The count of open threads on the Comments link, or '' when it shows none. */
+  async commentsCount(): Promise<string> {
+    const count = this.elementBy(testId('comments-count'))
+    return (await count.count()) ? clean(await count.text()) : ''
+  }
+
   /** True when the sidebar is an icon rail. */
   async isCollapsed(): Promise<boolean> {
     return (await this.self.attribute('data-state')) === 'closed'

@@ -15,7 +15,7 @@ import type { DovetailService } from '@dovetail-ts/ember'
 import type { JsonApiDocument } from '@dovetail-ts/protocol'
 import { ThreadState } from 'kb/lib/enums'
 import { orgApi } from 'kb/lib/org'
-import { kbRoom, nameOf, withLinkage } from 'kb/lib/records'
+import { kbRoom, nameOf } from 'kb/lib/records'
 import type { StoreService } from 'kb/lib/records'
 import { timeAgo } from 'kb/lib/time'
 import type ApiService from 'kb/services/api'
@@ -79,10 +79,7 @@ export default class OpenComments extends Component {
     this.loading = true
     this.error = null
     try {
-      const document = await this.api.json<JsonApiDocument>(orgApi('/threads'))
-      const ledger = this.dovetail.sync?.ledger
-      if (ledger) ledger.receive({ op: 'upsert', document })
-      else this.store.push(withLinkage(document) as Parameters<StoreService['push']>[0])
+      this.comments.receive(await this.api.json<JsonApiDocument>(orgApi('/threads')))
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error)
     } finally {
