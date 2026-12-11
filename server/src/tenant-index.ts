@@ -102,7 +102,8 @@ export async function saveRepo(
 ): Promise<void> {
   await db.transaction(async tx => {
     await tx.query(
-      `update tenant_repos set commit_sha = $2, built = $3, links = $4, indexed_at = $5
+      `update tenant_repos set commit_sha = $2, built = $3, links = $4, indexed_at = $5,
+         livery_logo = $6
        where repo_id = $1`,
       [
         repoId,
@@ -110,6 +111,7 @@ export async function saveRepo(
         JSON.stringify(builtOf(index, root)),
         index.links ? JSON.stringify(index.links) : null,
         started,
+        index.liveryLogo,
       ],
     )
     await tx.query('delete from pages where repo_id = $1 and key <> all($2::text[])', [
@@ -283,8 +285,10 @@ export class TenantIndexer {
         commit !== null &&
         commit === row?.commit_sha &&
         row.built?.project.slug === repo.project &&
-        // A row from before the livery is read once more, for its config.
-        row.built.livery !== undefined
+        // A row from before the livery, or from before the check of its logo, is read once
+        // more, for its config and its logo file.
+        row.built.livery !== undefined &&
+        (!row.built.livery?.logo || row.built.livery.logoHash !== undefined)
       ) {
         await db.query('update tenant_repos set indexed_at = $2 where repo_id = $1', [
           repo.repoId,

@@ -195,6 +195,12 @@ describe('the config of a repo', () => {
     )
   })
 
+  it('keeps the logo file of the livery too (FR-11)', () => {
+    const keep = keepOf(configOf('{"livery":{"logo":"brand/logo.svg"}}'))
+    assert.equal(keep('brand/logo.svg'), true)
+    assert.equal(keep('brand/other.svg'), false)
+  })
+
   it('keeps only the pages, tree.json, links.json and the tree page', () => {
     const keep = keepOf(configOf(null))
     for (const path of [

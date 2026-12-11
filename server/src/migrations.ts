@@ -289,4 +289,9 @@ alter table tenant_livery enable row level security;
 create policy tenant_isolation on tenant_livery using (tenant_id = current_setting('app.tenant_id', true)) with check (tenant_id = current_setting('app.tenant_id', true));
 grant select, insert, update, delete on tenant_livery to lumberyard_app;
 `,
+  // 8: the logo of a repo livery (FR-11, ADR-0009). The index checks the file of the repo and
+  // keeps it here, with its hash in built, so the server serves it as a team logo.
+  `
+alter table tenant_repos add column livery_logo bytea check (octet_length(livery_logo) <= 262144);
+`,
 ]
