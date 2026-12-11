@@ -46,9 +46,21 @@ beforeEach(async () => {
 
 /** Gives a repo of Acme a built index with this livery (or none). */
 async function repoLivery(repo: string, livery: Record<string, string> | null) {
+  const slug = repo.split('/')[1] ?? repo
+  // The server loads the index of the tenant from these rows (#22), so the project is complete.
+  const project = {
+    slug,
+    repo,
+    name: slug,
+    docs: 'docs',
+    pagesUrl: '',
+    kb: '',
+    problem: '',
+    groups: [],
+  }
   await db.query(`update tenant_repos set built = $2 where repo = $1`, [
     repo,
-    JSON.stringify({ project: {}, pages: [], paths: {}, root: null, livery }),
+    JSON.stringify({ project, pages: [], paths: {}, root: null, livery }),
   ])
 }
 
