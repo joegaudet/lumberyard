@@ -1,0 +1,137 @@
+/* The livery tokens of the workspace (the flag `kb.viewer-v2`). They come from the Skillsaw livery
+   of the PRD and ADR pages (the PRD of the re-skin, ui/tokens.css), so the app and its pages look
+   like one product. Each name starts with `--ly-`: Joinery has an `--accent` and a `--muted` with
+   another meaning. This file is the only place for colour values: the other workspace styles use
+   the tokens (scripts/livery-colours.test.mjs checks it). */
+
+:root {
+  /* colour: the livery */
+  --ly-accent: #8a5a2b;
+  --ly-paper: #f4f3f0;
+  --ly-surface: #ffffff;
+  --ly-ink: #181818;
+  --ly-text: #2e2e2e;
+  --ly-muted: #5b5b5b;
+  --ly-line: #eceae6;
+  --ly-line-strong: #dcdad5;
+  --ly-ok: #157347;
+  --ly-ok-bg: #e6f4ec;
+  --ly-warn: #a05a12;
+  --ly-warn-bg: #fbf1dd;
+  --ly-bad: #b42318;
+  --ly-bad-bg: #fbeae8;
+  --ly-info: #1f5bb8;
+  --ly-info-bg: #e6eefb;
+  --ly-accent-soft: color-mix(in oklab, var(--ly-accent) 12%, var(--ly-surface));
+  --ly-accent-line: color-mix(in oklab, var(--ly-accent) 38%, var(--ly-surface));
+  --ly-accent-ink: color-mix(in oklab, var(--ly-accent) 62%, var(--ly-ink));
+  --ly-highlight: color-mix(in oklab, #f0b35a 35%, transparent);
+  --ly-highlight-active: color-mix(in oklab, #f0b35a 65%, transparent);
+
+  /* type: a 1.25 scale on a 16px base */
+  --ly-font-sans: -apple-system, 'Segoe UI', system-ui, sans-serif;
+  --ly-font-serif: 'Iowan Old Style', Georgia, serif;
+  --ly-font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --ly-text-xs: 0.75rem;
+  --ly-text-sm: 0.875rem;
+  --ly-text-md: 1rem;
+  --ly-text-lg: 1.25rem;
+  --ly-text-xl: 1.5625rem;
+  --ly-text-2xl: 1.9375rem;
+  --ly-leading-tight: 1.25;
+  --ly-leading-body: 1.6;
+  --ly-measure: 72ch;
+
+  /* space: a 4px grid */
+  --ly-space-1: 4px;
+  --ly-space-2: 8px;
+  --ly-space-3: 12px;
+  --ly-space-4: 16px;
+  --ly-space-5: 24px;
+  --ly-space-6: 32px;
+  --ly-space-7: 48px;
+  --ly-space-8: 64px;
+
+  /* layout */
+  --ly-sidebar-width: 280px;
+  --ly-rail-width: 340px;
+  --ly-icon-rail-width: 56px;
+  --ly-target-min: 24px; /* WCAG 2.2 SC 2.5.8 */
+
+  /* shape and depth */
+  --ly-radius-sm: 4px;
+  --ly-radius-md: 8px;
+  --ly-radius-lg: 12px;
+  --ly-radius-pill: 9999px;
+  --ly-shadow-subtle: 0 1px 0 rgb(24 24 24 / 0.04), 0 1px 2px rgb(24 24 24 / 0.06);
+  --ly-shadow-pop: 0 1px 0 rgb(24 24 24 / 0.06), 0 12px 32px rgb(24 24 24 / 0.12);
+  --ly-focus-ring: 0 0 0 2px var(--ly-surface), 0 0 0 4px var(--ly-accent);
+  --ly-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ly-duration: 180ms;
+}
+
+:root[data-theme='dark'] {
+  --ly-accent: #d9a46c;
+  --ly-paper: #141416;
+  --ly-surface: #1f1f23;
+  --ly-ink: #ededee;
+  --ly-text: #d4d4d8;
+  --ly-muted: #a0a0a6;
+  --ly-line: #2a2a2f;
+  --ly-line-strong: #3a3a42;
+  --ly-ok: #6fcf97;
+  --ly-ok-bg: #16301f;
+  --ly-warn: #e8a65e;
+  --ly-warn-bg: #33240f;
+  --ly-bad: #f28b82;
+  --ly-bad-bg: #3a1a18;
+  --ly-info: #8db4f5;
+  --ly-info-bg: #1c2a42;
+  --ly-shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.4);
+  --ly-shadow-pop: 0 1px 0 rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ly-duration: 0ms;
+  }
+}
+
+/* The Joinery variables on the livery tokens, only in the workspace. The selector is stronger
+   than the `.dark` of the Zinc theme, so it wins in both themes. */
+:root[data-kb-workspace] {
+  color-scheme: light;
+  --background: var(--ly-surface);
+  --foreground: var(--ly-text);
+  --card: var(--ly-surface);
+  --card-foreground: var(--ly-text);
+  --popover: var(--ly-surface);
+  --popover-foreground: var(--ly-text);
+  --primary: var(--ly-accent);
+  --primary-foreground: var(--ly-surface);
+  --secondary: var(--ly-paper);
+  --secondary-foreground: var(--ly-ink);
+  --muted: var(--ly-paper);
+  --muted-foreground: var(--ly-muted);
+  --accent: var(--ly-accent-soft);
+  --accent-foreground: var(--ly-accent-ink);
+  --destructive: var(--ly-bad);
+  --border: var(--ly-line-strong);
+  --input: var(--ly-line-strong);
+  --ring: var(--ly-accent);
+  --radius: var(--ly-radius-md);
+  --sidebar: var(--ly-paper);
+  --sidebar-foreground: var(--ly-text);
+  --sidebar-primary: var(--ly-accent);
+  --sidebar-primary-foreground: var(--ly-surface);
+  --sidebar-accent: var(--ly-accent-soft);
+  --sidebar-accent-foreground: var(--ly-accent-ink);
+  --sidebar-border: var(--ly-line);
+  --sidebar-ring: var(--ly-accent);
+  --kb-highlight: var(--ly-highlight);
+  --kb-highlight-active: var(--ly-highlight-active);
+}
+
+:root[data-kb-workspace][data-theme='dark'] {
+  color-scheme: dark;
+}

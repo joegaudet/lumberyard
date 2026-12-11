@@ -1,0 +1,170 @@
+// The layout of the workspace (PRD FR-2, FR-7, FR-9): the open panes, the tab of the inspector
+// and the theme, kept in localStorage, and the shortcuts Cmd+B (Ctrl+B) and Cmd+period.
+import { module, test } from 'qunit'
+import { setupTest } from 'ember-qunit'
+import LayoutService, { LAYOUT_KEYS } from 'kb/services/layout'
+import { clearLayout } from '../helpers/workspace.ts'
+
+/** A system theme for the test: `dark` when the media query of the dark theme matches. */
+function withSystem(owner: { register(name: string, value: unknown): void }, dark: boolean): void {
+  owner.register(
+    'service:layout',
+    class extends LayoutService {
+      media(): MediaQueryList {
+        return { matches: dark, addEventListener() {}, removeEventListener() {} } as never
+      }
+    },
+  )
+}
+
+const key = (root: HTMLElement, init: KeyboardEventInit, target: EventTarget = root) => {
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+  target.dispatchEvent(event)
+  return event
+}
+
+module('Unit | layout', function (hooks) {
+  setupTest(hooks)
+  hooks.beforeEach(clearLayout)
+  hooks.afterEach(clearLayout)
+
+  test('with nothing stored, both panes are open, on the Comments tab, in the system theme', function (assert) {
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    assert.true(layout.sidebarOpen)
+    assert.true(layout.inspectorOpen)
+    assert.strictEqual(layout.inspectorTab, 'comments')
+    assert.strictEqual(layout.theme, 'light')
+  })
+
+  test('a system in the dark theme and no choice gives the dark theme (FR-7)', function (assert) {
+    withSystem(this.owner, true)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    assert.strictEqual(layout.theme, 'dark')
+  })
+
+  test('it reads the stored state', function (assert) {
+    localStorage.setItem(LAYOUT_KEYS.sidebar, 'closed')
+    localStorage.setItem(LAYOUT_KEYS.inspector, 'closed')
+    localStorage.setItem(LAYOUT_KEYS.tab, 'outline')
+    localStorage.setItem(LAYOUT_KEYS.theme, 'dark')
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    assert.false(layout.sidebarOpen)
+    assert.false(layout.inspectorOpen)
+    assert.strictEqual(layout.inspectorTab, 'outline')
+    assert.strictEqual(layout.theme, 'dark', 'the choice wins over the system')
+  })
+
+  test('a stored value that it does not know gives the default', function (assert) {
+    localStorage.setItem(LAYOUT_KEYS.tab, 'history')
+    localStorage.setItem(LAYOUT_KEYS.theme, 'sepia')
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    assert.strictEqual(layout.inspectorTab, 'comments')
+    assert.strictEqual(layout.theme, 'light')
+  })
+
+  test('each change goes to localStorage', function (assert) {
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    layout.toggleSidebar()
+    layout.toggleInspector()
+    layout.selectTab('details')
+    layout.toggleTheme()
+    assert.false(layout.sidebarOpen)
+    assert.false(layout.inspectorOpen)
+    assert.strictEqual(layout.theme, 'dark')
+    assert.deepEqual(
+      Object.values(LAYOUT_KEYS).map(k => localStorage.getItem(k)),
+      ['closed', 'closed', 'details', 'dark'],
+    )
+    layout.toggleSidebar()
+    assert.strictEqual(localStorage.getItem(LAYOUT_KEYS.sidebar), 'open')
+  })
+
+  test('with no localStorage, the state still changes for the visit', function (assert) {
+    const { getItem, setItem } = Storage.prototype
+    Storage.prototype.getItem = () => {
+      throw new Error('SecurityError')
+    }
+    Storage.prototype.setItem = () => {
+      throw new Error('QuotaExceededError')
+    }
+    try {
+      withSystem(this.owner, false)
+      const layout = this.owner.lookup('service:layout') as LayoutService
+      assert.true(layout.sidebarOpen)
+      layout.toggleSidebar()
+      assert.false(layout.sidebarOpen)
+    } finally {
+      Storage.prototype.getItem = getItem
+      Storage.prototype.setItem = setItem
+    }
+  })
+
+  test('start marks the root with the workspace and the theme, and stop removes the marks', function (assert) {
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    const root = document.createElement('div')
+    const stop = layout.start(root)
+    assert.strictEqual(root.dataset['kbWorkspace'], '')
+    assert.strictEqual(root.dataset['theme'], 'light')
+    assert.false(root.classList.contains('dark'))
+    layout.toggleTheme()
+    assert.strictEqual(root.dataset['theme'], 'dark')
+    assert.true(root.classList.contains('dark'), 'the Joinery parts get their dark rules')
+    stop()
+    assert.strictEqual(root.dataset['kbWorkspace'], undefined)
+    assert.strictEqual(root.dataset['theme'], undefined)
+    assert.false(root.classList.contains('dark'))
+  })
+
+  test('Ctrl+B and Cmd+B toggle the sidebar, Ctrl+period and Cmd+period the inspector', function (assert) {
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    const root = document.createElement('div')
+    document.body.append(root)
+    const stop = layout.start(root)
+    try {
+      assert.true(key(root, { key: 'b', ctrlKey: true }).defaultPrevented)
+      assert.false(layout.sidebarOpen)
+      key(root, { key: 'b', metaKey: true })
+      assert.true(layout.sidebarOpen)
+      key(root, { key: '.', ctrlKey: true })
+      assert.false(layout.inspectorOpen)
+      key(root, { key: '.', metaKey: true })
+      assert.true(layout.inspectorOpen)
+      key(root, { key: 'b' })
+      assert.true(layout.sidebarOpen, 'a key with no Cmd or Ctrl does nothing')
+    } finally {
+      stop()
+      root.remove()
+    }
+    key(root, { key: 'b', ctrlKey: true })
+    assert.true(layout.sidebarOpen, 'after stop, the keys do nothing')
+  })
+
+  test('the shortcuts leave the keys of a text field and of a part that used them', function (assert) {
+    withSystem(this.owner, false)
+    const layout = this.owner.lookup('service:layout') as LayoutService
+    const root = document.createElement('div')
+    const input = document.createElement('input')
+    const editor = document.createElement('div')
+    editor.contentEditable = 'true'
+    root.append(input, editor)
+    document.body.append(root)
+    const stop = layout.start(root)
+    try {
+      key(root, { key: 'b', ctrlKey: true }, input)
+      key(root, { key: 'b', ctrlKey: true }, editor)
+      assert.true(layout.sidebarOpen, 'Ctrl+B in a text field is bold, not the sidebar')
+      root.addEventListener('keydown', event => event.preventDefault(), { once: true })
+      key(root, { key: '.', metaKey: true }, input.parentElement ?? root)
+      assert.true(layout.inspectorOpen, 'a key that a part used does nothing')
+    } finally {
+      stop()
+      root.remove()
+    }
+  })
+})

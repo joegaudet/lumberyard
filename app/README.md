@@ -83,12 +83,17 @@ the user (a comment on a thread of theirs, a reply, a resolve).
 
 ### Flags
 
-The server gives two flags (`GET /api/flags`, with Benchdog):
+The server gives three flags (`GET /api/flags`, with Benchdog):
 
 - `kb.comments`: with it off, the pages have no comments, the top bar has no Comments link, and
   `/comments` says that the comments are off.
 - `kb.editing`: with it off, the top bar has no Notes link, and `/notes` says that the notes are
   off.
+- `kb.viewer-v2`: the workspace of the re-skin (off by default). With it on, the app uses the
+  livery tokens (`app/styles/livery.css`), follows the system theme, and keeps the state of its
+  panes in `localStorage` (`kb.sidebar`, `kb.inspector`, `kb.tab`, `kb.theme`). ⌘B (Ctrl+B)
+  opens and closes the sidebar, and ⌘. (Ctrl+.) the inspector. The server sends the flag when
+  `KB_FLAGS` has it; with no value, it is off.
 
 ## How it is made
 

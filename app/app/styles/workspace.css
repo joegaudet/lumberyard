@@ -1,0 +1,44 @@
+/* The styles of the workspace (the flag `kb.viewer-v2`). Each rule is under `[data-kb-workspace]`,
+   so the app with the flag off is as before. Use only the tokens of livery.css: no colour value. */
+
+[data-kb-workspace] body {
+  background: var(--ly-paper);
+  color: var(--ly-text);
+  font-family: var(--ly-font-sans);
+}
+
+[data-kb-workspace] .kb-main {
+  background: var(--ly-surface);
+}
+
+[data-kb-workspace] :where(a, button, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--ly-focus-ring);
+}
+
+/* The bar of the app, until the sidebar takes its place: paper, not the near-black bar (FR-1). */
+[data-kb-workspace] .kb-bar {
+  background: var(--ly-paper) !important;
+  border-bottom-color: var(--ly-line);
+  color-scheme: inherit;
+}
+
+[data-kb-workspace] .kb-nav,
+[data-kb-workspace] .kb-nav a,
+[data-kb-workspace] .kb-nav a:visited,
+[data-kb-workspace] .kb-nav button,
+[data-kb-workspace] .kb-nav [data-slot='button'] {
+  color: var(--ly-text);
+}
+
+[data-kb-workspace] .kb-nav a:hover,
+[data-kb-workspace] .kb-nav a.active,
+[data-kb-workspace] .kb-nav .kb-brand {
+  color: var(--ly-ink);
+}
+
+[data-kb-workspace] .kb-nav .kb-team:hover,
+[data-kb-workspace] .kb-nav .kb-team[aria-expanded='true'] {
+  background: var(--ly-accent-soft);
+  color: var(--ly-accent-ink);
+}

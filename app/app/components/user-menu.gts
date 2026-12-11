@@ -21,17 +21,13 @@ export default class UserMenu extends Component {
 
   <template>
     <DropdownMenu @name='user' as |m|>
-      <Button
-        @variant='ghost'
-        @size='icon'
-        aria-label='Account of {{this.session.user.name}}'
-        data-test-user-menu
-        {{m.trigger}}
-      >
+      <Button @variant='ghost' @size='icon' data-test-user-menu {{m.trigger}}>
         <Avatar @size='sm' @src={{this.session.user.avatarUrl}} as |a|>
           <a.Image alt='' />
           <a.Fallback>{{this.initials}}</a.Fallback>
         </Avatar>
+        {{! The name starts with the visible initials, for speech input (WCAG 2.5.3). }}
+        <span class='kb-visually-hidden'>, account of {{this.session.user.name}}</span>
       </Button>
       <m.Content>
         <m.Label data-test-user-name>{{this.session.user.name}}
