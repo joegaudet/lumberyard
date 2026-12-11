@@ -9,6 +9,7 @@ import { ConnectionBadgeHarness, InboxHarness } from '@dovetail-ts/test-support'
 import { allStories } from '../jig/stories.ts'
 import { MarginHarness, ThreadHarness } from './harnesses/comments.ts'
 import { DemoNoticeHarness } from './harnesses/demo.ts'
+import { WorkspaceSidebarHarness } from './harnesses/app.ts'
 import { harnessOf } from './harnesses/host.ts'
 import { eventually } from './helpers/kb.ts'
 
@@ -75,6 +76,12 @@ const CHECKS: Record<string, () => Promise<void>> = {
       'Written offline: it waits in the queue.',
     ])
     await new (harnessOf(ConnectionBadgeHarness))(ember()).queued.should.equal(1)
+  },
+  'Workspace/Sidebar': async () => {
+    const side = new WorkspaceSidebarHarness(ember())
+    await side.links.should.deep.equal(['Pages', 'Comments', 'Notes'])
+    await side.user.should.equal('Ana Lima')
+    await side.isCollapsed.should.equal(false)
   },
   'Notifications/Inbox': async () => {
     await new (harnessOf(InboxHarness))(ember()).notifications.should.deep.equal([

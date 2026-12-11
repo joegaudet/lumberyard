@@ -4,6 +4,7 @@
 import Component from '@glimmer/component'
 import type { TOC } from '@ember/component/template-only'
 import type Owner from '@ember/owner'
+import type ApplicationInstance from '@ember/application/instance'
 import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { mockServices } from '@jig-ts/ember'
@@ -138,6 +139,26 @@ export const Margin: TOC<{ Element: HTMLDivElement; Blocks: { default: [] } }> =
     style='width: 22rem; padding: 0.75rem; background: var(--muted); color: var(--foreground)'
     ...attributes
   >
+    {{yield}}
+  </div>
+</template>
+
+/**
+ * The setup of a workspace story (the flag `kb.viewer-v2`): the router, for the links, and the
+ * mark of the workspace on `<html>`, for the livery styles. The Jig theme tool sets the theme.
+ */
+export const workspaceSetup: StorySetup = ({ owner }) => {
+  ;(owner as ApplicationInstance).setupRouter()
+  const root = document.documentElement
+  root.dataset['kbWorkspace'] = ''
+  return () => {
+    delete root.dataset['kbWorkspace']
+  }
+}
+
+/** A box of the height of a window, for a pane of the workspace. */
+export const Pane: TOC<{ Element: HTMLDivElement; Blocks: { default: [] } }> = <template>
+  <div style='display: flex; height: 36rem; border: 1px solid var(--border)' ...attributes>
     {{yield}}
   </div>
 </template>

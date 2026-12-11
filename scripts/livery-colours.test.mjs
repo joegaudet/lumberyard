@@ -42,6 +42,12 @@ describe('the colours of the workspace styles', () => {
     assert.deepEqual(found, [], `${TOKENS} maps a variable to a colour value, not to a token`)
   })
 
+  it(`${TOKENS} has no transition when the user asks for reduced motion (NFR-2)`, () => {
+    const css = readFileSync(new URL(TOKENS, STYLES), 'utf8')
+    assert.match(css, /prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{\s*--ly-duration: 0ms;/)
+    assert.match(css, /--ly-duration: (1\d\d|200)ms;/, 'a pane moves in 200 ms or less')
+  })
+
   it('finds a colour value', () => {
     assert.equal(colourIn('1px solid #fff'), '#fff')
     assert.equal(colourIn('rgb(0 0 0 / 0.4)'), 'rgb(')
