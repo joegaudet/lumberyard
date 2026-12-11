@@ -184,6 +184,11 @@ describe('the config of a repo', () => {
   it('has no livery when the block has no good value, and cuts a long name to 40 characters', () => {
     assert.equal(configOf('{"livery":{"accent":"blue","name":"  "}}').livery, null)
     assert.equal(configOf('{"livery":"#8a5a2b"}').livery, null)
+    for (const name of ['\\u202eAcme', 'Ac\\u200bme', 'Acme\\u0085', '\\ufeffAcme'])
+      assert.equal(configOf(`{"livery":{"name":"${name}"}}`).livery, null, name)
+    assert.deepEqual(configOf('{"livery":{"name":"A\\u0000B","accent":"#123456"}}').livery, {
+      accent: '#123456',
+    })
     assert.equal(
       configOf(JSON.stringify({ livery: { name: 'x'.repeat(60) } })).livery?.name,
       'x'.repeat(40),

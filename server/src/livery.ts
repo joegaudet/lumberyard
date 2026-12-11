@@ -5,7 +5,7 @@ import { tenantDb } from './db.ts'
 import type { Db } from './db.ts'
 import type { JsonApiError, Resource } from '@dovetail-ts/protocol'
 import { apiError, isObject } from './jsonapi.ts'
-import { NAME_MAX } from './repo-index.ts'
+import { NAME_MAX, NAME_REFUSED } from './repo-index.ts'
 import type { RepoLivery } from './repo-index.ts'
 import type { Tenant } from './tenants.ts'
 
@@ -86,8 +86,11 @@ export class LiveryResolver {
     return {
       name,
       mark: markOf(name),
-      accent: repo.accent ?? DEFAULT_LIVERY.accent,
-      accentDark: repo.accentDark ?? DEFAULT_LIVERY.accentDark,
+      // A repo colour with too little contrast (FR-13) gives the default colour.
+      accent: passes(repo.accent, '#ffffff') ? repo.accent : DEFAULT_LIVERY.accent,
+      accentDark: passes(repo.accentDark, DARK_SURFACE)
+        ? repo.accentDark
+        : DEFAULT_LIVERY.accentDark,
       paper: DEFAULT_LIVERY.paper,
       // shortcut: the logo of a repo is a path in the repo, and the server does not serve it
       // yet. Serve it through LogoCheck when the teams ask for it.
@@ -96,6 +99,20 @@ export class LiveryResolver {
       sourceRepo: first.repo,
     }
   }
+}
+
+/** True when a colour is set and has the contrast of FR-13 on `surface`. */
+const passes = (colour: string | undefined, surface: string): colour is string =>
+  colour !== undefined && contrast(colour, surface) >= MIN_CONTRAST
+
+/**
+ * The values of a new team row from the effective livery, through the checks of a save. When a
+ * value fails, the row takes the default livery with the mark of the team.
+ */
+export function checkedRowOf(livery: Livery, tenant: Tenant): LiveryInput {
+  const { name, mark, accent, accentDark, paper } = livery
+  const checked = checkLivery({ name, mark, accent, accentDark, paper })
+  return Array.isArray(checked) ? { ...DEFAULT_LIVERY, mark: markOf(tenant.account) } : checked
 }
 
 /** The JSON:API resource of a livery. `base` is `/api/orgs/<org>` or `/api`. */
@@ -154,6 +171,55 @@ export class LiveryStore implements LiveryReader {
     )
   }
 
+  /**
+   * Writes the logo of the team. A team with no team livery gets one with the values of
+   * `livery` (the effective livery), so the logo has a row.
+   */
+  async saveLogo(
+    tenantId: string,
+    logo: { bytes: Uint8Array; type: string; hash: string },
+    livery: LiveryInput,
+    userId: string,
+  ): Promise<void> {
+    await tenantDb(this.#db, tenantId).query(
+      `insert into tenant_livery
+         (name, mark, accent, accent_dark, paper, logo, logo_type, logo_hash, updated_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       on conflict (tenant_id) do update
+         set logo = excluded.logo, logo_type = excluded.logo_type, logo_hash = excluded.logo_hash,
+             updated_by = excluded.updated_by, updated_at = now()`,
+      [
+        livery.name,
+        livery.mark,
+        livery.accent,
+        livery.accentDark,
+        livery.paper,
+        logo.bytes,
+        logo.type,
+        logo.hash,
+        userId,
+      ],
+    )
+  }
+
+  /** The logo of the team with this hash, or null. */
+  async logo(tenantId: string, hash: string): Promise<{ bytes: Uint8Array; type: string } | null> {
+    const { rows } = await tenantDb(this.#db, tenantId).query<{
+      logo: Uint8Array
+      logo_type: string
+    }>('select logo, logo_type from tenant_livery where logo_hash = $1', [hash])
+    const row = rows[0]
+    // pg gives a Buffer and PGlite a Uint8Array: the answer is a Uint8Array for both.
+    return row ? { bytes: new Uint8Array(row.logo), type: row.logo_type } : null
+  }
+
+  /** Deletes the logo. The team livery stays. */
+  async deleteLogo(tenantId: string): Promise<void> {
+    await tenantDb(this.#db, tenantId).query(
+      'update tenant_livery set logo = null, logo_type = null, logo_hash = null, updated_at = now()',
+    )
+  }
+
   /** Deletes the team livery and its logo. */
   async delete(tenantId: string): Promise<void> {
     await tenantDb(this.#db, tenantId).query('delete from tenant_livery')
@@ -193,9 +259,15 @@ export function checkLivery(attributes: unknown): LiveryInput | JsonApiError[] {
   const bad = (field: string, detail: string) => apiError(422, 'Not valid', detail, at(field))
   if (!isObject(attributes)) return [bad('', 'The attributes are an object.')]
   const errors: JsonApiError[] = []
-  const name = typeof attributes['name'] === 'string' ? attributes['name'].trim() : ''
+  const raw = typeof attributes['name'] === 'string' ? attributes['name'] : ''
+  // trim() removes U+FEFF, so the check of the characters reads the name as it came.
+  const name = raw.trim()
   const length = [...name].length
-  if (length < 1 || length > NAME_MAX)
+  if (NAME_REFUSED.test(raw))
+    errors.push(
+      bad('name', 'Remove the control, zero-width and direction characters from the name.'),
+    )
+  else if (length < 1 || length > NAME_MAX)
     errors.push(bad('name', `The name has 1 to ${NAME_MAX} characters.`))
   const mark = typeof attributes['mark'] === 'string' ? attributes['mark'] : ''
   if (!MARK.test(mark)) errors.push(bad('mark', 'The mark has 1 to 3 letters or digits.'))
