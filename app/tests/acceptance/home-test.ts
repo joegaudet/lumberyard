@@ -49,6 +49,7 @@ module('Acceptance | home', function (hooks) {
     const view = new PageViewHarness(ember())
     await view.title.should.equal('Offline writes that always arrive')
     assert.strictEqual(currentURL(), `/ember-workbench/p/${OFFLINE}?section=queue`)
+    await view.isReady.should.equal(true)
     await view.frame.went.should.equal('queue')
   })
 
