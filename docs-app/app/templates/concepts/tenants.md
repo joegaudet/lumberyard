@@ -1,7 +1,9 @@
 # Tenants
 
-A tenant is one team: a GitHub organization or a GitHub account. All tenants share one database,
-and row-level security keeps the data of each tenant apart (ADR-0001).
+A tenant is one team: a GitHub organization or a GitHub account. The tenants share one database,
+and row-level security keeps the data of each tenant apart (ADR-0001). An owner can link a team
+database instead, and choose what keeps the pages and the notes. See
+[Storage modes](storage-modes.md).
 
 Each tenant has a slug: the GitHub login of its account, in lower case. The slug is the first
 segment of each app route (`/<slug>/p/<page id>`), and the prefix of each Dovetail room of the
@@ -52,3 +54,5 @@ The role of a user in an installed tenant comes from GitHub, with the token of t
 
 The server keeps a role for 10 minutes, then checks it again. The team menu of the app lists the
 tenants of the user, with the role in each, and the link **Add a team**.
+
+An `owner` also opens **Storage** in the team menu, and changes the storage of the tenant.

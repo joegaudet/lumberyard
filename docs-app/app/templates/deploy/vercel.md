@@ -30,8 +30,8 @@ no disk, so it needs `DATABASE_URL`.
 ## The bus
 
 With `KB_BUS=1`, the instances share a bus: Postgres LISTEN/NOTIFY on the channel `lumberyard`.
-The Dovetail server sends the changes of its rooms on the same bus. Thus two people in one room
-on two instances see the live changes of each other.
+The Dovetail server sends the changes of its rooms on the same bus, so two people in one room on
+two instances see the live changes of each other.
 
 - The LISTEN needs a direct connection: `KB_DATABASE_LISTEN_URL`, else `DATABASE_URL_UNPOOLED`,
   else `DATABASE_URL`. A pooled URL in transaction mode cannot LISTEN.
@@ -56,6 +56,11 @@ Vercel calls `GET /api/cron/<job>` with `Authorization: Bearer <CRON_SECRET>`.
 - **Pass the upgrade.** A proxy in front of the server must pass the `Upgrade` and `Connection`
   headers to `/dovetail/ws`.
 - **Use HTTPS.** With an `https:` value in `KB_PUBLIC_URL`, the cookies get the `Secure` flag.
+
+## Your own Vercel project
+
+A team can deploy Lumberyard to its own Vercel project with these steps, and link its own Neon
+database. The bill of the team then pays for it. For a host with Docker, see [Docker](docker.md).
 
 ## One Node process
 

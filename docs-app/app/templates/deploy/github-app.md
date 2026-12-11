@@ -3,6 +3,9 @@
 Lumberyard has its own GitHub App (ADR-0003). The app signs in the users, gives the roles of the
 installed tenants, and sends the install and push events to the webhook.
 
+For your own deploy (see [Docker](docker.md)), make a GitHub App of your own with these steps. Use
+the URL of your deploy as `KB_PUBLIC_URL`.
+
 ## Make the app
 
 1. Make a GitHub App. The app of the Ember Workbench deploy is named Lumberyard.

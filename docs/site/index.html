@@ -377,7 +377,9 @@
         <p>
           An install of the Lumberyard GitHub App makes a tenant for the organization or the
           account. The server reads the Skillsaw knowledge base of each repo of the install.
-          Row-level security in Postgres keeps the data of each tenant apart.
+          Row-level security in Postgres keeps the data of each tenant apart. An owner can also link
+          the Postgres of the team, and choose what keeps the pages and the notes. See
+          <a href="#deploy">Deploy</a>.
         </p>
         <div class="jn-table-container" data-slot="table-container">
           <table class="jn-table site-table" data-slot="table">
@@ -481,17 +483,75 @@
       <section id="deploy">
         <p class="eyebrow">Deploy</p>
         <h2>
-          Vercel Functions and one Postgres<a
+          Hosted, or on your own infra<a
             class="section-link"
             href="#deploy"
-            aria-label="Link to “Vercel Functions and one Postgres”"
+            aria-label="Link to “Hosted, or on your own infra”"
             >#</a
           >
         </h2>
         <p>
-          One Vercel Function serves the app, the API and the WebSockets of the rooms. Neon Postgres
-          keeps the data. A bus on Postgres LISTEN and NOTIFY sends the live changes to the other
-          instances, and Vercel Cron does the timed work.
+          Each team chooses one of four storage modes. Postgres is hosted or your own, and Postgres
+          or Claude keeps the pages and the notes. No mode uses an AI API key: Claude runs in the
+          plan that your team already pays for.
+        </p>
+        <div class="jn-table-container" data-slot="table-container">
+          <table class="jn-table site-table" data-slot="table">
+            <thead class="jn-table-header" data-slot="table-header">
+              <tr class="jn-table-row" data-slot="table-row">
+                <th class="jn-table-head" data-slot="table-head" scope="col">Mode</th>
+                <th class="jn-table-head" data-slot="table-head" scope="col">Postgres</th>
+                <th class="jn-table-head" data-slot="table-head" scope="col">Server</th>
+                <th class="jn-table-head" data-slot="table-head" scope="col">Postgres keeps</th>
+                <th class="jn-table-head" data-slot="table-head" scope="col">Claude keeps</th>
+              </tr>
+            </thead>
+            <tbody class="jn-table-body" data-slot="table-body">
+              <tr class="jn-table-row" data-slot="table-row">
+                <th class="jn-table-cell" data-slot="table-cell" scope="row">M-1</th>
+                <td class="jn-table-cell" data-slot="table-cell">Hosted</td>
+                <td class="jn-table-cell" data-slot="table-cell">Hosted</td>
+                <td class="jn-table-cell" data-slot="table-cell">Comments, notes and pages</td>
+                <td class="jn-table-cell" data-slot="table-cell">Nothing</td>
+              </tr>
+              <tr class="jn-table-row" data-slot="table-row">
+                <th class="jn-table-cell" data-slot="table-cell" scope="row">M-2</th>
+                <td class="jn-table-cell" data-slot="table-cell">Hosted</td>
+                <td class="jn-table-cell" data-slot="table-cell">Hosted</td>
+                <td class="jn-table-cell" data-slot="table-cell">Comments</td>
+                <td class="jn-table-cell" data-slot="table-cell">Pages and notes</td>
+              </tr>
+              <tr class="jn-table-row" data-slot="table-row">
+                <th class="jn-table-cell" data-slot="table-cell" scope="row">M-3</th>
+                <td class="jn-table-cell" data-slot="table-cell">
+                  Your own: a URL, Neon or Supabase
+                </td>
+                <td class="jn-table-cell" data-slot="table-cell">Hosted, or your own</td>
+                <td class="jn-table-cell" data-slot="table-cell">Comments</td>
+                <td class="jn-table-cell" data-slot="table-cell">Pages and notes</td>
+              </tr>
+              <tr class="jn-table-row" data-slot="table-row">
+                <th class="jn-table-cell" data-slot="table-cell" scope="row">M-4</th>
+                <td class="jn-table-cell" data-slot="table-cell">
+                  Your own: a URL, Neon or Supabase
+                </td>
+                <td class="jn-table-cell" data-slot="table-cell">Hosted, or your own</td>
+                <td class="jn-table-cell" data-slot="table-cell">Comments, notes and pages</td>
+                <td class="jn-table-cell" data-slot="table-cell">Nothing</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          To run Lumberyard on your own infra, start the Docker image with your Postgres. The
+          <a href="guide/deploy/docker.md">Docker page of the guide</a> lists each setting.
+        </p>
+        <pre
+          data-lang="bash"
+        ><code><span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">docker</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> run</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -p</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> 8787:8787</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -e</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> DATABASE_URL=postgres://…</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -e</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> KB_SECRET=…</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> -e</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> KB_INDEX=…</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> ghcr.io/joegaudet/lumberyard</span></span></code></pre>
+        <p>
+          The hosted deploy is one Vercel Function and Neon Postgres. A bus on Postgres LISTEN and
+          NOTIFY sends the live changes to the other instances, and Vercel Cron does the timed work.
         </p>
         <pre
           data-lang="bash"
