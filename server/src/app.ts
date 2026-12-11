@@ -182,19 +182,20 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   const memberships = new Memberships({ store, app: githubApp, onError })
   // The index of each installed tenant comes from its repos (WI-4). After a refresh, each loaded
   // context of the tenant loads its index again and checks the anchors of the changed pages.
-  const indexer = githubApp
-    ? new TenantIndexer({
-        db,
-        store,
-        app: githubApp,
-        log,
-        onError,
-        onIndexed: async tenant => {
-          await reindex(tenant.id)
-          tell({ from: instance, kind: 'index', tenant: tenant.id })
-        },
-      })
-    : null
+  // With no GitHub App, no repo is read, but each tenant has the pages of the database: the
+  // seed of the load test writes them (src/load.ts).
+  const pages = new TenantIndexer({
+    db,
+    store,
+    app: githubApp,
+    log,
+    onError,
+    onIndexed: async tenant => {
+      await reindex(tenant.id)
+      tell({ from: instance, kind: 'index', tenant: tenant.id })
+    },
+  })
+  const indexer = githubApp ? pages : null
   const databases = new TeamDatabases({
     db,
     key: config.databaseKey,
@@ -204,16 +205,14 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   const hub = new TenantHub({
     databases,
     roleOf: (tenant, user) => memberships.role(tenant, user),
-    indexFor: indexer
-      ? async tenant => {
-          const source = new IndexSource({
-            location: `github:${tenant.slug}`,
-            store: indexer.pagesOf(tenant),
-          })
-          await source.load()
-          return source
-        }
-      : undefined,
+    indexFor: async tenant => {
+      const source = new IndexSource({
+        location: `${githubApp ? 'github' : 'db'}:${tenant.slug}`,
+        store: pages.pagesOf(tenant),
+      })
+      await source.load()
+      return source
+    },
     db,
     store,
     configured: {
