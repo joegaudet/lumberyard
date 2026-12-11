@@ -1,6 +1,6 @@
 // The sidebar of the workspace (the flag `kb.viewer-v2`). It has each part of the bar
 // (`AppHeader`): the brand, the team, the search, the links, the inbox, the user with the sync
-// state, the sign-in. It adds the page tree (the block) and the theme button. The collapse button
+// state, the sign-in. It adds the page tree and the theme button. The collapse button
 // and Cmd+B (Ctrl+B) make it an icon rail; `LayoutService` keeps the state.
 import Component from '@glimmer/component'
 import { service } from '@ember/service'
@@ -21,18 +21,24 @@ import InboxMenu from './inbox-menu.gts'
 import UserMenu from './user-menu.gts'
 import SignIn from './sign-in.gts'
 import TeamMenu from './team-menu.gts'
+import PageTree from './page-tree.gts'
+import type RouterService from '@ember/routing/router-service'
 
 // Under the root URL of the build: the demo of the site is at /lumberyard/demo/.
 const LOGO = `${config.rootURL}logo.svg`
 
-export interface WorkspaceSidebarSignature {
-  Blocks: { default: [] }
-}
-
-export default class WorkspaceSidebar extends Component<WorkspaceSidebarSignature> {
+export default class WorkspaceSidebar extends Component {
   @service declare dovetail: DovetailService
   @service declare layout: LayoutService
+  @service declare router: RouterService
   @service declare session: SessionService
+
+  /** The id of the page of the `page` route, for the tree. */
+  get activeId(): string | null {
+    const route = this.router.currentRoute
+    const id = route?.name === 'page' ? route.params?.['page_id'] : null
+    return typeof id === 'string' ? id : null
+  }
 
   /** The current team: the links go to its routes. */
   get org(): string {
@@ -113,7 +119,7 @@ export default class WorkspaceSidebar extends Component<WorkspaceSidebarSignatur
         {{/if}}
       </ul>
       <div class='kb-side-body'>
-        {{yield}}
+        <PageTree @sidebar={{true}} @activeId={{this.activeId}} />
       </div>
       {{#if this.dovetail.deadLetters.length}}
         <div class='kb-dead-letters'>
