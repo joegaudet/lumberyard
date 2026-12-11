@@ -2,6 +2,7 @@
   "order": [
     "tenants",
     "storage-modes",
+    "workspace-and-livery",
     "pages-and-anchors",
     "comments",
     "notes",
