@@ -159,6 +159,25 @@ module('Acceptance | livery settings', function (hooks) {
       assert.strictEqual(puts.length, 2, 'the same file can go again')
     })
 
+    test('an owner removes the logo, and the mark comes back (FR-14)', async function (assert) {
+      await visit(URL)
+      const form = new LiverySettingsHarness(ember())
+      const sidebar = new WorkspaceSidebarHarness(ember())
+      await form.canRemoveLogo.should.equal(false)
+      await form.upload(file(PNG_LOGO, 40 * 1024, 'logo.png', 'image/png'))
+      await sidebar.brandLogo.should.equal('')
+      await form.canRemoveLogo.should.equal(true)
+      await form.removeLogo()
+      await sidebar.brandLogo.should.equal(null)
+      await sidebar.brandMark.should.equal(await form.value('Mark'))
+      await form.canRemoveLogo.should.equal(false)
+      assert.true(
+        kb.backend.requests.includes('DELETE /api/orgs/ember-workbench/livery/logo'),
+        'the server deletes the logo',
+      )
+      await form.source.should.equal('Now from: this team')
+    })
+
     test('the screen shows the message of the server for a logo that it refuses (FR-14)', async function (assert) {
       await visit(URL)
       const form = new LiverySettingsHarness(ember())

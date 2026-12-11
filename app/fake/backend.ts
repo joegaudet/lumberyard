@@ -507,6 +507,11 @@ export class FakeBackend {
         return json({ data: this.liveryResource(org) })
       }
       if (method === 'PUT') return this.#saveLogo(org, init)
+      if (method === 'DELETE') {
+        // The team livery stays, with no logo (server: `LiveryStore.deleteLogo`).
+        if (this.livery) this.livery = { ...this.livery, logo: null, logoType: undefined }
+        return json({ data: this.liveryResource(org) })
+      }
     }
     // The comments and the notes: for the people of the team.
     const read = (): Response | null =>

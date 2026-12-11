@@ -61,6 +61,15 @@ export class LiverySettingsHarness extends ComponentHarness {
     return clean(await this.elementBy(testId('livery-logo-error')).text())
   }
 
+  /** True when the "Remove logo" button shows: the team has a logo. */
+  async canRemoveLogo(): Promise<boolean> {
+    return (await this.elementBy(role('button', { name: 'Remove logo' })).count()) > 0
+  }
+
+  async removeLogo(): Promise<void> {
+    await this.elementBy(role('button', { name: 'Remove logo' })).click()
+  }
+
   async canUseRepo(): Promise<boolean> {
     return (await this.elementBy(testId('livery-use-repo')).count()) > 0
   }
