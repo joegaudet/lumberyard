@@ -1,4 +1,4 @@
-# Plan and Decisions
+# Plan and decisions
 
 The plan and the decisions of Lumberyard are Skillsaw pages in `docs/` of the repo. The site
 publishes them at [Plan and decisions](https://ember-workbench.dev/lumberyard/docs/).

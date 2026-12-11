@@ -1,4 +1,4 @@
-# Publish a Note
+# Publish a note
 
 **Publish** sends a note to git as a pull request. The state of the publish goes
 `none` → `pending` → `open` → `merged`, or to `failed`. After a failure, **Retry** publishes

@@ -3,10 +3,10 @@
 Lumberyard is the live knowledge base of the [Ember Workbench](https://ember-workbench.dev/). It
 shows the Skillsaw pages of each project, and it adds two things to them:
 
-- **Comment threads on each page.** Select text on a page, then write a comment. The thread
+- Comment threads on each page. Select text on a page, then write a comment. The thread
   shows in the margin of the page. The other readers of the page see each change live, with
   presence.
-- **Notes.** A note is a document that people write in the app. Many people can edit a note at
+- Notes. A note is a document that people write in the app. Many people can edit a note at
   the same time. A note goes to git as a Skillsaw `note` page, through a pull request.
 
 Git stays the source of truth for each published page. Lumberyard keeps the comments, the drafts
@@ -25,7 +25,7 @@ of the notes and the notifications.
 One Node process serves the app, the API and the Dovetail routes from one origin. `CONTRACT.md`
 at the root of the repo is the contract between the server and the app.
 
-## Built on the Workbench
+## The Workbench tools that Lumberyard uses
 
 | Tool                                                | What Lumberyard uses it for                                                                 |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -39,7 +39,7 @@ at the root of the repo is the contract between the server and the app.
 The app also uses Formwright, Lattice, Scribe, Switchyard, Real Enums and Benchdog. The table in
 `app/README.md` tells where.
 
-## Try it
+## The live demo
 
 The [demo](https://ember-workbench.dev/lumberyard/demo/) is the app on example data, with no
 sign-in. The data stays in your browser, and a reload starts the demo again. The person switch at

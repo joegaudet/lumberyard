@@ -4,9 +4,9 @@
  * Lumberyard livery (.skillsaw/config.json). `.dark` on <html> selects the dark tokens.
  */
 
-/* ==== TYPE AND CODE: NOT APPROVED YET ==========================================================
- * The fonts, the type scale and the colours of the code blocks of the Workbench sites wait for
- * approval. All their values are here, so that a change is small. The scale is the skillsaw
+/* ==== TYPE AND CODE (BRAND.md sections 10 and 11) ==============================================
+ * The fonts, the type scale and the colours of the code blocks of the Workbench sites. All their
+ * values are here, so that a change is small. The scale is the skillsaw
  * scale (skillsaw site/site.css: the guide page `.doc`). The Shiki theme names are in
  * app/highlight.ts (THEMES). Keep this block the same as the block in docs/site/site.css, and
  * as the font and code values in app/demo/demo.css.
@@ -90,6 +90,10 @@ html {
 
 /* ---- header and layout --------------------------------------------------------------- */
 
+/*
+ * The bar of the landing page (BRAND.md sections 2 and 12): dark in both themes, 56px high, with
+ * the same line, colours and type. Pixels, as on the landing page.
+ */
 .guide-header {
   position: sticky;
   top: 0;
@@ -98,42 +102,75 @@ html {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.7rem clamp(var(--g-gutter), 3vw, 2rem);
-  background: color-mix(in srgb, var(--g-bg) 85%, transparent);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--g-border);
+  /* 56px and the 1px line, as the bar of the landing page. */
+  min-height: 57px;
+  padding: 0 clamp(var(--g-gutter), 3vw, 2rem);
+  background: #0b0b14;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  color: #f8fafc;
+  color-scheme: dark;
 }
 
 .guide-brand {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: inherit;
+  color: #f8fafc;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
   text-decoration: none;
 }
 
+.guide-brand strong {
+  font-weight: 800;
+}
+
+/* The dark accent of the Lumberyard livery: it reads on the dark bar in both themes. */
 .guide-tag {
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
-  background: var(--g-accent-soft);
-  color: var(--g-accent);
-  font-size: 0.75rem;
+  background: rgb(217 164 108 / 0.14);
+  color: #d9a46c;
+  font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0;
 }
 
 .guide-header nav {
   display: flex;
+  align-items: center;
   gap: 1.25rem;
 }
 
 .guide-header nav a {
-  color: var(--g-muted);
+  color: #cbd5e1;
+  font-size: 15px;
   font-weight: 500;
   text-decoration: none;
 }
 
 .guide-header nav a:hover {
-  color: var(--g-fg);
+  color: #f8fafc;
+}
+
+.guide-header :focus-visible {
+  outline-color: #f8fafc;
+}
+
+@media (max-width: 575px) {
+  .guide-header nav {
+    gap: 0.9rem;
+  }
+
+  .guide-header nav a {
+    font-size: 14px;
+  }
+
+  /* On a phone the bar shows two links, so it fits next to the brand and the tag. */
+  .guide-header nav .wide-only {
+    display: none;
+  }
 }
 
 .guide-layout {
@@ -240,8 +277,9 @@ html {
 
 /* ---- prose --------------------------------------------------------------------------- */
 
+/* The text of a guide page is 46rem wide or less (BRAND.md section 12). */
 .guide-prose {
-  max-width: 50rem;
+  max-width: 46rem;
 }
 
 .guide-prose h1 {
@@ -311,6 +349,35 @@ html {
 /* The browser gives <code> its own monospace font: the block font wins here. */
 .guide-prose pre code {
   font: inherit;
+}
+
+/* The copy button of a code block (code-copy.ts): on its own line, so it covers no code. */
+.guide-prose pre > .code-copy {
+  display: block;
+  width: 4.5rem;
+  margin: -0.4rem -0.6rem 0.3rem auto;
+  padding: 0.2rem 0;
+  border: 1px solid var(--code-border);
+  border-radius: 8px;
+  background: var(--code-bg);
+  color: var(--g-fg);
+  font: 500 0.75rem var(--g-font);
+  cursor: pointer;
+}
+
+.guide-prose pre > .code-copy:focus-visible {
+  outline: 2px solid var(--g-accent);
+  outline-offset: 2px;
+}
+
+/* JetBrains Mono joins |> and => into one glyph. Code must show each character. This rule comes
+   after each `font` shorthand above, which sets the ligatures again, with the same selectors. */
+code,
+pre,
+.guide-prose :not(pre) > code,
+.guide-prose pre,
+.guide-prose pre code {
+  font-variant-ligatures: none;
 }
 
 .guide-prose table {

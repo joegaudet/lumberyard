@@ -1,4 +1,4 @@
-# Smoke and Load Tests
+# Smoke and load tests
 
 ## The smoke test
 

@@ -17,7 +17,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const page = join(repoRoot, 'docs', 'site', 'index.html')
 
 /**
- * NOT APPROVED YET: the code theme of the Workbench sites. The theme names are only here (and in
+ * The code theme of the Workbench sites (BRAND.md section 11). The theme names are only here (and in
  * THEMES of docs-app/app/highlight.ts for the guide). Each token gets `light-dark()` colours, so
  * a code block follows the scheme of the page. The hero band sets `color-scheme: dark`, so its
  * code stays dark. scripts/site-highlight.test.mjs checks the contrast of each colour on the
