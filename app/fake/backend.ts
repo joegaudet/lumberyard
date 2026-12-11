@@ -32,7 +32,26 @@ import { docRoom, innerRoom, kbRoom, pageRoom } from 'kb/lib/records'
 import type { KbUser, Role, Team } from 'kb/services/session'
 import { ANA, PAGE_TEXT, PEOPLE, USERS, fixtureIndex, pageHtml } from './fixtures.ts'
 
-export type FlagKey = 'kb.comments' | 'kb.editing' | 'kb.viewer-v2' | 'kb.team-livery'
+export type FlagKey =
+  'kb.comments' | 'kb.editing' | 'kb.viewer-v2' | 'kb.team-livery' | 'lumberyard.storage-modes'
+
+/** The team database of the configured team (`tenant_databases`), as `GET /storage` gives it. */
+export interface FakeTeamDatabase {
+  provider: 'url' | 'neon' | 'supabase'
+  project: string
+  state: 'copying' | 'linked' | 'unlinking' | 'failed'
+  error: string
+}
+
+/** The storage of the configured team (ADR-0008): the record setting and the team database. */
+export interface FakeStorage {
+  record: 'postgres' | 'claude'
+  database: FakeTeamDatabase | null
+  /** `KB_RECORD` of the deploy: the record setting cannot change (409). Default false. */
+  fixedRecord?: boolean
+  /** False when the deploy has no `KB_DATABASE_KEY` (503). Default true. */
+  databases?: boolean
+}
 
 /** The livery block of a repo of the configured team (`.skillsaw/config.json`). */
 export interface FakeRepoLivery {
@@ -101,6 +120,10 @@ export interface FakeBackendOptions {
   prUrl?: string
   /** When set, a publish ends as `open` after this time in ms. Default: `finishPublish` ends it. */
   publishAfter?: number | null
+  /** The storage of the configured team. Default: Postgres keeps the records, hosted database. */
+  storage?: Partial<FakeStorage>
+  /** When set, a move of the database ends after this time in ms. Default: `finishMove` ends it. */
+  moveAfter?: number | null
 }
 
 /** An online switch, for one client. */
@@ -231,6 +254,7 @@ export class FakeBackend {
       'kb.editing': true,
       'kb.viewer-v2': false,
       'kb.team-livery': false,
+      'lumberyard.storage-modes': false,
       ...options.flags,
     }
     this.org = options.org ?? DEFAULT_ORG
@@ -250,6 +274,8 @@ export class FakeBackend {
     this.livery = options.livery ?? null
     this.repoLivery = options.repoLivery ?? null
     this.owners = new Set(options.owners ?? [])
+    this.storage = { record: 'postgres', database: null, ...options.storage }
+    this.moveAfter = options.moveAfter ?? null
     this.name = options.name ?? `kb-fake-${Date.now()}-${++runs}`
     for (const [id, text] of Object.entries(PAGE_TEXT)) this.#texts.set(id, text)
     this.live = inPageServer<KbUser>({
@@ -496,6 +522,12 @@ export class FakeBackend {
     if (method === 'GET' && rest === '/flags') {
       return json({ ...this.flags })
     }
+    if (rest === '/storage' || rest === '/storage/database') {
+      // The storage of the team (server: app.ts): owners only.
+      if (!me) return error(401, 'Sign in.')
+      if (role !== 'owner' || !home) return error(403, 'Only an owner can change the storage.')
+      return this.#storage(org, method, rest, init)
+    }
     if (method === 'GET' && rest === '/livery') return json({ data: this.liveryResource(org) })
     if (rest === '/livery' || rest === '/livery/logo') {
       // The writes of the livery: owners only (FR-12).
@@ -541,6 +573,64 @@ export class FakeBackend {
       return this.#publish(decodeURIComponent(publish[1]), me)
     }
     return error(404, `The fake server has no route ${method} ${url.pathname}.`)
+  }
+
+  // ---------- the storage (ADR-0008) ----------
+
+  /** The storage of the configured team. A test can change it. */
+  storage: FakeStorage
+  moveAfter: number | null
+  #moveTimer: ReturnType<typeof setTimeout> | undefined
+
+  /** `GET`, `PATCH /storage` and `PUT /storage/database`, as the server answers them. */
+  #storage(org: string, method: string, rest: string, init: RequestInit): Response {
+    const { record, database } = this.storage
+    if (method === 'GET' && rest === '/storage') return json({ org, record, database })
+    let body: Record<string, unknown> = {}
+    try {
+      body = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+    } catch {
+      body = {}
+    }
+    if (method === 'PATCH' && rest === '/storage') {
+      if (this.storage.fixedRecord)
+        return error(409, 'KB_RECORD sets the record setting of this deploy.')
+      if (body['record'] !== 'postgres' && body['record'] !== 'claude')
+        return error(422, 'record is postgres or claude.')
+      this.storage = { ...this.storage, record: body['record'] }
+      return json({ org, record: body['record'] })
+    }
+    if (method === 'PUT' && rest === '/storage/database') {
+      const provider = body['provider']
+      if (provider === 'neon' || provider === 'supabase')
+        return error(422, 'The Neon and Supabase logins come later. Give a URL.')
+      if (provider !== 'url' && provider !== 'hosted')
+        return error(422, 'provider is url or hosted.')
+      if (this.storage.databases === false)
+        return error(503, 'Set KB_DATABASE_KEY to link a team database.')
+      const url = body['url']
+      if (provider === 'url' && (typeof url !== 'string' || !/^postgres(ql)?:\/\//.test(url)))
+        return error(422, 'The URL is not a Postgres URL.')
+      const state = provider === 'hosted' ? 'unlinking' : 'copying'
+      this.storage = {
+        ...this.storage,
+        database: { provider: 'url', project: '', state, error: '' },
+      }
+      if (this.moveAfter !== null)
+        this.#moveTimer = setTimeout(() => this.finishMove(), this.moveAfter)
+      return json({ org, database: { provider, state } }, 202)
+    }
+    return error(405, 'Not allowed.')
+  }
+
+  /** Ends the move of the database: a link is `linked`, a move back has no team database. */
+  finishMove(failure?: string): void {
+    clearTimeout(this.#moveTimer)
+    const database = this.storage.database
+    if (!database) return
+    if (failure) this.storage.database = { ...database, state: 'failed', error: failure }
+    else if (database.state === 'copying') this.storage.database = { ...database, state: 'linked' }
+    else if (database.state === 'unlinking') this.storage.database = null
   }
 
   // ---------- the livery ----------
@@ -1138,6 +1228,7 @@ export class FakeBackend {
 
   /** Closes the server, frees the page URLs and deletes the databases of the clients. */
   async destroy(): Promise<void> {
+    clearTimeout(this.#moveTimer)
     this.live.server.close()
     for (const url of [...this.#urls.values(), ...this.#logoUrls.values()]) URL.revokeObjectURL(url)
     this.#urls.clear()

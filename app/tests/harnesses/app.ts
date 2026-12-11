@@ -216,6 +216,15 @@ export class TeamListHarness extends ComponentHarness {
     return (await this.elementBy(testId('team-livery')).count()) > 0
   }
 
+  /** True when the menu has the Storage item (owners only, `lumberyard.storage-modes`). */
+  async canChangeStorage(): Promise<boolean> {
+    return (await this.elementBy(testId('team-storage')).count()) > 0
+  }
+
+  async openStorage(): Promise<void> {
+    await this.elementBy(testId('team-storage')).click()
+  }
+
   async openLivery(): Promise<void> {
     await this.elementBy(testId('team-livery')).click()
   }

@@ -22,8 +22,9 @@ notes, and that wins a conflict.
   wins a conflict.
 - `postgres`: Postgres is the record, and the server refuses the sync.
 
-On the hosted deploy, an owner changes the setting of a tenant. On your own deploy, `KB_RECORD`
-sets it for each tenant, and the owners cannot change it.
+On the hosted deploy, an owner changes the setting of a tenant: the team menu, then **Storage**,
+then **Postgres keeps them** or **Claude keeps them** under **Records**. On your own deploy,
+`KB_RECORD` sets it for each tenant, and the owners cannot change it.
 
 ## The team database
 
