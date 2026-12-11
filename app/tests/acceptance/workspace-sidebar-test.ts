@@ -8,7 +8,7 @@ import { setupKb } from '../helpers/kb.ts'
 import { computed } from '../helpers/workspace.ts'
 import { TeamListHarness, TeamMenuHarness, WorkspaceSidebarHarness } from '../harnesses/app.ts'
 import { PageViewHarness } from '../harnesses/page.ts'
-import { CODEGEN } from '../../fake/fixtures.ts'
+import { BEN, CODEGEN, ONE_CONTRACT } from '../../fake/fixtures.ts'
 import { LAYOUT_KEYS } from 'kb/services/layout'
 import type LayoutService from 'kb/services/layout'
 
@@ -18,7 +18,7 @@ module('Acceptance | workspace sidebar', function (hooks) {
   setupApplicationTest(hooks)
 
   module('signed in', function (hooks) {
-    setupKb(hooks, { flags: V2 })
+    const kb = setupKb(hooks, { flags: V2 })
 
     test('the sidebar has the links, the user and the sync state, and the app has no bar', async function (assert) {
       await visit('/ember-workbench')
@@ -33,6 +33,48 @@ module('Acceptance | workspace sidebar', function (hooks) {
         'rgb(244, 243, 240)',
         'the sidebar has the --ly-paper colour (FR-1)',
       )
+    })
+
+    test('the Comments link counts the open threads, and the count is live', async function (assert) {
+      const thread = (exact: string, state?: 'resolved') =>
+        kb.backend.seedThread({
+          page: CODEGEN,
+          anchor: { section: 'summary', exact },
+          author: BEN,
+          comments: [{ author: BEN, body: `About ${exact}` }],
+          ...(state ? { state } : {}),
+        })
+      thread('the same contract')
+      thread('the schemas, the enums and the validators')
+      thread('Each app writes', 'resolved')
+      await visit('/ember-workbench')
+      const side = new WorkspaceSidebarHarness(ember())
+      await side.commentsCount.should.equal('2 open')
+      assert.true(
+        kb.backend.requests.includes('GET /api/orgs/ember-workbench/threads?state=open'),
+        'the sidebar loads the open threads',
+      )
+      // Ben starts a thread, then resolves it: the count follows, with no new load.
+      const ben = await kb.client(BEN)
+      const id = await ben.startThread(
+        ONE_CONTRACT,
+        {
+          section: 'decision',
+          exact: 'We keep one contract in the repo.',
+          prefix: 'Decision ',
+          suffix: ' The client and the server gener',
+          pageHash: `sha-${ONE_CONTRACT}-1`,
+        },
+        'Which repo?',
+      )
+      await side.commentsCount.should.equal('3 open')
+      await ben.setState(id, 'resolved')
+      await side.commentsCount.should.equal('2 open')
+    })
+
+    test('the Comments link shows no count with no open thread', async function () {
+      await visit('/ember-workbench')
+      await new WorkspaceSidebarHarness(ember()).commentsCount.should.equal('')
     })
 
     test('the team switcher of the sidebar is the team menu', async function () {

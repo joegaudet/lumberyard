@@ -3,7 +3,10 @@
 // and puts it in its queue (IndexedDB), so it works offline and goes out when online.
 import Service, { service } from '@ember/service'
 import type { DovetailService } from '@dovetail-ts/ember'
+import type { JsonApiDocument } from '@dovetail-ts/protocol'
 import type { Anchor } from 'kb/lib/anchor'
+import { ThreadState } from 'kb/lib/enums'
+import { orgApi } from 'kb/lib/org'
 import {
   commentOp,
   commentsOf,
@@ -11,11 +14,14 @@ import {
   pageRoom,
   threadStateOp,
   uuid,
+  withLinkage,
 } from 'kb/lib/records'
 import type { Comment, CommentThread, StoreService } from 'kb/lib/records'
+import type ApiService from './api.ts'
 import type SessionService from './session.ts'
 
 export default class CommentsService extends Service {
+  @service declare api: ApiService
   @service declare dovetail: DovetailService
   @service declare store: StoreService
   @service declare session: SessionService
@@ -28,6 +34,37 @@ export default class CommentsService extends Service {
   /** Each comment of the store. */
   get allComments(): Comment[] {
     return [...this.store.peekAll<Comment>('comment')]
+  }
+
+  /**
+   * The open threads of the pages of the team, in the store: the count of the Comments link. The
+   * store gets them from `loadOpen`, and the `kb` room keeps them live. The room sends the
+   * threads and not their comments, so the count does not look at the comments, as the list of
+   * the Comments screen does not.
+   */
+  get openCount(): number {
+    return this.allThreads.filter(t => t.page && (t.state ?? ThreadState.Open) === ThreadState.Open)
+      .length
+  }
+
+  #openLoad: Promise<void> | null = null
+
+  /** Loads the open threads of the team one time. A failed load gives no count, and can go again. */
+  loadOpen(): Promise<void> {
+    this.#openLoad ??= this.api
+      .json<JsonApiDocument>(orgApi('/threads?state=open'))
+      .then(document => this.receive(document))
+      .catch(() => {
+        this.#openLoad = null
+      })
+    return this.#openLoad
+  }
+
+  /** Puts a document of threads, comments and users into the store, through the ledger. */
+  receive(document: JsonApiDocument): void {
+    const ledger = this.dovetail.sync?.ledger
+    if (ledger) ledger.receive({ op: 'upsert', document })
+    else this.store.push(withLinkage(document) as Parameters<StoreService['push']>[0])
   }
 
   /** The threads of a page that have a comment (a thread with no comment is not shown). */

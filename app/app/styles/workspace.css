@@ -137,6 +137,14 @@
   margin-inline-start: auto;
 }
 
+/* The count of the open threads on the Comments link. */
+.kb-side-count {
+  margin-inline-start: auto;
+  color: var(--ly-muted);
+  font-size: var(--ly-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
 .kb-side-body {
   flex: 1;
   min-height: 0;
@@ -176,6 +184,7 @@
 
 /* collapsed: an icon rail. The labels stay for assistive technology. */
 .kb-side[data-state='closed'] .kb-side-label,
+.kb-side[data-state='closed'] .kb-side-count,
 .kb-side[data-state='closed'] .kb-palette-label {
   position: absolute;
   width: 1px;
