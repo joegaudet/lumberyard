@@ -3,7 +3,9 @@
 // Lumberyard default (FR-11).
 import { tenantDb } from './db.ts'
 import type { Db } from './db.ts'
-import type { Resource } from '@dovetail-ts/protocol'
+import type { JsonApiError, Resource } from '@dovetail-ts/protocol'
+import { apiError, isObject } from './jsonapi.ts'
+import { NAME_MAX } from './repo-index.ts'
 import type { RepoLivery } from './repo-index.ts'
 import type { Tenant } from './tenants.ts'
 
@@ -104,4 +106,125 @@ export function liveryResource(slug: string, livery: Livery, base: string): Reso
     id: slug,
     attributes: { ...rest, logoUrl: logoHash ? `${base}/livery/logo/${logoHash}` : null },
   }
+}
+
+/** The values of a team livery that an owner sends, with no logo. */
+export type LiveryInput = Omit<TeamLivery, 'logoHash'>
+
+/** The table `tenant_livery`. Each query runs as the tenant, so row-level security applies. */
+export class LiveryStore implements LiveryReader {
+  readonly #db: Db
+
+  /** `db` is the shared database as the system. */
+  constructor(db: Db) {
+    this.#db = db
+  }
+
+  async get(tenantId: string): Promise<TeamLivery | null> {
+    const { rows } = await tenantDb(this.#db, tenantId).query<{
+      name: string
+      mark: string
+      accent: string
+      accent_dark: string
+      paper: string
+      logo_hash: string | null
+    }>('select name, mark, accent, accent_dark, paper, logo_hash from tenant_livery')
+    const row = rows[0]
+    if (!row) return null
+    return {
+      name: row.name,
+      mark: row.mark,
+      accent: row.accent,
+      accentDark: row.accent_dark,
+      paper: row.paper,
+      logoHash: row.logo_hash,
+    }
+  }
+
+  /** Writes the values of the team livery. A logo that the team has stays. */
+  async save(tenantId: string, livery: LiveryInput, userId: string): Promise<void> {
+    await tenantDb(this.#db, tenantId).query(
+      `insert into tenant_livery (name, mark, accent, accent_dark, paper, updated_by)
+       values ($1, $2, $3, $4, $5, $6)
+       on conflict (tenant_id) do update
+         set name = excluded.name, mark = excluded.mark, accent = excluded.accent,
+             accent_dark = excluded.accent_dark, paper = excluded.paper,
+             updated_by = excluded.updated_by, updated_at = now()`,
+      [livery.name, livery.mark, livery.accent, livery.accentDark, livery.paper, userId],
+    )
+  }
+
+  /** Deletes the team livery and its logo. */
+  async delete(tenantId: string): Promise<void> {
+    await tenantDb(this.#db, tenantId).query('delete from tenant_livery')
+  }
+}
+
+// ---- the checks of a save (FR-10, FR-13) ----
+
+const COLOUR = /^#[0-9a-f]{6}$/i
+const MARK = /^[A-Za-z0-9]{1,3}$/
+/** The least contrast of an accent (WCAG 2.2 AA, normal text). */
+export const MIN_CONTRAST = 4.5
+/** The dark surface of the app, under the dark accent. */
+export const DARK_SURFACE = '#1f1f23'
+
+/** The relative luminance of a `#rrggbb` colour (WCAG 2.2). */
+function luminance(hex: string): number {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** The contrast ratio of two `#rrggbb` colours, from 1 to 21. */
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05)
+}
+
+/**
+ * The livery of the attributes of a PUT, or the JSON:API errors (422), one for each bad field.
+ * The ratio in a message is cut to one decimal, so a ratio under 4.5 never shows as 4.5.
+ */
+export function checkLivery(attributes: unknown): LiveryInput | JsonApiError[] {
+  const at = (field: string) => `/data/attributes${field ? `/${field}` : ''}`
+  const bad = (field: string, detail: string) => apiError(422, 'Not valid', detail, at(field))
+  if (!isObject(attributes)) return [bad('', 'The attributes are an object.')]
+  const errors: JsonApiError[] = []
+  const name = typeof attributes['name'] === 'string' ? attributes['name'].trim() : ''
+  const length = [...name].length
+  if (length < 1 || length > NAME_MAX)
+    errors.push(bad('name', `The name has 1 to ${NAME_MAX} characters.`))
+  const mark = typeof attributes['mark'] === 'string' ? attributes['mark'] : ''
+  if (!MARK.test(mark)) errors.push(bad('mark', 'The mark has 1 to 3 letters or digits.'))
+  const colours: Record<string, string> = {}
+  for (const field of ['accent', 'accentDark', 'paper']) {
+    const value = attributes[field]
+    if (typeof value === 'string' && COLOUR.test(value)) colours[field] = value.toLowerCase()
+    else errors.push(bad(field, `The ${field} is a colour as #rrggbb.`))
+  }
+  const shown = (ratio: number) => `${Math.floor(ratio * 10) / 10}:1`
+  const { accent, accentDark, paper } = colours
+  if (accent !== undefined) {
+    const ratio = contrast(accent, '#ffffff')
+    if (ratio < MIN_CONTRAST)
+      errors.push(
+        bad('accent', `The accent has ${shown(ratio)} on white. Use ${MIN_CONTRAST}:1 or more.`),
+      )
+  }
+  if (accentDark !== undefined) {
+    const ratio = contrast(accentDark, DARK_SURFACE)
+    if (ratio < MIN_CONTRAST)
+      errors.push(
+        bad(
+          'accentDark',
+          `The dark accent has ${shown(ratio)} on ${DARK_SURFACE}. Use ${MIN_CONTRAST}:1 or more.`,
+        ),
+      )
+  }
+  if (errors.length > 0 || accent === undefined || accentDark === undefined || paper === undefined)
+    return errors
+  return { name, mark, accent, accentDark, paper }
 }

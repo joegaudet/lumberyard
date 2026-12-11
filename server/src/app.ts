@@ -25,7 +25,7 @@ import { SEED_PREFIX, fixtureRepo, removeSeed, seed } from './load.ts'
 import { GitHub } from './github.ts'
 import { IndexSource, PageError } from './index-source.ts'
 import { JSON_API, apiError, isObject, userResource } from './jsonapi.ts'
-import { LiveryResolver, liveryResource } from './livery.ts'
+import { LiveryResolver, LiveryStore, checkLivery, liveryResource } from './livery.ts'
 import { loadPeople } from './people.ts'
 import type { People } from './people.ts'
 import { PublishError } from './publish.ts'
@@ -531,7 +531,8 @@ export async function createKb(options: KbOptions): Promise<Kb> {
   })
 
   // The livery is a setting of the tenant: it stays in the shared database, as its repos do.
-  const liveries = new LiveryResolver(db)
+  const liveryStore = new LiveryStore(db)
+  const liveries = new LiveryResolver(db, liveryStore)
 
   /** The API of one tenant. `tenantOf` finds the tenant of the request, or null (404). */
   function tenantApi(tenantOf: (c: Context) => Promise<TenantContext | null>): Hono {
@@ -713,15 +714,43 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     })
 
     // The effective livery of the team (PRD Re-skin and Team Livery, FR-15): for each reader.
-    api.get('/livery', async c => {
-      const found = await who(c)
-      if (found instanceof Response) return found
-      const tenant = found.t.tenant
+    const liveryAnswer = async (c: Context, tenant: TenantContext['tenant']) => {
       const livery = await liveries.effective(tenant)
       c.header('cache-control', 'no-cache')
       return c.json({ data: liveryResource(tenant.slug, livery, base(c)) }, 200, {
         'content-type': JSON_API,
       })
+    }
+
+    api.get('/livery', async c => {
+      const found = await who(c)
+      if (found instanceof Response) return found
+      return liveryAnswer(c, found.t.tenant)
+    })
+
+    // Saves the team livery (FR-10, FR-12, FR-13). Owners only. The same body gives the same row.
+    api.put('/livery', async c => {
+      const found = await owner(c, 'the livery')
+      if (found instanceof Response) return found
+      const body: unknown = await c.req.json().catch(() => null)
+      const data = isObject(body) ? body['data'] : null
+      const checked = checkLivery(isObject(data) ? data['attributes'] : null)
+      if (Array.isArray(checked))
+        return c.json({ errors: checked }, 422, { 'content-type': JSON_API })
+      const { tenant } = found.t
+      await liveryStore.save(tenant.id, checked, found.user?.id ?? '')
+      log(`The livery of ${tenant.slug} changed, by ${found.user?.login ?? 'nobody'}.`)
+      return liveryAnswer(c, tenant)
+    })
+
+    // Deletes the team livery and its logo: the repo livery or the default comes back (FR-12).
+    api.delete('/livery', async c => {
+      const found = await owner(c, 'the livery')
+      if (found instanceof Response) return found
+      const { tenant } = found.t
+      await liveryStore.delete(tenant.id)
+      log(`The team livery of ${tenant.slug} is deleted, by ${found.user?.login ?? 'nobody'}.`)
+      return liveryAnswer(c, tenant)
     })
 
     // The record setting of the tenant (ADR-0008, PRD Storage and Hosting Modes FR-2). Owners only.
@@ -744,11 +773,11 @@ export async function createKb(options: KbOptions): Promise<Kb> {
     })
 
     /** The tenant of an owner, or the answer: 404 for no tenant, 403 for another role. */
-    async function owner(c: Context) {
+    async function owner(c: Context, what = 'the storage') {
       const found = await who(c)
       if (found instanceof Response) return found
       if (found.grant.role !== 'owner')
-        return fail(c, 403, 'Forbidden', 'Only an owner can change the storage.')
+        return fail(c, 403, 'Forbidden', `Only an owner can change ${what}.`)
       return found
     }
 
