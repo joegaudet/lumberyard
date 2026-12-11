@@ -3,7 +3,10 @@
 // marks the root element for the livery styles and listens for the shortcuts Cmd+B (Ctrl+B) and
 // Cmd+period (Ctrl+period). With the flag off, nothing calls `start`, so the app is as before.
 import Service from '@ember/service'
+import { getOwner } from '@ember/owner'
+import type ApplicationInstance from '@ember/application/instance'
 import { tracked } from '@glimmer/tracking'
+import { waitForPromise } from '@ember/test-waiters'
 
 export const LAYOUT_KEYS = {
   sidebar: 'kb.sidebar',
@@ -15,6 +18,31 @@ export const LAYOUT_KEYS = {
 export const INSPECTOR_TABS = ['comments', 'outline', 'details'] as const
 export type InspectorTab = (typeof INSPECTOR_TABS)[number]
 export type Theme = 'light' | 'dark'
+/** A pane that shows as a drawer over the page, when the app is narrow. */
+export type Drawer = 'sidebar' | 'inspector'
+
+/** Less wide than this, the panes are drawers (NFR-3). */
+export const NARROW = 768
+
+const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+
+/** The shortcuts, as the system of the reader writes them: `⌘B` on a Mac, else `Ctrl+B`. */
+export const SHORTCUT = {
+  sidebar: MAC ? '⌘B' : 'Ctrl+B',
+  inspector: MAC ? '⌘.' : 'Ctrl+.',
+} as const
+
+/** The pane element of each drawer. */
+const DRAWER_ELEMENT: Record<Drawer, string> = {
+  sidebar: '#kb-sidebar',
+  inspector: '#kb-inspector',
+}
+
+/** The elements that stay live while a drawer is open: live regions, and the backdrop. */
+const KEEP = '[aria-live], [role="status"], [role="alert"], [role="log"], [data-drawer-keep]'
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
 
 const DARK = '(prefers-color-scheme: dark)'
 
@@ -34,10 +62,18 @@ function write(key: string, value: string): void {
   }
 }
 
-/** True when the key goes to a text field or an editor, which has its own Ctrl+B. */
+/** A promise of the next animation frame: the render of a change is in the DOM then. */
+const afterFrame = (): Promise<void> =>
+  new Promise(resolve => requestAnimationFrame(() => resolve()))
+
+/**
+ * True when the key goes to a text field or an editor, which has its own Ctrl+B. A duck type: an
+ * element of the page in the frame is not an `HTMLElement` of the app window.
+ */
 function editable(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || target.matches('input, textarea, select')
+  const element = target as HTMLElement | null
+  if (!element || typeof element.matches !== 'function') return false
+  return element.isContentEditable || element.matches('input, textarea, select')
 }
 
 export default class LayoutService extends Service {
@@ -52,8 +88,26 @@ export default class LayoutService extends Service {
 
   /** The element of the AppShell Aside region, where a page renders its inspector. */
   @tracked inspectorHost: HTMLElement | null = null
+  /** True when the app is less than 768px wide: the panes are drawers, and not stored. */
+  @tracked narrow = false
+  /** The open drawer of a narrow app. */
+  @tracked drawer: Drawer | null = null
 
   #root: HTMLElement | null = null
+  /** The element that had the focus before the drawer opened. */
+  #opener: HTMLElement | null = null
+  /** The number of inspectors on the screen. With none, the inspector toggle does nothing. */
+  #inspectors = 0
+  /** The elements that an open drawer made inert. */
+  #inerted: HTMLElement[] = []
+
+  /** An inspector tells that it is on the screen. Gives the function that tells that it went. */
+  mountInspector(): () => void {
+    this.#inspectors++
+    return () => {
+      this.#inspectors--
+    }
+  }
 
   /** The media query list of `query`. A test replaces it to give a system theme. */
   media(query: string): MediaQueryList {
@@ -64,12 +118,105 @@ export default class LayoutService extends Service {
     return this.choice ?? (this.systemDark ? 'dark' : 'light')
   }
 
+  /** True when the sidebar shows: open, or the open drawer of a narrow app. */
+  get sidebarShown(): boolean {
+    return this.narrow ? this.drawer === 'sidebar' : this.sidebarOpen
+  }
+
+  /** True when the inspector shows: open, or the open drawer of a narrow app. */
+  get inspectorShown(): boolean {
+    return this.narrow ? this.drawer === 'inspector' : this.inspectorOpen
+  }
+
+  setNarrow = (narrow: boolean): void => {
+    if (narrow === this.narrow) return
+    this.narrow = narrow
+    if (!narrow) this.closeDrawer()
+  }
+
+  closeDrawer = (): void => {
+    if (!this.drawer) return
+    this.drawer = null
+    this.#releaseModal()
+    const opener = this.#opener
+    this.#opener = null
+    // The page is inert while the drawer is open: the focus goes back after the render.
+    void waitForPromise(afterFrame().then(() => opener?.focus()))
+  }
+
+  #toggleDrawer(drawer: Drawer): void {
+    if (this.drawer === drawer) return this.closeDrawer()
+    const active = this.#root?.ownerDocument.activeElement
+    if (!this.drawer) this.#opener = active instanceof HTMLElement ? active : null
+    this.drawer = drawer
+    // After the render, the drawer is modal, and the focus goes into it.
+    const doc = this.#root?.ownerDocument
+    void waitForPromise(
+      afterFrame().then(() => {
+        if (this.drawer !== drawer) return
+        const element = doc?.querySelector<HTMLElement>(DRAWER_ELEMENT[drawer])
+        if (element) this.#makeModal(element)
+        doc?.querySelector<HTMLElement>(`[data-drawer-focus='${drawer}']`)?.focus()
+      }),
+    )
+  }
+
+  /** The element of the app: the walk of `#makeModal` stops there. */
+  #appRoot(doc: Document): Element {
+    const root = (getOwner(this) as ApplicationInstance | undefined)?.rootElement
+    const element = typeof root === 'string' ? doc.querySelector(root) : root
+    return element instanceof Element ? element : doc.body
+  }
+
+  /** Makes each sibling of the drawer and of its parents inert, up to the app (a modal dialog). */
+  #makeModal(drawer: HTMLElement): void {
+    this.#releaseModal()
+    const stop = this.#appRoot(drawer.ownerDocument)
+    for (let element: HTMLElement = drawer; element !== stop && element.parentElement;) {
+      const parent: HTMLElement = element.parentElement
+      for (const sibling of parent.children) {
+        if (sibling === element || !(sibling instanceof HTMLElement)) continue
+        if (sibling.inert || sibling.matches(KEEP)) continue
+        sibling.inert = true
+        this.#inerted.push(sibling)
+      }
+      element = parent
+    }
+  }
+
+  #releaseModal(): void {
+    for (const element of this.#inerted) element.inert = false
+    this.#inerted = []
+  }
+
+  /** Keeps Tab and Shift+Tab in the open drawer. Gives true when it moved the focus. */
+  #trapTab(event: KeyboardEvent): boolean {
+    const drawer =
+      this.drawer && this.#root?.ownerDocument.querySelector(DRAWER_ELEMENT[this.drawer])
+    if (!drawer) return false
+    const items = [...drawer.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+      item => item.getClientRects().length > 0,
+    )
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (!first || !last) return false
+    const active = drawer.ownerDocument.activeElement
+    const outside = !drawer.contains(active)
+    if (event.shiftKey && (active === first || outside)) last.focus()
+    else if (!event.shiftKey && (active === last || outside)) first.focus()
+    else return false
+    return true
+  }
+
   toggleSidebar = (): void => {
+    if (this.narrow) return this.#toggleDrawer('sidebar')
     this.sidebarOpen = !this.sidebarOpen
     write(LAYOUT_KEYS.sidebar, this.sidebarOpen ? 'open' : 'closed')
   }
 
   toggleInspector = (): void => {
+    if (!this.#inspectors) return
+    if (this.narrow) return this.#toggleDrawer('inspector')
     this.inspectorOpen = !this.inspectorOpen
     write(LAYOUT_KEYS.inspector, this.inspectorOpen ? 'open' : 'closed')
   }
@@ -81,7 +228,7 @@ export default class LayoutService extends Service {
 
   /** Opens the inspector on the Comments tab: a click on a passage of a thread (FR-6). */
   openComments = (): void => {
-    if (!this.inspectorOpen) this.toggleInspector()
+    if (!this.inspectorShown) this.toggleInspector()
     this.selectTab('comments')
   }
 
@@ -92,10 +239,21 @@ export default class LayoutService extends Service {
   }
 
   onKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && this.drawer && !event.defaultPrevented) {
+      this.closeDrawer()
+      event.preventDefault()
+      return
+    }
+    if (event.key === 'Tab' && this.drawer && !event.defaultPrevented) {
+      if (this.#trapTab(event)) event.preventDefault()
+      return
+    }
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
     if (event.defaultPrevented || editable(event.target)) return
-    if (event.key === 'b') this.toggleSidebar()
-    else if (event.key === '.') this.toggleInspector()
+    // With Caps Lock, the key is `B`.
+    const key = event.key.toLowerCase()
+    if (key === 'b') this.toggleSidebar()
+    else if (key === '.') this.toggleInspector()
     else return
     event.preventDefault()
   }
@@ -113,6 +271,7 @@ export default class LayoutService extends Service {
     doc.addEventListener('keydown', this.onKey)
     system.addEventListener('change', onSystem)
     return () => {
+      this.#releaseModal()
       doc.removeEventListener('keydown', this.onKey)
       system.removeEventListener('change', onSystem)
       delete root.dataset['kbWorkspace']

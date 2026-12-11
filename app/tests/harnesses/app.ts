@@ -12,6 +12,11 @@ export class AppHeaderHarness extends ComponentHarness {
     return (await this.elementBy(testId('nav')).texts()).map(clean)
   }
 
+  /** True when a button of the bar has this accessible name. */
+  async hasNamedButton(name: string | RegExp): Promise<boolean> {
+    return (await this.elementBy(role('button', { name })).count()) > 0
+  }
+
   async go(link: 'Pages' | 'Comments' | 'Notes'): Promise<void> {
     await this.elementBy(role('link', { name: link })).click()
   }
@@ -74,6 +79,11 @@ export class WorkspaceSidebarHarness extends AppHeaderHarness {
   /** True when the sync state of the live client shows. */
   async hasSync(): Promise<boolean> {
     return (await this.elementBy(testId('sync')).count()) > 0
+  }
+
+  /** Presses a key on the brand link, the first control of the sidebar. */
+  async pressOnFirst(key: string): Promise<void> {
+    await this.elementBy(testId('brand')).press(key)
   }
 
   /** Presses a key on the collapse button, as `Control+b`. */
@@ -182,3 +192,37 @@ export class TeamListHarness extends ComponentHarness {
   }
 }
 host(TeamListHarness, testId('team-list'))
+
+/** The shell of the workspace (`templates/application.gts`): its drawers below 768px wide. */
+export class WorkspaceHarness extends ComponentHarness {
+  /** True when the shell is less than 768px wide: the panes are drawers. */
+  async isNarrow(): Promise<boolean> {
+    return (await this.self.attribute('data-narrow')) !== null
+  }
+
+  /** The open drawer: `sidebar`, `inspector`, or null. */
+  async drawer(): Promise<string | null> {
+    return this.self.attribute('data-drawer')
+  }
+
+  /** Opens the sidebar drawer with the menu button. */
+  async openMenu(): Promise<void> {
+    await this.elementBy(testId('menu')).click()
+  }
+
+  /** Pushes Esc on the menu button. */
+  async escape(): Promise<void> {
+    await this.press('Escape')
+  }
+
+  /** Pushes a key on the menu button, as `Control+.`. */
+  async press(key: string): Promise<void> {
+    await this.elementBy(testId('menu')).press(key)
+  }
+
+  /** Clicks the backdrop of a drawer. */
+  async clickBackdrop(): Promise<void> {
+    await this.elementBy(testId('backdrop')).click()
+  }
+}
+host(WorkspaceHarness, testId('workspace'))

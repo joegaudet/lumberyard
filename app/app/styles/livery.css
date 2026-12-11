@@ -97,7 +97,7 @@
   }
 }
 
-/* The Joinery variables on the livery tokens, only in the workspace. The selector is stronger
+/* The Joinery and Formwright variables on the livery tokens, only in the workspace. The selector is stronger
    than the `.dark` of the Zinc theme, so it wins in both themes. */
 :root[data-kb-workspace] {
   color-scheme: light;
@@ -130,6 +130,16 @@
   --sidebar-ring: var(--ly-accent);
   --kb-highlight: var(--ly-highlight);
   --kb-highlight-active: var(--ly-highlight-active);
+  /* the Formwright forms */
+  --fw-border: var(--ly-line-strong);
+  --fw-border-focus: var(--ly-accent);
+  --fw-bg: var(--ly-surface);
+  --fw-fg: var(--ly-text);
+  --fw-muted: var(--ly-muted);
+  --fw-accent: var(--ly-accent);
+  --fw-accent-fg: var(--ly-surface);
+  --fw-error: var(--ly-bad);
+  --fw-ring: 0 0 0 3px color-mix(in oklab, var(--ly-accent) 25%, transparent);
 }
 
 :root[data-kb-workspace][data-theme='dark'] {

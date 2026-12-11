@@ -87,6 +87,19 @@ module('Acceptance | workspace sidebar', function (hooks) {
       assert.true(duration <= 0.2, `the transition is ${duration}s`)
     })
 
+    test('Ctrl+period does nothing on the home page, where no inspector is', async function (assert) {
+      await visit('/ember-workbench')
+      await new WorkspaceSidebarHarness(ember()).press('Control+.')
+      assert.strictEqual(localStorage.getItem(LAYOUT_KEYS.inspector), null)
+    })
+
+    test('the user menu and the search have names that start with their visible text', async function () {
+      await visit('/ember-workbench')
+      const side = new WorkspaceSidebarHarness(ember())
+      await side.hasNamedButton(/^Search ⌘K/).should.equal(true)
+      await side.hasNamedButton(/^(AL )?Account of Ana Lima$/).should.equal(true)
+    })
+
     test('the theme button changes the theme, and the choice stays (FR-7)', async function (assert) {
       await visit('/ember-workbench')
       const side = new WorkspaceSidebarHarness(ember())

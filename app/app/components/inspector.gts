@@ -7,6 +7,7 @@ import { service } from '@ember/service'
 import { on } from '@ember/modifier'
 import { fn } from '@ember/helper'
 import { LinkTo } from '@ember/routing'
+import { modifier } from 'ember-modifier'
 import { Tabs } from '@ember-joinery/ember'
 import type { IndexPage } from 'kb/lib/kb-index'
 import type KbService from 'kb/services/kb'
@@ -42,6 +43,17 @@ export default class Inspector extends Component<InspectorSignature> {
     return tab === 'comments' && !this.hasComments ? 'outline' : tab
   }
 
+  /** The open drawer is a modal dialog: LayoutService makes the rest of the app inert. */
+  get isDrawer(): boolean {
+    return this.layout.drawer === 'inspector'
+  }
+
+  /** Tells the layout that an inspector is on the screen, so the shortcut can toggle it. */
+  mounted = modifier(() => this.layout.mountInspector())
+
+  /** The selected tab takes the focus when the inspector opens as a drawer. */
+  focusOn = (value: string): string | undefined => (value === this.tab ? 'inspector' : undefined)
+
   select = (value: string): void => {
     const tab = INSPECTOR_TABS.find(t => t === value)
     if (tab) this.layout.selectTab(tab)
@@ -65,19 +77,35 @@ export default class Inspector extends Component<InspectorSignature> {
   <template>
     <div
       class='kb-inspector'
-      data-state={{if this.layout.inspectorOpen 'open' 'closed'}}
+      data-state={{if this.layout.inspectorShown 'open' 'closed'}}
+      role={{if this.isDrawer 'dialog'}}
+      aria-modal={{if this.isDrawer 'true'}}
+      aria-label={{if this.isDrawer 'Side panel'}}
       data-test-inspector
+      {{this.mounted}}
     >
       <Tabs @value={{this.tab}} @onValueChange={{this.select}} as |t|>
-        <t.List @variant='line' class='kb-inspector-tabs' aria-label='Side panel'>
+        <t.List @variant='line' class='kb-inspector-tabs' aria-label='Tabs of the side panel'>
           {{#if this.hasComments}}
-            <t.Trigger @value='comments' data-test-tab='comments'>
+            <t.Trigger
+              @value='comments'
+              data-drawer-focus={{this.focusOn 'comments'}}
+              data-test-tab='comments'
+            >
               Comments
               {{#if @commentCount}}<span class='kb-inspector-count'>{{@commentCount}}</span>{{/if}}
             </t.Trigger>
           {{/if}}
-          <t.Trigger @value='outline' data-test-tab='outline'>Outline</t.Trigger>
-          <t.Trigger @value='details' data-test-tab='details'>Details</t.Trigger>
+          <t.Trigger
+            @value='outline'
+            data-drawer-focus={{this.focusOn 'outline'}}
+            data-test-tab='outline'
+          >Outline</t.Trigger>
+          <t.Trigger
+            @value='details'
+            data-drawer-focus={{this.focusOn 'details'}}
+            data-test-tab='details'
+          >Details</t.Trigger>
         </t.List>
         {{#if this.hasComments}}
           <t.Content @value='comments' @forceMount={{true}} class='kb-inspector-panel'>

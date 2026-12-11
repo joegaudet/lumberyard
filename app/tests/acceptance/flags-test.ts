@@ -1,12 +1,12 @@
 // The Benchdog flags of `GET /api/flags`: `kb.comments` and `kb.editing` hide their features.
 import { module, test } from 'qunit'
 import { setupApplicationTest } from 'ember-qunit'
-import { visit } from '@ember/test-helpers'
+import { find, visit } from '@ember/test-helpers'
 import { ember } from '@harnessed-ts/ember'
 import { setupKb } from '../helpers/kb.ts'
 import { selectInPage } from '../helpers/frame.ts'
 import { AppHeaderHarness, WorkspaceSidebarHarness, FeatureOffHarness } from '../harnesses/app.ts'
-import { PageViewHarness } from '../harnesses/page.ts'
+import { InspectorHarness, PageViewHarness } from '../harnesses/page.ts'
 import { BEN, CODEGEN } from '../../fake/fixtures.ts'
 
 // Each test runs with the bar, and with the sidebar of the workspace (the flag `kb.viewer-v2`).
@@ -40,7 +40,13 @@ for (const v2 of [false, true]) {
         await new Bar(ember()).links.should.deep.equal(['Pages', 'Notes'])
         const view = new PageViewHarness(ember())
         await view.isReady.should.equal(true)
-        await view.hasMargin.should.equal(false)
+        if (v2) {
+          // In the workspace, the margin is in the inspector, out of the page view.
+          await new InspectorHarness(ember()).tabs.should.deep.equal(['Outline', 'Details'])
+          assert.strictEqual(find('[data-test-margin]'), null, 'no margin in the document')
+        } else {
+          await view.hasMargin.should.equal(false)
+        }
         await selectInPage('the same contract', { section: 'summary' })
         await view.canAddComment.should.equal(false)
         assert.notOk(

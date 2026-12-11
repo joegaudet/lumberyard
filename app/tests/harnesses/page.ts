@@ -176,6 +176,11 @@ export class InspectorHarness extends ComponentHarness {
     return rows.map((row, i) => `${terms[i]} ${clean(row.slice(terms[i]?.length ?? 0))}`)
   }
 
+  /** Opens a related page of the Details tab. */
+  async openRelated(title: string): Promise<void> {
+    await this.elementBy(role('link', { name: title })).click()
+  }
+
   /** The comment margin, in the Comments tab. */
   get margin(): MarginHarness {
     return this.childHarness(MarginHarness)

@@ -1,5 +1,8 @@
-/* The styles of the workspace (the flag `kb.viewer-v2`). Each rule is under `[data-kb-workspace]`,
-   so the app with the flag off is as before. Use only the tokens of livery.css: no colour value. */
+/* The styles of the workspace (the flag `kb.viewer-v2`). A rule for a part of the old layout is
+   under `[data-kb-workspace]`, so the app with the flag off is as before. The other rules are for
+   the classes of the workspace parts (`.kb-side`, `.kb-tree--side`, `.kb-toolbar`, `.kb-inspector`
+   and the rest), which only the workspace renders. Use only the tokens of livery.css: no colour
+   value (scripts/livery-colours.test.mjs checks it). */
 
 [data-kb-workspace] body {
   background: var(--ly-paper);
@@ -11,36 +14,10 @@
   background: var(--ly-surface);
 }
 
+/* A transparent outline stays visible in the forced colours mode, where the shadow does not. */
 [data-kb-workspace] :where(a, button, [tabindex]):focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--ly-focus-ring);
-}
-
-/* The bar of the app, until the sidebar takes its place: paper, not the near-black bar (FR-1). */
-[data-kb-workspace] .kb-bar {
-  background: var(--ly-paper) !important;
-  border-bottom-color: var(--ly-line);
-  color-scheme: inherit;
-}
-
-[data-kb-workspace] .kb-nav,
-[data-kb-workspace] .kb-nav a,
-[data-kb-workspace] .kb-nav a:visited,
-[data-kb-workspace] .kb-nav button,
-[data-kb-workspace] .kb-nav [data-slot='button'] {
-  color: var(--ly-text);
-}
-
-[data-kb-workspace] .kb-nav a:hover,
-[data-kb-workspace] .kb-nav a.active,
-[data-kb-workspace] .kb-nav .kb-brand {
-  color: var(--ly-ink);
-}
-
-[data-kb-workspace] .kb-nav .kb-team:hover,
-[data-kb-workspace] .kb-nav .kb-team[aria-expanded='true'] {
-  background: var(--ly-accent-soft);
-  color: var(--ly-accent-ink);
 }
 
 /* ---------- the sidebar (FR-2) ---------- */
@@ -199,7 +176,7 @@
 
 /* collapsed: an icon rail. The labels stay for assistive technology. */
 .kb-side[data-state='closed'] .kb-side-label,
-.kb-side[data-state='closed'] .kb-palette-button .wide-only {
+.kb-side[data-state='closed'] .kb-palette-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -448,7 +425,8 @@
   background: var(--ly-paper);
 }
 
-[data-kb-workspace] .kb-aside[data-state='closed'] {
+[data-kb-workspace] .kb-aside[data-state='closed'],
+[data-kb-workspace] .kb-aside:not(:has(.kb-inspector)) {
   display: none;
 }
 
@@ -555,4 +533,65 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* ---------- less than 768px wide: the panes are drawers (NFR-3) ---------- */
+
+.kb-menu-bar {
+  display: none;
+}
+
+.kb-shell[data-narrow] .kb-menu-bar {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--ly-space-2);
+  border-bottom: 1px solid var(--ly-line);
+  background: var(--ly-paper);
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] .kb-reader {
+  height: calc(100dvh - 41px - var(--kb-demo-height, 0px));
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] > :is(.kb-sidebar, .kb-aside) {
+  position: fixed;
+  inset-block: 0;
+  z-index: 40;
+  max-width: 90%;
+  box-shadow: var(--ly-shadow-pop);
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] > .kb-sidebar {
+  inset-inline-start: 0;
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition:
+    transform var(--ly-duration) var(--ly-ease),
+    visibility var(--ly-duration);
+}
+
+[data-kb-workspace] .kb-shell[data-narrow][data-drawer='sidebar'] > .kb-sidebar {
+  visibility: visible;
+  transform: none;
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] .kb-side {
+  width: min(var(--ly-sidebar-width), 90vw);
+}
+
+[data-kb-workspace] .kb-shell[data-narrow] > .kb-aside {
+  inset-inline-end: 0;
+}
+
+.kb-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: color-mix(in oklab, var(--ly-ink) 40%, transparent);
+}
+
+/* A narrow toolbar: the breadcrumb on its own line. */
+.kb-shell[data-narrow] .kb-toolbar-crumbs {
+  flex-basis: 100%;
 }

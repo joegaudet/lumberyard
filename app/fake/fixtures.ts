@@ -208,6 +208,12 @@ const EMBED_SCRIPT = `
 })();
 `
 
+/** The line over the title of a Skillsaw page, by kind. It is CSS content, not text. */
+const EYEBROW: Record<string, string> = {
+  prd: 'Product requirements',
+  adr: 'Architecture decision',
+}
+
 /** The HTML of a page: `main.sheet`, a `section[id]` with an `h2` for each section. */
 export function pageHtml(entry: IndexPage, text: Record<string, string[]> = {}): string {
   const sections = entry.sections
@@ -230,16 +236,33 @@ export function pageHtml(entry: IndexPage, text: Record<string, string[]> = {}):
 <meta charset="utf-8">
 <title>${escape(entry.title)}</title>
 <style>
-  body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: #18181b; }
-  main.sheet { max-width: 44rem; margin: 0 auto; padding: 1.5rem 2rem 40vh; }
+  /* The Skillsaw page style, cut down (the livery tokens of the PRD and ADR pages). It is CSS
+     only: the text of the page, where the anchors are, stays the same. */
+  :root { --accent: #8a5a2b; --paper: #f4f3f0; --surface: #fff; --ink: #181818; --text: #2e2e2e;
+    --muted: #5b5b5b; --line: #eceae6; --line-strong: #dcdad5; }
+  body { margin: 0; background: var(--paper); color: var(--text);
+    font: 16px/1.6 -apple-system, 'Segoe UI', system-ui, sans-serif; }
+  main.sheet { box-sizing: border-box; max-width: 46rem; margin: 1.5rem auto 0; padding: 2.5rem 2rem 40vh;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px 12px 0 0; }
+  main.sheet::before { display: block; margin-bottom: 0.5rem; color: var(--muted); font-size: 0.75rem;
+    letter-spacing: 0.14em; text-transform: uppercase; content: attr(data-eyebrow); }
+  h1 { margin: 0 0 0.75rem; color: var(--ink); font-size: 1.9375rem; line-height: 1.25;
+    letter-spacing: -0.02em; }
+  .lead { margin: 0 0 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line);
+    font-size: 1.25rem; line-height: 1.5; }
   section { margin-top: 2rem; }
+  h2 { margin: 0 0 0.75rem; color: var(--ink); font-size: 1.5625rem; line-height: 1.25; }
+  a { color: color-mix(in oklab, var(--accent) 62%, var(--ink)); }
   [data-test-frame-state] { display: none; }
-  .share { margin-left: 0.5rem; font-size: 0.75rem; }
-  .diagram { padding: 1rem; border: 1px solid #d4d4d8; border-radius: 6px; text-align: center; }
+  .share { margin-left: 0.5rem; padding: 0 0.5rem; border: 1px solid var(--line-strong);
+    border-radius: 9999px; background: var(--surface); color: var(--muted); font-size: 0.75rem; }
+  .diagram { padding: 1rem; border: 1px solid var(--line-strong); border-radius: 8px;
+    background: var(--paper); text-align: center; }
+  @media (max-width: 40rem) { main.sheet { margin-top: 0; padding: 1.5rem 1rem 40vh; border-radius: 0; } }
 </style>
 </head>
 <body>
-<main class="sheet" data-test-frame-page>
+<main class="sheet" data-eyebrow="${escape(EYEBROW[entry.kind] ?? entry.kind)}" data-test-frame-page>
 <h1>${escape(entry.title)}</h1>
 <p class="lead">${escape(entry.summary)}</p>
 ${sections}

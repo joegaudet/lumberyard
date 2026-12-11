@@ -12,9 +12,30 @@ export const HIGHLIGHT = {
   draft: 'kb-draft',
 } as const
 
-const STYLE = `
-::highlight(kb-thread) { background-color: rgb(251 146 60 / 0.28); }
-::highlight(kb-thread-active) { background-color: rgb(251 146 60 / 0.6); }
+/** The colours of the highlights with the flag `kb.viewer-v2` off. */
+const COLOURS = {
+  thread: 'rgb(251 146 60 / 0.28)',
+  active: 'rgb(251 146 60 / 0.6)',
+}
+
+/**
+ * The colours of the highlights. In the workspace, they are the livery tokens `--ly-highlight`
+ * and `--ly-highlight-active` of the app, so a livery can change them.
+ */
+function colours(): typeof COLOURS {
+  const root = document.documentElement
+  if (!('kbWorkspace' in root.dataset)) return COLOURS
+  const style = getComputedStyle(root)
+  const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
+  return {
+    thread: token('--ly-highlight', COLOURS.thread),
+    active: token('--ly-highlight-active', COLOURS.active),
+  }
+}
+
+const style = ({ thread, active } = colours()) => `
+::highlight(kb-thread) { background-color: ${thread}; }
+::highlight(kb-thread-active) { background-color: ${active}; }
 ::highlight(kb-draft) { background-color: rgb(59 130 246 / 0.3); }
 `
 
@@ -35,7 +56,7 @@ const styled = new WeakSet<Document>()
 function addStyle(doc: Document, win: FrameWindow): void {
   if (styled.has(doc)) return
   const sheet = new win.CSSStyleSheet()
-  sheet.replaceSync(STYLE)
+  sheet.replaceSync(style())
   doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet]
   styled.add(doc)
 }

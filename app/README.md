@@ -95,7 +95,10 @@ The server gives three flags (`GET /api/flags`, with Benchdog):
   icon rail. The home page shows the search and the recent changes; the tree is in the sidebar
   only. A page has a toolbar (the breadcrumb, the badges, the published page) in place of its
   head, and an inspector in the AppShell Aside region, with the tabs Comments (the comment
-  margin), Outline and Details. A click on a passage opens the Comments tab at its thread. The app
+  margin), Outline and Details. A click on a passage opens the Comments tab at its thread.
+  When the app is less than 768px wide, the sidebar and the inspector are drawers over the page
+  (a menu button opens the sidebar; Esc, a link or a click out of the drawer closes it), and the
+  app has no horizontal scroll at 320px. The app
   uses the livery tokens (`app/styles/livery.css`), follows the system theme, and keeps the state of its
   panes in `localStorage` (`kb.sidebar`, `kb.inspector`, `kb.tab`, `kb.theme`). ⌘B (Ctrl+B)
   opens and closes the sidebar, and ⌘. (Ctrl+.) the inspector. The server sends the flag when
