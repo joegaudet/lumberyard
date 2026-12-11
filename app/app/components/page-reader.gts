@@ -27,6 +27,7 @@ import type { StoreService } from 'kb/lib/records'
 import type ApiService from 'kb/services/api'
 import type CommentsService from 'kb/services/comments'
 import type FlagsService from 'kb/services/flags'
+import type LayoutService from 'kb/services/layout'
 import type SessionService from 'kb/services/session'
 import CommentMargin from './comment-margin.gts'
 import type { MarginGroup, PlacedThread } from './comment-margin.gts'
@@ -60,6 +61,8 @@ export default class PageReader extends Component<PageReaderSignature> {
   @service declare comments: CommentsService
   @service declare dovetail: DovetailService
   @service declare flags: FlagsService
+  /** The panes of the workspace (`layout` is the counter of the frame layout). */
+  @service('layout') declare panes: LayoutService
   @service declare session: SessionService
   @service declare store: StoreService
 
@@ -322,7 +325,12 @@ export default class PageReader extends Component<PageReaderSignature> {
   })
 
   <template>
-    <div class='kb-reader-body'>
+    {{! In the workspace, the margin is the side panel: the inspector button hides it with CSS,
+      so a half-written comment stays. }}
+    <div
+      class='kb-reader-body'
+      data-inspector={{if this.flags.viewerV2 (if this.panes.inspectorOpen 'open' 'closed')}}
+    >
       <PageFrame
         @page={{@page}}
         @section={{@section}}
@@ -358,6 +366,7 @@ export default class PageReader extends Component<PageReaderSignature> {
       </PageFrame>
       {{#if this.flags.comments}}
         <CommentMargin
+          id='kb-inspector'
           @groups={{this.groups}}
           @openCount={{this.openCount}}
           @resolvedCount={{this.resolvedCount}}
