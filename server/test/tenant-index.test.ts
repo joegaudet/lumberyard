@@ -472,6 +472,51 @@ describe('the index of an installed tenant', () => {
     assert.equal(tarballs(), before + 1)
   })
 
+  it('keeps the livery of each repo, and the first repo by name gives the livery (FR-11)', async () => {
+    const config = (accent: string) =>
+      JSON.stringify({ livery: { name: 'Acme Labs', accent, accentDark: '#8fb0ff' } })
+    gh.push('Acme-Labs/widgets', { '.skillsaw/config.json': config('#2f5bd3') })
+    gh.push('Acme-Labs/billing-api', { '.skillsaw/config.json': config('#8a5a2b') })
+    await installBoth()
+    const response = await get('/api/orgs/acme-labs/livery', ANA)
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), {
+      data: {
+        type: 'livery',
+        id: 'acme-labs',
+        attributes: {
+          name: 'Acme Labs',
+          mark: 'AL',
+          accent: '#8a5a2b',
+          accentDark: '#8fb0ff',
+          paper: '#f4f3f0',
+          logoUrl: null,
+          source: 'repo',
+          sourceRepo: 'Acme-Labs/billing-api',
+        },
+      },
+    })
+  })
+
+  it('reads once more a repo that was read before the livery, at the same commit', async () => {
+    gh.push('Acme-Labs/billing-api', {
+      '.skillsaw/config.json': JSON.stringify({ livery: { accent: '#8a5a2b' } }),
+    })
+    await installBoth()
+    await db.query(`update tenant_repos set built = built - 'livery'`)
+    const read = tarballs()
+    assert.equal(await push(ACME, ACME_BILLING), 'indexing')
+    await kb.indexer?.idle()
+    assert.equal(tarballs(), read + 1, 'the old row has no livery')
+    const { rows } = await db.query<{ livery: unknown }>(
+      `select built->'livery' as livery from tenant_repos where repo = 'Acme-Labs/billing-api'`,
+    )
+    assert.deepEqual(rows[0]?.livery, { accent: '#8a5a2b' })
+    await push(ACME, ACME_BILLING)
+    await kb.indexer?.idle()
+    assert.equal(tarballs(), read + 1, 'the row has a livery now')
+  })
+
   it('does not index the configured tenant from its repos', async () => {
     const workbench = {
       id: 701,

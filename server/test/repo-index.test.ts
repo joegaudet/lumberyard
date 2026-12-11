@@ -153,6 +153,43 @@ describe('the config of a repo', () => {
     assert.throws(() => configOf('{"docs":{"tree":"/etc"}}'), RepoError)
   })
 
+  it('reads the livery block, and drops each colour that is not #rrggbb (FR-11)', () => {
+    assert.equal(configOf(null).livery, null)
+    assert.equal(configOf('{"docs":{}}').livery, null)
+    assert.deepEqual(
+      configOf(
+        JSON.stringify({
+          livery: {
+            name: '  Acme Labs ',
+            accent: '#2F5BD3',
+            accentDark: '#8fb0ff',
+            logo: 'assets/logo.svg',
+            paper: '#f2f4f8',
+          },
+        }),
+      ).livery,
+      { name: 'Acme Labs', accent: '#2f5bd3', accentDark: '#8fb0ff', logo: 'assets/logo.svg' },
+    )
+    assert.deepEqual(
+      configOf(
+        JSON.stringify({
+          livery: { name: 'Acme', accent: 'red', accentDark: '#8fb0f', logo: '../x.svg' },
+        }),
+      ).livery,
+      { name: 'Acme' },
+    )
+    assert.deepEqual(configOf('{"livery":{"accent":"#123456"}}').livery, { accent: '#123456' })
+  })
+
+  it('has no livery when the block has no good value, and cuts a long name to 40 characters', () => {
+    assert.equal(configOf('{"livery":{"accent":"blue","name":"  "}}').livery, null)
+    assert.equal(configOf('{"livery":"#8a5a2b"}').livery, null)
+    assert.equal(
+      configOf(JSON.stringify({ livery: { name: 'x'.repeat(60) } })).livery?.name,
+      'x'.repeat(40),
+    )
+  })
+
   it('keeps only the pages, tree.json, links.json and the tree page', () => {
     const keep = keepOf(configOf(null))
     for (const path of [

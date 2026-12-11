@@ -19,7 +19,7 @@ import { GitHubError } from './github.ts'
 import type { GitHubApp } from './github-app.ts'
 import type { IndexPage, IndexProject, KbIndex, PageStore } from './index-source.ts'
 import { CONFIG_PATH, RepoError, configOf, emptyProject, keepOf, repoIndex } from './repo-index.ts'
-import type { RepoConfig, RepoIndex, RepoRef } from './repo-index.ts'
+import type { RepoConfig, RepoIndex, RepoLivery, RepoRef } from './repo-index.ts'
 import { TarError, untarGzip } from './tarball.ts'
 import type { Tenant, TenantRepo, TenantStore } from './tenants.ts'
 
@@ -31,6 +31,8 @@ export interface BuiltRepo {
   paths: Record<string, string>
   /** The folder above the docs folders (the files route of the project), or null. */
   root: string | null
+  /** The livery of the config of the repo (FR-11). A row from before the livery has none. */
+  livery?: RepoLivery | null
 }
 
 export interface TenantIndexerOptions {
@@ -82,6 +84,7 @@ function builtOf(index: RepoIndex, root: string | null): BuiltRepo {
     pages: index.pages,
     paths: Object.fromEntries([...index.sources].map(([id, source]) => [id, source.path])),
     root,
+    livery: index.livery,
   }
 }
 
@@ -279,7 +282,9 @@ export class TenantIndexer {
       if (
         commit !== null &&
         commit === row?.commit_sha &&
-        row.built?.project.slug === repo.project
+        row.built?.project.slug === repo.project &&
+        // A row from before the livery is read once more, for its config.
+        row.built.livery !== undefined
       ) {
         await db.query('update tenant_repos set indexed_at = $2 where repo_id = $1', [
           repo.repoId,

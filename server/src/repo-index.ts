@@ -60,6 +60,44 @@ export interface RepoConfig {
   /** The folder of tree.json and links.json. `''` is the root of the repo. */
   tree: string
   pagesUrl: string
+  /** The `livery` block, with only its good values, or null (FR-11). */
+  livery: RepoLivery | null
+}
+
+/** The livery of a repo. A colour is `#rrggbb` in lower case; `logo` is a path in the repo. */
+export interface RepoLivery {
+  name?: string
+  accent?: string
+  accentDark?: string
+  logo?: string
+}
+
+const COLOUR = /^#[0-9a-f]{6}$/i
+/** The most characters of a livery name (FR-10). */
+export const NAME_MAX = 40
+
+/** The good values of a `livery` block, or null when it has none. */
+function liveryOf(value: unknown): RepoLivery | null {
+  if (!isRecord(value)) return null
+  const livery: RepoLivery = {}
+  const name = value['name']
+  if (typeof name === 'string' && name.trim())
+    livery.name = [...name.trim()].slice(0, NAME_MAX).join('')
+  for (const key of ['accent', 'accentDark'] as const) {
+    const colour = value[key]
+    if (typeof colour === 'string' && COLOUR.test(colour)) livery[key] = colour.toLowerCase()
+  }
+  const logo = value['logo']
+  if (typeof logo === 'string' && logo) {
+    try {
+      const path = inside('livery.logo', logo)
+      if (path) livery.logo = path
+    } catch (error) {
+      // A logo out of the repo is not a problem of the index: the livery has no logo.
+      if (!(error instanceof RepoError)) throw error
+    }
+  }
+  return Object.keys(livery).length > 0 ? livery : null
 }
 
 /** A path inside the repo, with no `./` and no `/` at its end. Throws a RepoError. */
@@ -113,7 +151,12 @@ export function configOf(text: string | null): RepoConfig {
   const tree = given['tree'] ? inside('docs.tree', given['tree']) : common || 'docs'
   const tracker = isRecord(raw['tracker']) ? raw['tracker'] : {}
   const pagesUrl = typeof tracker['pagesUrl'] === 'string' ? tracker['pagesUrl'] : ''
-  return { docs, tree, pagesUrl: HTTP.test(pagesUrl) ? pagesUrl.replace(/\/+$/, '') : '' }
+  return {
+    docs,
+    tree,
+    pagesUrl: HTTP.test(pagesUrl) ? pagesUrl.replace(/\/+$/, '') : '',
+    livery: liveryOf(raw['livery']),
+  }
 }
 
 /** The files of a repo that its index needs: the pages, tree.json, links.json and the tree page. */
@@ -533,6 +576,8 @@ export interface RepoIndex {
   pages: IndexPage[]
   sources: Map<string, PageSource>
   links: Record<string, unknown> | null
+  /** The livery of the config (FR-11). It is not in the project, which the app gets. */
+  livery: RepoLivery | null
 }
 
 const githubUrl = (repo: string, path: string) =>
@@ -557,6 +602,7 @@ export function emptyProject(ref: RepoRef, problem: string, config?: RepoConfig)
     pages: [],
     sources: new Map(),
     links: null,
+    livery: config?.livery ?? null,
   }
 }
 
@@ -647,6 +693,7 @@ export function repoIndex(
     pages,
     sources,
     links,
+    livery: config.livery,
   }
 }
 
