@@ -210,6 +210,25 @@ export default class LiverySettings extends Component<LiverySettingsSignature> {
     }
   }
 
+  removeLogo = (): void => {
+    void waitForPromise(this.#removeLogo())
+  }
+
+  /** Deletes the logo of the team: the mark shows again. The other values stay. */
+  async #removeLogo(): Promise<void> {
+    this.logoError = ''
+    try {
+      const answer = await this.api.json<LiveryDocument>(orgApi('/livery/logo'), {
+        method: 'DELETE',
+      })
+      this.livery.use(answer.data.attributes)
+      // The button went away with the logo: the focus goes to the upload.
+      this.#focus('[data-test-livery-logo]')
+    } catch (error) {
+      this.logoError = error instanceof Error ? error.message : 'The logo did not go. Try again.'
+    }
+  }
+
   useRepo = (): void => {
     void waitForPromise(this.#useRepo())
   }
@@ -304,6 +323,16 @@ export default class LiverySettings extends Component<LiverySettingsSignature> {
                 {{on 'change' this.upload}}
               />
             </label>
+            {{#if this.livery.logo}}
+              <Button
+                @variant='outline'
+                @size='sm'
+                type='button'
+                aria-describedby='kb-livery-logo-error'
+                data-test-livery-remove-logo
+                {{on 'click' this.removeLogo}}
+              >Remove logo</Button>
+            {{/if}}
           </div>
           <p id='kb-livery-logo-hint' class='kb-muted'>
             A PNG or an SVG of 256 KB or less. It shows in place of the mark.
