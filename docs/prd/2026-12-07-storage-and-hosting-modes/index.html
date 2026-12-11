@@ -423,7 +423,7 @@ ul.assumptions li::marker{color:var(--accent-strong)}
     <div><dt>Status</dt><dd data-meta="status" data-status="draft"><span class="tag">Draft</span></dd></div>
     <div><dt>Owner</dt><dd data-meta="owner">Joe Gaudet</dd></div>
     <div><dt>Created</dt><dd data-meta="created"><time>2026-12-07</time></dd></div>
-    <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-07</time></dd></div>
+    <div><dt>Updated</dt><dd data-meta="updated"><time>2026-12-11</time></dd></div>
     <div><dt>One-pager</dt><dd data-meta="one-pager">None</dd></div>
     <div><dt>Related</dt><dd data-meta="related"><a href="../../adr/0008-self-hosted-mode/index.html">ADR-0008</a>, <a href="../2026-12-06-lumberyard-for-teams/index.html">Lumberyard for Many Teams</a>, <a href="https://github.com/joegaudet/kiln/blob/main/docs/prd/2026-12-06-kiln-tracker/index.html">Kiln tracker PRD</a>, <a href="https://github.com/joegaudet/lumberyard/pull/5">PR #5</a></dd></div>
   </dl>
@@ -1028,6 +1028,18 @@ Location: {the OAuth authorize URL of Neon}?client_id=…&amp;state=…</code></
     <h3><span class="future-id">FW-4</span>The OAuth terms of Neon and Supabase</h3>
     <p>Check how a third-party app gets an OAuth client at each provider, the scopes, and the call that gives the pooled URL of a project.</p>
     <p class="decides"><b>Decides:</b> If WI-12 and WI-13 use OAuth, or a token that the owner pastes. Joe Gaudet decides.</p>
+    <p><b>Result of the desk research (2026-12-11).</b> The session could search the web but could not open the pages of <code>neon.com</code> and <code>supabase.com</code> (the network policy of the session). So the facts below come from search results of the official documents. A spike on real projects must check them (FW-5).</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Item</th><th>Neon</th><th>Supabase</th></tr></thead>
+      <tbody>
+        <tr><td>Who gets an OAuth client</td><td>Only active commercial partners of Neon. Neon registers the app with its callback URLs and its allowed scopes when it approves the partner.</td><td>Each Supabase organization can make an OAuth app in the dashboard, and can publish it as an integration.</td></tr>
+        <tr><td>Scopes</td><td>A fixed list for projects and organizations. No custom scopes. A client secret only for a backend client.</td><td>Read and write scopes for each group of Management API endpoints, set on the app. Scoped access (public alpha, 2026-12-08) lets a person give the app only some projects: a call for another project gets 403.</td></tr>
+        <tr><td>The pooled URL</td><td><code>GET /projects/{project_id}/connection_uri</code> with <code>pooled=true</code>, and the options <code>database_name</code> and <code>role_name</code>. The host gets the <code>-pooler</code> suffix.</td><td>The Management API gives the pooler settings of a project. It does not give the database password: for a project that exists, the owner must type the password. For a project that the app makes, the app sets the password.</td></tr>
+      </tbody>
+    </table></div>
+    <p><b>Recommendation.</b> WI-12 (Neon): a Neon API key that the owner pastes, because the Neon OAuth client needs a partner agreement first. Change to OAuth if Neon accepts Lumberyard as a partner. WI-13 (Supabase): OAuth with scoped access, for the project list and the pooler settings, and a password field for the database password. Joe Gaudet decides.</p>
+    <p><b>Sources:</b></p>
+    <ul><li><a href="https://neon.com/docs/guides/oauth-integration">Neon, OAuth integration</a></li><li><a href="https://neon.com/docs/guides/partner-intro">Neon, Partner guide</a></li><li><a href="https://api-docs.neon.tech/reference/getconnectionuri">Neon API, Retrieve connection URI</a></li><li><a href="https://supabase.com/docs/guides/integrations/build-a-supabase-oauth-integration">Supabase, Build a Supabase integration</a></li><li><a href="https://supabase.com/docs/guides/integrations/build-a-supabase-oauth-integration/oauth-scopes">Supabase, Scopes for your OAuth app</a></li><li><a href="https://supabase.com/docs/guides/integrations/build-a-supabase-oauth-integration/scoped-access">Supabase, Scoped access for OAuth apps</a></li></ul>
   </article>
   <article class="future" id="FW-5" data-kind="spike" data-timebox="3d" data-reqs="FR-10 FR-11 NFR-5">
     <h3><span class="future-id">FW-5</span>What must change in the server for a team database?</h3>
@@ -1159,7 +1171,8 @@ Location: {the OAuth authorize URL of Neon}?client_id=…&amp;state=…</code></
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>The answers of Joe Gaudet: a team database on the hosted server with Neon and Supabase logins (FR-10, FR-11, NFR-5, WI-11 to WI-14, FW-4, DEC-4). Claude keeps the notes. The mode pages go in the guide of each tool.</td></tr>
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-1 and WI-3 started on <code>feat/joe/storage-modes</code>. The routes are under <code>/api/orgs/{org}/storage</code>, the image uses port 8787, and NFR-3 measures page loads.</td></tr>
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Added FW-5 and a risk: a team database needs changes to the users, the inbox, the purge and the roles. WI-11 waits for FW-5.</td></tr>
-      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-11 built on <code>feat/joe/storage-modes</code> (draft PR #5): team databases by URL. The data that people write moves; the system rows, the page cache, the users and the notifications stay shared.</td></tr></tbody>
+      <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-11 built on <code>feat/joe/storage-modes</code> (draft PR #5): team databases by URL. The data that people write moves; the system rows, the page cache, the users and the notifications stay shared.</td></tr>
+      <tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>FW-4: the result of the desk research and a recommendation for WI-12 and WI-13. ADR-0008 is accepted.</td></tr></tbody>
   </table></div>
 </section>
 
