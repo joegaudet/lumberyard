@@ -168,6 +168,17 @@ export class MarginHarness extends ComponentHarness {
     await this.elementBy(label('Comment')).fill(text)
   }
 
+  /** The text in the form of a new thread. */
+  async draft(): Promise<string> {
+    return this.elementBy(label('Comment')).inputValue()
+  }
+
+  /** The text of a margin with no thread, or ''. */
+  async empty(): Promise<string> {
+    const empty = this.elementBy(testId('margin-empty'))
+    return (await empty.count()) ? clean(await empty.text()) : ''
+  }
+
   async hasDraft(): Promise<boolean> {
     return (await this.elementBy(testId('new-thread')).count()) > 0
   }

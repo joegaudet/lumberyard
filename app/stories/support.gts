@@ -149,6 +149,11 @@ export const Margin: TOC<{ Element: HTMLDivElement; Blocks: { default: [] } }> =
  */
 export const workspaceSetup: StorySetup = ({ owner }) => {
   ;(owner as ApplicationInstance).setupRouter()
+  return markWorkspace()
+}
+
+/** The mark of the workspace on `<html>` only, for a story with no link. */
+export const markWorkspace = (): (() => void) => {
   const root = document.documentElement
   root.dataset['kbWorkspace'] = ''
   return () => {

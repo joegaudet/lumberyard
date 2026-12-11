@@ -1,5 +1,5 @@
 // A page of the index: the head, the frame, and the page inside the frame.
-import { ComponentHarness, testId, text } from '@harnessed-ts/core'
+import { ComponentHarness, role, testId, text } from '@harnessed-ts/core'
 import { host } from './host.ts'
 import { MarginHarness } from './comments.ts'
 
@@ -123,3 +123,69 @@ export class MissingPageHarness extends ComponentHarness {
   }
 }
 host(MissingPageHarness, testId('page-missing'))
+
+/** The inspector of a page in the workspace (`components/inspector.gts`, FR-9). */
+export class InspectorHarness extends ComponentHarness {
+  /** The tabs, as `Comments 2`, `Outline`, `Details`. */
+  async tabs(): Promise<string[]> {
+    return (await this.elementBy(role('tab')).texts()).map(t => t.replace(/\s+/g, ' ').trim())
+  }
+
+  /** The name of the selected tab, as `Comments`. */
+  async selected(): Promise<string | null> {
+    const tabs = await this.elementBy(role('tab')).all()
+    for (const tab of tabs)
+      if ((await tab.attribute('aria-selected')) === 'true') return tab.attribute('data-test-tab')
+    return null
+  }
+
+  /** Selects a tab by a click: `comments`, `outline` or `details`. */
+  async select(tab: string): Promise<void> {
+    await this.elementBy(testId('tab'))
+      .nth(await this.#indexOf(tab))
+      .click()
+  }
+
+  /** Presses a key on a tab, as `ArrowRight` or `Meta+.`. */
+  async press(tab: string, key: string): Promise<void> {
+    await this.elementBy(testId('tab'))
+      .nth(await this.#indexOf(tab))
+      .press(key)
+  }
+
+  /** True when the inspector is open. */
+  async isOpen(): Promise<boolean> {
+    return (await this.self.attribute('data-state')) === 'open'
+  }
+
+  /** The sections of the Outline tab. */
+  async outline(): Promise<string[]> {
+    return (await this.elementBy(testId('outline-item')).texts()).map(t => t.trim())
+  }
+
+  /** Goes to a section of the Outline tab. */
+  async goTo(section: string): Promise<void> {
+    await this.elementBy(role('button', { name: section })).click()
+  }
+
+  /** The rows of the Details tab, as `Owner Ben Okafor`. */
+  async details(): Promise<string[]> {
+    const clean = (t: string) => t.replace(/\s+/g, ' ').trim()
+    const terms = (await this.elementBy(testId('detail-term')).texts()).map(clean)
+    const rows = (await this.elementBy(testId('detail')).texts()).map(clean)
+    return rows.map((row, i) => `${terms[i]} ${clean(row.slice(terms[i]?.length ?? 0))}`)
+  }
+
+  /** The comment margin, in the Comments tab. */
+  get margin(): MarginHarness {
+    return this.childHarness(MarginHarness)
+  }
+
+  async #indexOf(tab: string): Promise<number> {
+    const names = await this.elementBy(testId('tab')).map(t => t.attribute('data-test-tab'))
+    const index = names.indexOf(tab)
+    if (index < 0) throw new Error(`The inspector has no tab ${tab}.`)
+    return index
+  }
+}
+host(InspectorHarness, testId('inspector'))
