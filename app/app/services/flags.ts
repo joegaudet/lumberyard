@@ -16,6 +16,8 @@ export const flags = defineFlags({
   'kb.viewer-v2': { type: 'boolean' },
   // The team livery in the workspace and in the pages of the frame. It needs `kb.viewer-v2`.
   'kb.team-livery': { type: 'boolean' },
+  // The Storage dialog of an owner (PRD Storage and Hosting Modes, WI-2).
+  'lumberyard.storage-modes': { type: 'boolean' },
 })
 
 declare module '@benchdog-ts/ember' {
@@ -57,6 +59,11 @@ export default class FlagsService extends Service {
 
   get viewerV2(): boolean {
     return this.benchdog.enabled('kb.viewer-v2')
+  }
+
+  /** The Storage dialog of an owner: the flag `lumberyard.storage-modes`. */
+  get storageModes(): boolean {
+    return this.benchdog.enabled('lumberyard.storage-modes')
   }
 
   /** The team livery: the flag `kb.team-livery`, with the workspace of `kb.viewer-v2`. */

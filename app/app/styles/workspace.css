@@ -811,3 +811,39 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- the Storage dialog of an owner (storage PRD WI-2) ---------- */
+
+.kb-storage-form {
+  display: grid;
+  gap: var(--ly-space-4);
+}
+
+.kb-storage-group {
+  display: grid;
+  gap: var(--ly-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kb-storage-group legend {
+  margin-bottom: var(--ly-space-2);
+  font-weight: 600;
+}
+
+.kb-storage-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--ly-space-2);
+}
+
+.kb-storage-url {
+  display: grid;
+  gap: var(--ly-space-1);
+  margin-top: var(--ly-space-2);
+}
+
+.kb-storage-state:empty {
+  display: none;
+}

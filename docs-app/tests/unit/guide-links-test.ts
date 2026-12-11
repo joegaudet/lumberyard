@@ -11,6 +11,16 @@ const SOURCES = Object.fromEntries(
   ).map(([path, source]) => [path.replace('../../app/templates/', ''), source]),
 )
 
+/** The files of `public/`, by their path, as the guide serves them at its root. */
+const PUBLIC = new Set(
+  Object.keys(import.meta.glob('../../public/**/*', { query: '?url', eager: true })).map(path =>
+    path.replace('../../public/', ''),
+  ),
+)
+
+/** True for the target of an image: a file of `public/`, not a page. */
+const isImage = (href: string) => /\.(png|svg|jpe?g|webp|gif)$/i.test(href)
+
 /** The targets of the markdown links of a page, outside its code blocks. */
 function links(source: string): string[] {
   const prose = source.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '')
@@ -37,7 +47,9 @@ module('Unit | guide links', function () {
     const broken = Object.entries(SOURCES).flatMap(([page, source]) =>
       links(source)
         .map(href => ({ href, to: target(page, href) }))
-        .filter(({ to }) => to !== undefined && !(to in SOURCES))
+        .filter(
+          ({ href, to }) => to !== undefined && !(isImage(href) ? PUBLIC.has(to) : to in SOURCES),
+        )
         .map(({ href }) => `${page} → ${href}`),
     )
     assert.deepEqual(broken, [])
@@ -51,5 +63,9 @@ module('Unit | guide links', function () {
     )
     assert.strictEqual(target('tutorial/server.md', 'https://example.com/'), undefined)
     assert.deepEqual(links('[a](b.md) `[c](d.md)`\n```ts\n[e](f.md)\n```'), ['b.md'])
+    // An image of a page is a file of public/, at the root of the guide.
+    assert.strictEqual(target('deploy/own-postgres.md', '../screens/x.png'), 'screens/x.png')
+    assert.true(isImage('../screens/x.png'))
+    assert.true(PUBLIC.has('logo.svg'), 'the check sees the files of public/')
   })
 })

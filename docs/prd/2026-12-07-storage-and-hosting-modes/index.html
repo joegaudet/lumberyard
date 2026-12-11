@@ -956,6 +956,7 @@ Location: {the OAuth authorize URL of Neon}?client_id=…&amp;state=…</code></
   <article class="work" id="WI-2" data-depends="WI-1" data-reqs="FR-2" data-estimate="3" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-2</span>The storage dialog and the PATCH route</h3>
     <p>Behind the flag <code>lumberyard.storage-modes</code>, with tests for an owner, a member and an own deploy.</p>
+    <p>Done (2026-12-11): the team menu has a Storage item for owners, behind <code>lumberyard.storage-modes</code>. The dialog (<code class="path">app/app/components/storage-dialog.gts</code>) has the database choices Hosted and Postgres URL, with Neon and Supabase as "Coming soon", and the records choices. It calls <code>GET</code> and <code>PATCH /storage</code> and <code>PUT /storage/database</code>, and shows the state while the data moves. Tests for an owner, a member, the flag off and an own deploy; a Jig story.</p>
   </article>
   <article class="work" id="WI-3" data-depends="" data-reqs="FR-3 NFR-3 NFR-4" data-estimate="3" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-3</span>The Lumberyard Docker image</h3>
@@ -992,6 +993,7 @@ Location: {the OAuth authorize URL of Neon}?client_id=…&amp;state=…</code></
   <article class="work" id="WI-11" data-depends="WI-1" data-reqs="FR-10 FR-11 NFR-5" data-estimate="8" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-11</span>Team databases on the hosted server: the URL form</h3>
     <p>Built on <code>feat/joe/storage-modes</code>: the table <code>tenant_databases</code>, <code>KB_DATABASE_KEY</code>, the pools and the migrations on a team database. Also built: the move in the two directions, the read-only time, the sweep, the purge and the routes. Still open: the Postgres URL choice of the dialog (with WI-2), and the load test of NFR-5 on real team databases.</p>
+    <p>The Postgres URL choice of the dialog is done with WI-2, and the guide page has its screenshots. A link to a second Postgres on the real server passed. Still open: the load test of NFR-5.</p>
   </article>
   <article class="work" id="WI-12" data-depends="WI-11" data-reqs="FR-10" data-estimate="3" data-team="Lumberyard" data-issue="">
     <h3><span class="work-id">WI-12</span>The Neon login</h3>
@@ -1172,7 +1174,8 @@ Location: {the OAuth authorize URL of Neon}?client_id=…&amp;state=…</code></
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-1 and WI-3 started on <code>feat/joe/storage-modes</code>. The routes are under <code>/api/orgs/{org}/storage</code>, the image uses port 8787, and NFR-3 measures page loads.</td></tr>
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>Added FW-5 and a risk: a team database needs changes to the users, the inbox, the purge and the roles. WI-11 waits for FW-5.</td></tr>
       <tr><td class="num">2026-12-07</td><td>Joe Gaudet (agent)</td><td>WI-11 built on <code>feat/joe/storage-modes</code> (draft PR #5): team databases by URL. The data that people write moves; the system rows, the page cache, the users and the notifications stay shared.</td></tr>
-      <tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>FW-4: the result of the desk research and a recommendation for WI-12 and WI-13. ADR-0008 is accepted.</td></tr></tbody>
+      <tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>FW-4: the result of the desk research and a recommendation for WI-12 and WI-13. ADR-0008 is accepted.</td></tr>
+      <tr><td class="num">2026-12-11</td><td>Joe Gaudet (agent)</td><td>WI-2 is done: the Storage dialog. WI-11 has the URL choice of the dialog.</td></tr></tbody>
   </table></div>
 </section>
 

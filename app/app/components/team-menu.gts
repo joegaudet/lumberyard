@@ -2,6 +2,7 @@
 // install of the Lumberyard GitHub App). A change of team loads the app again: one load shows one
 // team.
 import Component from '@glimmer/component'
+import { tracked } from '@glimmer/tracking'
 import { service } from '@ember/service'
 import { fn } from '@ember/helper'
 import type RouterService from '@ember/routing/router-service'
@@ -11,6 +12,7 @@ import type ApiService from 'kb/services/api'
 import type FlagsService from 'kb/services/flags'
 import type KbService from 'kb/services/kb'
 import type SessionService from 'kb/services/session'
+import StorageDialog from './storage-dialog.gts'
 
 const ROLE: Record<string, string> = { owner: 'Owner', editor: 'Editor', member: 'Member' }
 
@@ -41,6 +43,21 @@ export default class TeamMenu extends Component {
   /** The settings of the team livery: for owners, with the flag `kb.team-livery`. */
   get canChangeLivery(): boolean {
     return this.flags.teamLivery && this.session.isOwner
+  }
+
+  /** The Storage dialog: for owners, with the flag `lumberyard.storage-modes` (ADR-0008). */
+  get canChangeStorage(): boolean {
+    return this.flags.storageModes && this.session.isOwner
+  }
+
+  @tracked storageOpen = false
+
+  openStorage = (): void => {
+    this.storageOpen = true
+  }
+
+  setStorageOpen = (open: boolean): void => {
+    this.storageOpen = open
   }
 
   openLivery = (): void => {
@@ -74,11 +91,18 @@ export default class TeamMenu extends Component {
           <m.Separator />
           <m.Item @onSelect={{this.openLivery}} data-test-team-livery>Team livery</m.Item>
         {{/if}}
+        {{#if this.canChangeStorage}}
+          {{#unless this.canChangeLivery}}<m.Separator />{{/unless}}
+          <m.Item @onSelect={{this.openStorage}} data-test-team-storage>Storage</m.Item>
+        {{/if}}
         {{#if this.session.installUrl}}
           <m.Separator />
           <m.Item @onSelect={{this.install}} data-test-team-install>Add a team…</m.Item>
         {{/if}}
       </m.Content>
     </DropdownMenu>
+    {{#if this.storageOpen}}
+      <StorageDialog @onOpenChange={{this.setStorageOpen}} />
+    {{/if}}
   </template>
 }

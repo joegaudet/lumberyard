@@ -12,16 +12,29 @@ the database, and the data that people write is in it. The server stays hosted.
 
 ## Link the database by URL
 
-1. Open the team menu, then **Storage**.
-2. Choose **Postgres URL**.
-3. Paste the URL, for example
+1. Open the team menu, then **Storage**. The item is there for an owner, with the flag
+   `lumberyard.storage-modes` on.
+
+   ![The team menu of an owner, with the Storage item](../screens/storage/team-menu.png)
+
+2. Under **Database**, choose **Postgres URL**.
+3. In **Database URL**, paste the URL, for example
    `postgres://user:password@db.example.com:5432/lumberyard?sslmode=require`.
+
+   ![The Storage dialog with Postgres URL chosen and a URL in the field](../screens/storage/postgres-url.png)
+
 4. Click **Save**.
 
 The server checks that it can connect. Then it moves the data of the tenant to the database. While
-the data moves, the tenant can only read. The dialog shows **Connected** when the move is done.
+the data moves, the tenant can only read, and the dialog says so.
 
-The **Storage** dialog comes with work item WI-2. Until then, an owner calls the API:
+![The Storage dialog while the data moves](../screens/storage/moving.png)
+
+When the move is done, the dialog says that the team uses its own Postgres.
+
+![The Storage dialog after the move](../screens/storage/linked.png)
+
+The dialog uses the API of the server. An owner can also call it:
 
 ```http
 PUT /api/orgs/<org>/storage/database
@@ -37,13 +50,11 @@ The answer is `202`. `GET /api/orgs/<org>/storage` gives the state: `copying`, `
 
 The Neon and Supabase logins come with work items WI-12 and WI-13. With a login, you pick a
 project and copy no password. Until then, copy the pooled URL from the console of the provider and
-link it by URL.
-
-The screenshots of each step come with the dialog.
+link it by URL. In the dialog, Neon and Supabase show as **Coming soon**.
 
 ## Go back to the hosted database
 
-Choose **Hosted** in the dialog, or send `{"provider": "hosted"}`. The server moves the data back
+Choose **Hosted** in the dialog and click **Save**, or send `{"provider": "hosted"}`. The server moves the data back
 to the shared database, and removes the link.
 
 ## What stays in the shared database
