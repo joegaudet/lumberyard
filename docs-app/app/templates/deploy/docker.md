@@ -48,10 +48,10 @@ with exit code 1.
 | ------------- | ------------------------------------------------------------- |
 | Image         | `ghcr.io/joegaudet/lumberyard`, with the version and `latest` |
 | Port          | `8787`                                                        |
-| User          | `node`, not root                                              |
+| User          | `node` (a user with no root rights)                           |
 | Smallest host | 1 CPU and 512 MB of memory                                    |
 
-[Config and Secrets](config.md) lists each variable. On your own deploy, set `KB_FLAGS` for the
+[Config and secrets](config.md) lists each variable. On your own deploy, set `KB_FLAGS` for the
 flags: hosted Benchdog is for the hosted deploy only.
 
 ## Upgrade

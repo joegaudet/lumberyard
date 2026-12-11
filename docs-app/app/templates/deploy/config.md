@@ -1,4 +1,4 @@
-# Config and Secrets
+# Config and secrets
 
 The server reads its config from environment variables. These are the variables of a
 production deploy. `server/README.md` lists each variable.
